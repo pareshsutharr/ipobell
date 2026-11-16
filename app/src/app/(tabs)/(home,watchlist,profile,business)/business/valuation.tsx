@@ -115,6 +115,7 @@ export default function ValuationScreen() {
 
             <LeadForm
               source="business-hub"
+              tool="valuation"
               title="Want a real valuation?"
               subtitle="A multiple is a starting point. Our valuation team looks at profit quality, growth, listed-peer pricing and the offer structure."
               cta="Discuss my valuation"

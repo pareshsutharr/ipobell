@@ -171,6 +171,7 @@ export default function PeersScreen() {
 
             <LeadForm
               source="business-hub"
+              tool="peers"
               title="Walk through this with an advisor"
               subtitle="We compare you with the right listed peers, not just the sector, and show what would move your numbers before an IPO."
               cta="Request a call"

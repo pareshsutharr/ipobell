@@ -193,7 +193,7 @@ Plan step 5.1. A business owner chooses a statements file or types figures, chec
 - **Deleting:** the owner deletes in the app (file first, then the row). `purge-balance-sheets` (pg_cron, nightly) removes reports past 90 days and files no report points at (failed upload, deleted account, removed guest); it asks `public.balance_sheet_purge_list()` (service role only) and removes files through the Storage API. `delete-account` removes the user's folder before deleting the user.
 - **Usage data:** `tool_complete` for `health_check` carries counts only (years, figures, checks met), never amounts.
 - **Native modules:** `expo-document-picker` and `expo-file-system` are loaded only when "Choose a file" is tapped (`healthPick.ts`); an app built before they were added says to update and offers typing.
-- Leads from the screen use the source `balance-sheet-check` (added to the `business_leads` check constraint). The older journey report groups unknown sources under "book a call"; it has not been changed.
+- Leads from the screen use the source `balance-sheet-check` (added to the `business_leads` check constraint). Migration `20261116000300` makes the journey report (`analytics_tool_journeys`) file these leads under `health_check`, and tells valuation and compare leads (shared source `business-hub`) apart by the `Tool` name in the lead payload. The app sends the tool name with `lead_submit` through `features/business/leadTool.ts`.
 
 ## Data score and promoted IPOs: built, switched off (16 Nov 2026)
 

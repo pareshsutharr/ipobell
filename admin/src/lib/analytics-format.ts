@@ -158,6 +158,31 @@ export function describeToolResult(tool: string | null | undefined, result: Reco
       if (done !== null && total !== null) return `${done}/${total} steps${percent !== null ? ` · ${percent}%` : ""}`;
       return percent !== null ? `${percent}% of checklist` : "Checklist updated";
     }
+    case "valuation": {
+      const pat = num(pick(r, "pat"));
+      const sector = str(pick(r, "sector"));
+      const lo = num(pick(r, "rule_low"));
+      const hi = num(pick(r, "rule_high"));
+      const plo = num(pick(r, "peer_low"));
+      const phi = num(pick(r, "peer_high"));
+      const bits = [lo !== null && hi !== null ? `₹${lo}–${hi} Cr by sector multiple` : null, plo !== null && phi !== null ? `₹${plo}–${phi} Cr by peers` : null, sector, pat !== null ? `PAT ${cr(pat)}` : null].filter(Boolean);
+      return bits.length ? bits.join(" · ") : "Valuation range shown";
+    }
+    case "peers": {
+      const sector = str(pick(r, "sector"));
+      const peers = num(pick(r, "peers"));
+      const entered = num(pick(r, "entered"));
+      const bits = [sector, peers !== null ? `${peers} peer${peers === 1 ? "" : "s"}` : null, entered !== null ? `${entered} figure${entered === 1 ? "" : "s"} entered` : null].filter(Boolean);
+      return bits.length ? bits.join(" · ") : "Peer comparison shown";
+    }
+    case "health_check": {
+      const years = num(pick(r, "years"));
+      const met = num(pick(r, "checks_met"));
+      const notMet = num(pick(r, "checks_not_met"));
+      const source = str(pick(r, "source"));
+      const bits = [met !== null ? `${met} rule check${met === 1 ? "" : "s"} met` : null, notMet !== null ? `${notMet} not met` : null, years !== null ? `${years} year${years === 1 ? "" : "s"}` : null, source === "file" ? "from a file" : source === "typed" ? "typed in" : null].filter(Boolean);
+      return bits.length ? bits.join(" · ") : "Balance sheet check finished";
+    }
     case "book_call":
       return "Call requested";
     default: {

@@ -308,7 +308,7 @@ export const ANALYTICS_EVENTS = [
   "push_open",
 ] as const;
 
-export const ANALYTICS_TOOLS = ["readiness", "eligibility", "issue_size", "issue_cost", "checklist", "book_call"] as const;
+export const ANALYTICS_TOOLS = ["readiness", "eligibility", "issue_size", "issue_cost", "valuation", "peers", "health_check", "checklist", "book_call"] as const;
 
 export type JourneyStage = "started" | "completed" | "submitted";
 
