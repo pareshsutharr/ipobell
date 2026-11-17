@@ -1,3 +1,4 @@
+import { parseRating, RATING_META } from "@/lib/insight-rating";
 import { VERDICT_LABEL, type InsightDraft, type IpoRow } from "@/lib/types";
 
 const VERDICT_STYLE = {
@@ -15,6 +16,8 @@ export function PhonePreview({ ipo, draft }: { ipo: IpoRow; draft: InsightDraft 
     draft.employees ? ["Team", draft.employees] : null,
     ...draft.highlights.filter((h) => h.label && h.value).map((h) => [h.label, h.value]),
   ].filter((x): x is string[] => Boolean(x));
+
+  const rating = parseRating(draft.rating);
 
   return (
     <div className="sticky top-8">
@@ -40,6 +43,22 @@ export function PhonePreview({ ipo, draft }: { ipo: IpoRow; draft: InsightDraft 
           <div className="px-4 pt-4 pb-5">
             <p className="text-[10px] uppercase tracking-[0.1em] text-[#c9962b] font-medium">From the Be IPO Ready desk</p>
             <p className="display text-[20px] leading-[1.2] mt-1.5">{draft.headline || "Headline goes here"}</p>
+            {rating ? (
+              <div className="mt-3 rounded-[14px] px-3 py-3 text-white flex items-center gap-3" style={{ backgroundColor: RATING_META[rating].color }}>
+                <div className="w-[52px] h-[52px] rounded-[12px] flex flex-col items-center justify-center bg-black/20">
+                  <span className="text-[22px] leading-none font-semibold">{rating}</span>
+                  <span className="text-[9px] opacity-80 mt-0.5">out of 5</span>
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[9.5px] uppercase tracking-[0.1em] opacity-85">Be IPO Ready rating</p>
+                  <p className="text-[18px] leading-none mt-1 tracking-[2px]">
+                    <span className="text-[#ffd76a]">{"★".repeat(rating)}</span>
+                    <span className="opacity-30">{"★".repeat(5 - rating)}</span>
+                  </p>
+                  <p className="text-[11px] mt-1.5 font-medium">{RATING_META[rating].label}</p>
+                </div>
+              </div>
+            ) : null}
             {draft.verdict ? <span className={`inline-flex mt-3 rounded-md px-2 h-[22px] items-center text-[11.5px] font-medium ${VERDICT_STYLE[draft.verdict]}`}>{VERDICT_LABEL[draft.verdict]}</span> : null}
             <p className="text-[13px] text-ink-2 mt-3 leading-relaxed">{draft.summary || "A two or three sentence summary of the company and why its listing matters."}</p>
 

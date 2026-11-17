@@ -6,7 +6,9 @@ import { StyleSheet, View } from "react-native";
 
 import { PressableScale } from "@/components/ui/Card";
 import { Text } from "@/components/ui/Text";
+import { RatingStrip } from "@/features/insights/components/RatingBox";
 import { useInsightMarker } from "@/features/insights/hooks";
+import { ratingVisible } from "@/features/insights/rating";
 import { verdictMeta } from "@/features/insights/verdict";
 import { boardLabel, CompanyLogo, GainText, GmpChip, statusLabel, statusTone } from "@/features/ipos/components/IpoBits";
 import { useIpoState } from "@/features/ipos/hooks";
@@ -45,7 +47,11 @@ export const IpoCard = memo(function IpoCard({ ipo, onWatchlistLimit }: Props) {
   const { toggle } = useToggleWatchlist();
   const status = useToneColors(statusTone(ipo.status));
   const business = usePerspective((s) => s.perspective) === "business";
-  const marker = useInsightMarker(business ? ipo.id : undefined);
+  // The marker is looked up for everyone: investors see the star rating when the team allowed it, business owners
+  // also see the INSIGHT tag and headline.
+  const found = useInsightMarker(ipo.id);
+  const marker = business ? found : undefined;
+  const rating = ratingVisible(found?.rating, business, found?.show_to_investors);
   const markerTone = useToneColors(marker ? verdictMeta(marker.verdict).tone : "neutral");
   // Rows from the state-wise list carry their state; other lists look it up from the shared map.
   const lookedUp = useIpoState(ipo.id);
@@ -129,6 +135,8 @@ export const IpoCard = memo(function IpoCard({ ipo, onWatchlistLimit }: Props) {
         </View>
       ) : null}
 
+      {rating ? <RatingStrip rating={rating} style={styles.rating} /> : null}
+
       <View style={styles.bottom}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flex: 1, minWidth: 0 }}>
           <View style={[styles.dot, { backgroundColor: status.fg }]} />
@@ -169,4 +177,5 @@ const styles = StyleSheet.create({
   dot: { width: 6, height: 6, borderRadius: 3 },
   marker: { flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 5, height: 16, borderRadius: 4 },
   insightLine: { marginTop: 10, marginLeft: 54, paddingLeft: 8, borderLeftWidth: 2 },
+  rating: { marginTop: 10, marginLeft: 54 },
 });

@@ -9,6 +9,8 @@ import { ScrollView, StyleSheet, View } from "react-native";
 
 import { Chip, PressableScale, Text } from "@/components/ui";
 import { imageUri, useInsightMarkers } from "@/features/insights/hooks";
+import { RatingStars } from "@/features/insights/components/RatingBox";
+import { parseRating } from "@/features/insights/rating";
 import { HOUSE_VIEW_DISCLAIMER_SHORT, verdictMeta } from "@/features/insights/verdict";
 import { fetchIposByIds } from "@/features/ipos/api";
 import { boardLabel, CompanyLogo } from "@/features/ipos/components/IpoBits";
@@ -50,6 +52,7 @@ export function LatestInsights() {
           const ipo = byId.get(m.ipo_id);
           if (!ipo) return null;
           const v = verdictMeta(m.verdict);
+          const rating = parseRating(m.rating);
           return (
             <PressableScale
               key={m.ipo_id}
@@ -78,7 +81,18 @@ export function LatestInsights() {
                   {m.headline ?? `How ${ipo.display_name ?? ipo.name} got listed`}
                 </Text>
                 <View style={[styles.row, { marginTop: 10, justifyContent: "space-between" }]}>
-                  {m.verdict ? <Chip label={v.label} tone={v.tone} size="sm" variant="soft" /> : <View />}
+                  {rating ? (
+                    <View style={styles.row} accessible accessibilityLabel={`Rated ${rating} out of 5 stars`}>
+                      <RatingStars rating={rating} size={14} color={palette.gold} emptyColor="rgba(255,255,255,0.25)" />
+                      <Text variant="caption" color={palette.gold} weight="bold" numeric>
+                        {rating}.0
+                      </Text>
+                    </View>
+                  ) : m.verdict ? (
+                    <Chip label={v.label} tone={v.tone} size="sm" variant="soft" />
+                  ) : (
+                    <View />
+                  )}
                   <View style={styles.read}>
                     <Text variant="caption" color={palette.gold} weight="bold">
                       Read
@@ -91,7 +105,7 @@ export function LatestInsights() {
           );
         })}
       </ScrollView>
-      {latest.some((m) => m.verdict) ? (
+      {latest.some((m) => m.verdict || parseRating(m.rating)) ? (
         <Text variant="caption" color="textFaint" style={{ paddingHorizontal: spacing.lg, marginTop: 8 }}>
           {HOUSE_VIEW_DISCLAIMER_SHORT}
         </Text>

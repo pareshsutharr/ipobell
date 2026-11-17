@@ -10,6 +10,8 @@ import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "re
 import { Button, Chip, KeyValueRow, PressableScale, Text, useToneColors } from "@/components/ui";
 import type { IpoInsight } from "@/features/insights/types";
 import { imageUri } from "@/features/insights/hooks";
+import { RatingBox } from "@/features/insights/components/RatingBox";
+import { parseRating } from "@/features/insights/rating";
 import { HOUSE_VIEW_DISCLAIMER, insightVitals, paragraphs, verdictMeta } from "@/features/insights/verdict";
 import type { Ipo } from "@/features/ipos/types";
 import { openExternal, track } from "@/lib/analytics";
@@ -76,10 +78,11 @@ export function InsightSection({ insight, ipo }: { insight: IpoInsight; ipo: Ipo
   const verdict = verdictMeta(insight.verdict);
   const verdictColors = useToneColors(verdict.tone);
   const vitals = insightVitals(insight);
+  const rating = parseRating(insight.rating);
   const heroW = width - spacing.lg * 2;
   useEffect(() => {
-    track("insight_view", { slug: ipo.slug, ipo_id: insight.ipo_id, verdict: insight.verdict, name: ipo.display_name ?? ipo.name });
-  }, [insight.ipo_id, insight.verdict, ipo.slug, ipo.display_name, ipo.name]);
+    track("insight_view", { slug: ipo.slug, ipo_id: insight.ipo_id, verdict: insight.verdict, rating: insight.rating ?? null, name: ipo.display_name ?? ipo.name });
+  }, [insight.ipo_id, insight.verdict, insight.rating, ipo.slug, ipo.display_name, ipo.name]);
 
   return (
     <View style={{ borderBottomWidth: 6, borderBottomColor: colors.surfaceAlt }}>
@@ -123,6 +126,8 @@ export function InsightSection({ insight, ipo }: { insight: IpoInsight; ipo: Ipo
             ))}
           </View>
         ) : null}
+
+        {rating ? <RatingBox rating={rating} style={{ marginTop: 16 }} /> : null}
 
         {insight.verdict ? (
           <View style={[styles.verdict, { borderRadius: radius.md, backgroundColor: verdictColors.bg, borderColor: verdictColors.fg + "33" }]}>

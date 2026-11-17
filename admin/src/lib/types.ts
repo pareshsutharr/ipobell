@@ -68,6 +68,8 @@ export interface InsightRow {
   sector: string | null;
   verdict: Verdict | null;
   verdict_note: string | null;
+  /** Editorial star rating, 1 to 5. null = not rated. */
+  rating: number | null;
   takeaways: string[];
   highlights: Highlight[];
   hero_image_url: string | null;
@@ -101,6 +103,7 @@ export function emptyInsight(ipoId: string): InsightDraft {
     sector: null,
     verdict: null,
     verdict_note: null,
+    rating: null,
     takeaways: [],
     highlights: [],
     hero_image_url: null,

@@ -28,6 +28,8 @@ export interface IpoInsight {
   sector: string | null;
   verdict: InsightVerdict | null;
   verdict_note: string | null;
+  /** The team's star rating, 1 to 5. Absent on a server that does not have the column yet. */
+  rating?: number | null;
   takeaways: string[];
   highlights: InsightHighlight[];
   hero_image_url: string | null;
@@ -44,4 +46,6 @@ export interface InsightMarker {
   headline: string | null;
   hero_image_url: string | null;
   published_at: string | null;
+  rating?: number | null;
+  show_to_investors?: boolean | null;
 }

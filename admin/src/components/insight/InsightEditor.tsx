@@ -1,10 +1,11 @@
 "use client";
 
-import { ImagePlus, Play, Plus, Sparkles, Trash2, X } from "lucide-react";
+import { ImagePlus, Play, Plus, Sparkles, Star, Trash2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
 import { Badge, Button, Card, ErrorBanner, statusTone } from "@/components/ui";
+import { parseRating, RATING_META, RATINGS } from "@/lib/insight-rating";
 import { EDITOR_PUBLISH_NOTE, reviewError } from "@/lib/review";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { emptyInsight, VERDICT_LABEL, type InsightDraft, type InsightRow, type IpoRow, type Verdict } from "@/lib/types";
@@ -31,6 +32,7 @@ function toDraft(row: InsightRow): InsightDraft {
     sector: row.sector,
     verdict: row.verdict,
     verdict_note: row.verdict_note,
+    rating: parseRating(row.rating),
     takeaways: row.takeaways ?? [],
     highlights: Array.isArray(row.highlights) ? row.highlights : [],
     hero_image_url: row.hero_image_url,
@@ -58,13 +60,18 @@ export function InsightEditor({ ipo, initial, canPublish = true }: Props & { can
 
   const set = <K extends keyof InsightDraft>(k: K, v: InsightDraft[K]) => setDraft((d) => ({ ...d, [k]: v }));
   const text = (v: string) => (v.trim() === "" ? null : v);
+  const rated = parseRating(draft.rating);
 
   const persist = async (status: InsightDraft["status"]) => {
     setBusy(status === "published" ? "publish" : "draft");
     setError(null);
     setSaved(null);
+    // The rating column is sent only when a rating is set or was set before, so saving still works on a database
+    // that does not have the column yet.
+    const { rating, ...rest } = draft;
     const payload = {
-      ...draft,
+      ...rest,
+      ...(rating !== null || (initial?.rating ?? null) !== null ? { rating } : {}),
       status,
       takeaways: draft.takeaways.map((t) => t.trim()).filter(Boolean),
       highlights: draft.highlights.filter((h) => h.label.trim() && h.value.trim()),
@@ -473,6 +480,27 @@ export function InsightEditor({ ipo, initial, canPublish = true }: Props & { can
                   </button>
                 );
               })}
+            </div>
+          </Field>
+          <Field label="Star rating" hint="Optional. Shown as a coloured box on the IPO's row and page once the insight is published. Click the same star again to clear it.">
+            <div className="flex items-center gap-3">
+              <div className="flex items-center gap-1" role="radiogroup" aria-label="Star rating">
+                {RATINGS.map((n) => {
+                  const on = draft.rating !== null && n <= draft.rating;
+                  return (
+                    <button key={n} type="button" role="radio" aria-checked={draft.rating === n} aria-label={`${n} star${n === 1 ? "" : "s"}`} onClick={() => set("rating", draft.rating === n ? null : n)} className="p-1 rounded-md hover:bg-[#f4f1ea] transition">
+                      <Star size={26} strokeWidth={1.6} className={on ? "text-[#d4a440]" : "text-[#cfd3db]"} fill={on ? "#d4a440" : "none"} />
+                    </button>
+                  );
+                })}
+              </div>
+              {rated ? (
+                <span className="inline-flex items-center h-7 px-3 rounded-full text-[12.5px] font-medium text-white" style={{ backgroundColor: RATING_META[rated].color }}>
+                  {rated} / 5 · {RATING_META[rated].label}
+                </span>
+              ) : (
+                <span className="text-[12.5px] text-ink-3">Not rated</span>
+              )}
             </div>
           </Field>
           <Field label="Why" hint="One paragraph explaining the verdict in plain words.">

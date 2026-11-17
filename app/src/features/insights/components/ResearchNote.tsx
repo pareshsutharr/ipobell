@@ -6,7 +6,9 @@ import { StyleSheet, View } from "react-native";
 
 import { Chip, PressableScale, Section, Text } from "@/components/ui";
 import type { IpoInsight } from "@/features/insights/types";
+import { RatingBox } from "@/features/insights/components/RatingBox";
 import { imageUri } from "@/features/insights/hooks";
+import { parseRating } from "@/features/insights/rating";
 import { HOUSE_VIEW_DISCLAIMER, insightVitals, verdictMeta } from "@/features/insights/verdict";
 import { usePerspective } from "@/features/perspective/store";
 import { useTheme } from "@/lib/theme/ThemeProvider";
@@ -16,9 +18,11 @@ export function ResearchNote({ insight }: { insight: IpoInsight }) {
   const setPerspective = usePerspective((s) => s.setPerspective);
   const verdict = verdictMeta(insight.verdict);
   const place = insightVitals(insight)[0]?.text;
+  const rating = parseRating(insight.rating);
 
   return (
     <Section title="Research note" subtitle="From the Be IPO Ready advisory team">
+      {rating ? <RatingBox rating={rating} style={{ marginBottom: 12 }} /> : null}
       <PressableScale onPress={() => setPerspective("business")} accessibilityRole="button" accessibilityLabel="Open the full business insight" style={[styles.card, { borderRadius: radius.md, borderColor: colors.border, backgroundColor: colors.surface }]}>
         {insight.hero_image_url ? <Image source={{ uri: imageUri(insight.hero_image_url, insight.updated_at) }} style={[styles.thumb, { borderRadius: radius.sm }]} contentFit="cover" cachePolicy="memory-disk" /> : null}
         <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
@@ -40,7 +44,7 @@ export function ResearchNote({ insight }: { insight: IpoInsight }) {
               </Text>
             ) : null}
           </View>
-          {insight.verdict ? (
+          {insight.verdict && !rating ? (
             <Text variant="caption" color="textFaint">
               {HOUSE_VIEW_DISCLAIMER}
             </Text>
