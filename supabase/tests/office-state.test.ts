@@ -46,3 +46,30 @@ test("PIN ranges shared by two states give no answer, and the function is not ca
   assert.match(sql, /revoke execute on function private\.state_from_address\(text\) from public, anon, authenticated/);
   assert.match(sql, /grant select on public\.ipo_directory to anon, authenticated/);
 });
+
+// ---- sector from the company description (migration 20261117001100)
+const sec = readFileSync(new URL("20261117001100_feed_sector.sql", dir), "utf8");
+
+test("sector: every seeded sector is one of the admin panel's twelve, one row per IPO slug", () => {
+  const admin = readFileSync(new URL("../../admin/src/lib/ipo-admin-data.ts", import.meta.url), "utf8");
+  const known = new Set([...(/export const SECTORS = \[([\s\S]*?)\] as const;/.exec(admin)?.[1] ?? "").matchAll(/"([^"]+)"/g)].map((m) => m[1]));
+  assert.equal(known.size, 12);
+  const rows = [...sec.matchAll(/^\s+\('([a-z0-9-]+)', '([^']+)'\),?$/gm)];
+  assert.ok(rows.length >= 400, String(rows.length));
+  assert.equal(new Set(rows.map((r) => r[1])).size, rows.length);
+  for (const [, , sector] of rows) assert.ok(known.has(sector), sector);
+  const check = /check \(sector in \(([^)]*)\)\)/.exec(sec)![1];
+  assert.deepEqual(new Set([...check.matchAll(/'([^']+)'/g)].map((m) => m[1])), known);
+});
+
+test("sector: the team's sector wins, earlier view columns keep their order, and app users can only read", () => {
+  assert.ok(sec.includes("coalesce(d.sector, f.sector) as sector"));
+  const tail = /,\s+case when d\.state is not null[^\n]*\n\s+case when d\.sector is not null then 'team' when f\.sector is not null then 'description' end as sector_source\s+from public\.ipos i/;
+  assert.match(sec, tail);
+  const same = sec.replace("coalesce(d.state, i.office_state) as state, coalesce(d.sector, f.sector) as sector", "d.state, d.sector").replace(tail, "\nfrom public.ipos i");
+  assert.deepEqual(columns(same), columns(before));
+  assert.match(sec, /revoke all on public\.ipo_feed_sector from public, anon, authenticated;\s+grant select on public\.ipo_feed_sector to anon, authenticated;/);
+  assert.match(sec, /enable row level security/);
+  assert.doesNotMatch(sec, /for (insert|update|delete|all) to/);
+  assert.match(sec, /on conflict \(ipo_id\) do nothing/);
+});

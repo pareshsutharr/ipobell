@@ -94,7 +94,7 @@ export default function SectorIposScreen() {
 
   return (
     <Screen>
-      <PageHeader title={stateLabel(sector)} subtitle={sector ? "IPOs in this sector" : "IPOs whose sector has not been entered yet"} />
+      <PageHeader title={stateLabel(sector)} subtitle={sector ? "IPOs in this sector" : "IPOs whose sector is not known yet"} />
       <View style={{ flex: 1 }}>{body}</View>
     </Screen>
   );

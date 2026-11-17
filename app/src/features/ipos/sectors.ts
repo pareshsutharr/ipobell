@@ -1,4 +1,5 @@
-// Sector view helpers (pure, unit-tested). Sector is entered by the team in the admin panel; an IPO with none
+// Sector view helpers (pure, unit-tested). Sector is entered by the team in the admin panel, else
+// chosen from the company description in the data feed (public.ipo_directory.sector); an IPO with neither
 // is "Not specified". Averages come from the `ipo_sector_stats` database function.
 import { NOT_SPECIFIED_PARAM } from "@/features/ipos/states";
 

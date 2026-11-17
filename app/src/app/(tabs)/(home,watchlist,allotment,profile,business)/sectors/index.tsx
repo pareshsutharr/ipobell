@@ -1,5 +1,6 @@
 // IPOs by sector: how many IPOs each sector has and how its listed IPOs did.
-// Sector is entered by the Be IPO Ready team; IPOs without one are grouped under "Not specified".
+// Sector is entered by the Be IPO Ready team, else chosen from the company's own description in the data feed;
+// IPOs with neither are grouped under "Not specified".
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import React, { useState } from "react";
@@ -94,7 +95,7 @@ export default function SectorsScreen() {
       </ScrollView>
       {totalIpos > 0 ? (
         <Text variant="caption" color="textMuted" style={{ paddingHorizontal: spacing.lg }}>
-          {`${withSector} of ${totalIpos} IPOs have a sector so far, entered by our team. Averages cover only IPOs that have listed.`}
+          {`${withSector} of ${totalIpos} IPOs have a sector. We group each company by its own description of its business; treat it as a guide. Averages cover only IPOs that have listed.`}
         </Text>
       ) : null}
     </View>
@@ -114,7 +115,7 @@ export default function SectorsScreen() {
               </Text>
             </View>
             <Text variant="caption" color="textFaint" style={{ marginTop: 4 }}>
-              Sector not entered yet
+              Sector not known yet
             </Text>
           </View>
           <Ionicons name="chevron-forward" size={16} color={colors.textFaint} />
@@ -143,7 +144,7 @@ export default function SectorsScreen() {
         keyExtractor={(item) => item.sector ?? "none"}
         ListHeaderComponent={Header}
         ListFooterComponent={Footer}
-        ListEmptyComponent={<EmptyState icon="pie-chart-outline" title="No sectors entered yet" message={notSpecified ? `Our team is adding the sector for each IPO. ${notSpecified.total} IPOs are waiting.` : "No IPOs match this filter."} compact />}
+        ListEmptyComponent={<EmptyState icon="pie-chart-outline" title="No sectors yet" message={notSpecified ? `${notSpecified.total} IPOs do not have a sector yet.` : "No IPOs match this filter."} compact />}
         refreshControl={<RefreshControl refreshing={stats.isRefetching} onRefresh={() => void stats.refetch()} tintColor={colors.primary} colors={[colors.primary]} />}
         showsVerticalScrollIndicator={false}
       />
