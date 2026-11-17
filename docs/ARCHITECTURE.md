@@ -242,3 +242,9 @@ Extends the existing tracker (`user_pans`, `ipo_applications`, `check-allotments
 - Later: Profile → "Your details" reopens the questions; the Get Listed tab shows a "Tell us about your company" card until the five business questions are answered (`features/onboarding/ProfilePrompt.tsx`).
 - Admin: `/signups` lists everyone who answered (policy "profiles: admins read", select only).
 
+## Profile pictures (17 Nov 2026)
+
+- `profiles.avatar_url` holds either `preset:<key>` (one of twelve drawn avatars: four funny, four money, four crazy) or the https address of an uploaded photo. `features/profile/avatars.ts` (pure) reads the value strictly: an unknown preset or a non-https address shows initials.
+- The avatars are drawn with `react-native-svg` in `features/profile/AvatarArt.tsx` from a face, eyes, a mouth and an optional extra. `Avatar.tsx` shows photo, avatar or initials. The picker is the route `/avatar`, opened from the picture on Profile.
+- Upload (`features/profile/api.ts`): the phone's own photo picker (`expo-image-picker`, loaded only when asked), cut square, resized to 400 px and re-encoded as JPEG (`expo-image-manipulator`), then stored in the bucket `avatars` under `<user id>/<name>.jpg` (migration `20261117000800`: public read by address, owner-only write and delete, 1 MB, images only, real accounts only). Replacing or removing a photo deletes the old file; `delete-account` removes the folder.
+
