@@ -266,7 +266,7 @@ export async function familyCheck(deps: Deps, userId: string, ipoId: string, pan
         shares_applied: won || status === "not_allotted" ? o.applied ?? null : null,
         message: messageFor(status, { registrarName: registrar?.name ?? null, allotmentDate: ipo.allotment_date, sharesAllotted: o.shares ?? null, beforeAllotment, retryAfterSeconds: o.retryAfter }),
         last_checked_at: o.lastChecked ?? null,
-        can_retry: automatic && !beforeAllotment && !isFinal(status),
+        can_retry: automatic && !beforeAllotment && !isFinal(status) && status !== "manual",
         retry_after_seconds: o.retryAfter ?? null,
         manual_url: manualUrl,
       };

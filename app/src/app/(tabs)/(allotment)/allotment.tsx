@@ -225,7 +225,7 @@ export default function MyIposScreen() {
         {helpOpen ? (
           <View style={{ marginTop: 12, gap: 10 }}>
             {[
-              ["Automatic", "For IPOs handled by MUFG Intime (Link Intime) and Bigshare we ask the registrar's status service from allotment day, every 20 minutes, until a result is found. Other registrars are added as their checks are verified."],
+              ["Automatic", "For IPOs handled by MUFG Intime (Link Intime) and Bigshare, and for KFintech IPOs our team has set up, we ask the registrar's status service from allotment day, every 20 minutes, until a result is found."],
               ["On the registrar's page", "Registrars that use a CAPTCHA are checked on their own page inside the app, with the IPO and PAN filled in. You only solve the CAPTCHA."],
               ["Results", "Not allotted means the registrar found the application with no shares. No application found means the registrar has no record for that PAN. Could not check means we could not reach the registrar; try again."],
               ["Application number", "Optional. Found in the ASBA / UPI mandate confirmation from your bank or broker."],

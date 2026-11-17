@@ -3,7 +3,9 @@ import { notFound } from "next/navigation";
 
 import { InsightEditor } from "@/components/insight/InsightEditor";
 import { IpoAdminDataForm } from "@/components/ipo/IpoAdminDataForm";
+import { issueIdError, needsIssueId } from "@/lib/registrar-issue";
 import { PromotionForm } from "@/components/ipo/PromotionForm";
+import { RegistrarIssueForm } from "@/components/ipo/RegistrarIssueForm";
 import { promotionError, readSwitches, type Promotion } from "@/lib/held-features";
 import { IpoDocuments, type IpoDocumentRow } from "@/components/ipo/IpoDocuments";
 import { SummaryEditor, type SummaryInitial } from "@/components/ipo/SummaryEditor";
@@ -36,6 +38,14 @@ export default async function IpoInsightPage({ params }: PageProps<"/ipos/[id]">
   const [{ data: promo, error: promoErr }, { data: switchRows }] = mayPublish
     ? await Promise.all([supabase.from("ipo_admin_data").select("is_promoted, promoted_until").eq("ipo_id", id).maybeSingle(), supabase.from("feature_switches").select("key, enabled")])
     : [{ data: null, error: null }, { data: null }];
+  // The registrar's own issue ID (used for the direct KFintech allotment check). Loaded apart, so an older
+  // database only disables this one card.
+  const { data: regRow } = await supabase.from("ipos").select("registrar").eq("id", id).maybeSingle();
+  const registrar = ((regRow as { registrar?: { name?: string | null; driver?: string | null } | null } | null)?.registrar ?? null) as { name?: string | null; driver?: string | null } | null;
+  const issueDriver = needsIssueId(registrar?.driver) ? String(registrar?.driver).toLowerCase() : null;
+  const { data: issueRef, error: issueErr } = issueDriver
+    ? await supabase.from("registrar_issue_refs").select("client_id").eq("ipo_id", id).eq("driver", issueDriver).maybeSingle()
+    : { data: null, error: null };
   const summaryInitial: SummaryInitial = summary
     ? {
         exists: true,
@@ -109,6 +119,16 @@ export default async function IpoInsightPage({ params }: PageProps<"/ipos/[id]">
               platformFrom: "the data feed",
             }}
           />
+          {issueDriver ? (
+            <RegistrarIssueForm
+              ipoId={row.id}
+              ipoName={row.name}
+              driver={issueDriver}
+              registrarName={registrar?.name ?? "The registrar"}
+              initial={(issueRef as { client_id?: string } | null)?.client_id ?? null}
+              setupError={issueErr ? issueIdError(issueErr.message) : null}
+            />
+          ) : null}
           {mayPublish ? (
             <PromotionForm
               ipoId={row.id}

@@ -2,7 +2,7 @@
 // for one PAN and returns a normalised result. Unknown / protected registrars return `manual`.
 //
 // Supported automatically: MUFG Intime (ex Link Intime), Bigshare.
-// Automatic only when switched on in public.registrar_state: KFintech (see the KFintech section below).
+// Automatic only when switched on in public.registrar_state and the IPO has a stored issue id: KFintech (see below).
 // Manual (CAPTCHA / WAF / undocumented): Maashitla, Skyline, Cameo, Purva and everything else.
 //
 // None of these are documented public APIs. They are the services the registrars' own status pages call.
@@ -276,91 +276,20 @@ export async function checkBigshare(ipoName: string, pan: string, reg: Registrar
 // ---------------------------------------------------------------------------
 // KFintech
 //
-// Adapted from the owner's PEEK project (its KFintech adapter only). The status site is a single-page app: its
-// issue list sits inside the site's script file, and the lookup is the web service that page calls, with the PAN
-// in a request header (never in the URL). Differences from PEEK, on purpose:
-//   * requests carry this app's own User-Agent, not a browser's, and no made-up Origin or Referer;
-//   * the lookup address is fixed here and is never taken from a downloaded file;
-//   * error text never includes the registrar's reply or anything from the request.
+// Adapted from the owner's PEEK project (its KFintech lookup only). The lookup is the web service KFintech's own
+// status page calls, with the PAN in a request header (never in the URL). It answers requests that identify
+// themselves plainly: this app's own User-Agent, no Origin, no Referer (verified by the owner on 17 Nov 2026).
+//
+// KFintech's list of issues is NOT read here: the status site serves it to browsers only, and this app does not
+// pretend to be one. Instead the KFintech issue id of an IPO is entered by the team (admin panel, stored in
+// public.registrar_issue_refs). An IPO without a stored id stays on the registrar's own page.
 // Used only while public.registrar_state.auto_enabled is true for "kfintech".
 // ---------------------------------------------------------------------------
-const KFIN_SITE = "https://ipostatus.kfintech.com/";
 const KFIN_LOOKUP = "https://0uz601ms56.execute-api.ap-south-1.amazonaws.com/prod/api/query?type=pan";
-const KFIN_MAX_BUNDLE = 8_000_000;
 
-/** The site's main script file, from its home page. null when the page does not name one. */
-export function kfintechBundlePath(html: string): string | null {
-  return /(?:\.\/|\/)?(static\/js\/main\.[A-Za-z0-9]+\.js)/.exec(html)?.[1] ?? null;
-}
-
-/** The issue list embedded in the site's script: the first JSON array that holds objects with clientId and name. */
-export function kfintechIssuesFromBundle(source: string): Issue[] {
-  const direct = issuesIn(source);
-  if (direct.length || !source.includes('\\"clientId\\"')) return direct;
-  return issuesIn(source.replaceAll('\\"', '"')); // the list is sometimes embedded as an escaped string
-}
-
-function issuesIn(source: string): Issue[] {
-  let idx = source.indexOf('"clientId"');
-  let tries = 0;
-  while (idx >= 0 && tries++ < 50) {
-    const start = source.lastIndexOf("[", idx);
-    if (start >= 0) {
-      let depth = 0;
-      let quoted = false;
-      let escaped = false;
-      for (let pos = start; pos < source.length && pos - start < 2_000_000; pos++) {
-        const ch = source[pos];
-        if (quoted) {
-          if (escaped) escaped = false;
-          else if (ch === "\\") escaped = true;
-          else if (ch === '"') quoted = false;
-          continue;
-        }
-        if (ch === '"') quoted = true;
-        else if (ch === "[") depth++;
-        else if (ch === "]" && --depth === 0) {
-          const candidate = source.slice(start, pos + 1);
-          {
-            try {
-              const parsed: unknown = JSON.parse(candidate);
-              if (Array.isArray(parsed)) {
-                const out: Issue[] = [];
-                for (const item of parsed) {
-                  if (!item || typeof item !== "object") continue;
-                  const r = item as Record<string, unknown>;
-                  const id = String(r.clientId ?? "").trim();
-                  const name = String(r.name ?? "").trim();
-                  if (/^[A-Za-z0-9_-]{1,40}$/.test(id) && name && name.length <= 200) out.push({ id, name });
-                }
-                if (out.length) return out;
-              }
-            } catch {
-              // not JSON; try the next place
-            }
-          }
-          break;
-        }
-      }
-    }
-    idx = source.indexOf('"clientId"', idx + 1);
-  }
-  return [];
-}
-
-export async function kfintechCompanies(): Promise<Issue[]> {
-  const page = await fetchWithTimeout(KFIN_SITE);
-  if (!page.ok) throw new Error(`KFintech page HTTP ${page.status}`);
-  const path = kfintechBundlePath(await page.text());
-  if (!path) throw new Error("KFintech issue list could not be located");
-  const res = await fetchWithTimeout(KFIN_SITE + path);
-  if (!res.ok) throw new Error(`KFintech script HTTP ${res.status}`);
-  if (!/javascript|ecmascript/i.test(res.headers.get("content-type") ?? "")) throw new Error("KFintech issue list is not available");
-  const source = await res.text();
-  if (source.length > KFIN_MAX_BUNDLE) throw new Error("KFintech issue list is larger than expected");
-  const issues = kfintechIssuesFromBundle(source);
-  if (!issues.length) throw new Error("KFintech issue list was empty or has changed");
-  return issues;
+/** A KFintech issue id as the team may store it: digits or letters, nothing that could alter the request. */
+export function isKfintechIssueId(v: unknown): v is string {
+  return typeof v === "string" && /^[A-Za-z0-9_-]{1,40}$/.test(v);
 }
 
 /** KFintech's answer for one PAN → result. Anything that is not a clear answer throws, so it is reported as "could not check". */
@@ -400,11 +329,32 @@ export function parseKfintech(data: unknown, reg: RegistrarInfo | null = null): 
   };
 }
 
-export async function checkKfintech(ipoName: string, pan: string, reg: RegistrarInfo | null, opts: CheckOptions = {}): Promise<AllotmentResult> {
-  const picked = await pickIssue(ipoName, reg, opts.issue, kfintechCompanies, "KFintech");
-  if ("stop" in picked) return picked.stop;
+/** Whether a 404 body is KFintech's own "no record for this PAN" answer, and nothing else. */
+export function kfintechNoRecord(body: string): boolean {
+  if (!body || body.length > 500) return false;
+  try {
+    const j: unknown = JSON.parse(body);
+    if (!j || typeof j !== "object" || Array.isArray(j)) return false;
+    const keys = Object.keys(j as object);
+    return keys.length === 1 && keys[0] === "error" && /^record not found\.?$/i.test(String((j as { error: unknown }).error).trim());
+  } catch {
+    return false;
+  }
+}
+
+export async function checkKfintech(_ipoName: string, pan: string, reg: RegistrarInfo | null, opts: CheckOptions = {}): Promise<AllotmentResult> {
+  // No stored issue id for this IPO: nothing is sent; the registrar's own page is used.
+  const id = opts.issue?.id;
+  if (!isKfintechIssueId(id)) return blank("manual", `${reg?.name ?? "KFintech"} requires a manual check for this IPO`, reg);
   // The PAN travels in a header, as the registrar's own page sends it. Headers are never logged or echoed.
-  const res = await fetchWithTimeout(KFIN_LOOKUP, { method: "GET", headers: { Accept: "application/json", reqparam: pan, client_id: picked.issue.id } });
+  const res = await fetchWithTimeout(KFIN_LOOKUP, { method: "GET", headers: { Accept: "application/json", reqparam: pan, client_id: id } });
+  if (res.status === 404) {
+    // KFintech answers a PAN with no application in this issue with 404 and {"error":"Record Not Found"}
+    // (seen on 17 Nov 2026). Any other 404 (a moved address, a gateway message) is "could not check".
+    const text = await res.text().catch(() => "");
+    if (kfintechNoRecord(text)) return blank("not_applied", "No application found for this PAN", reg);
+    throw new Error("KFintech lookup HTTP 404");
+  }
   if (!res.ok) {
     await res.body?.cancel().catch(() => undefined);
     throw new Error(`KFintech lookup HTTP ${res.status}`);
@@ -415,7 +365,7 @@ export async function checkKfintech(ipoName: string, pan: string, reg: Registrar
   } catch {
     throw new Error("KFintech returned an unexpected answer");
   }
-  return { ...parseKfintech(data, reg), issue: picked.fresh ? picked.issue : null };
+  return parseKfintech(data, reg);
 }
 
 // ---------------------------------------------------------------------------

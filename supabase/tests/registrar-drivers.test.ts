@@ -4,7 +4,7 @@
 import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  AUTO_DRIVERS, SWITCHED_DRIVERS, checkAllotment, isAutomatic, kfintechBundlePath, kfintechIssuesFromBundle, matchIssue, parseBigshare, parseKfintech, parseMufg, safeErrorMessage,
+  AUTO_DRIVERS, SWITCHED_DRIVERS, checkAllotment, isAutomatic, isKfintechIssueId, kfintechNoRecord, matchIssue, parseBigshare, parseKfintech, parseMufg, safeErrorMessage,
 } from "../functions/_shared/registrars.ts";
 
 const PAN = "AAAPZ0000A";
@@ -35,12 +35,7 @@ function stubFetch(route: (url: string, call: Call) => Response | Promise<Respon
 }
 const jsonReply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
-const KFIN_HTML = '<html><head><script defer="defer" src="./static/js/main.abc123.js"></script></head><body></body></html>';
-const KFIN_BUNDLE = 'var a=1;const list=[{"clientId":"ALPHA1","name":"Alpha Tools Limited"},{"clientId":"BETA22","name":"Beta Foods Limited - SME IPO"}];function x(){return "]"}';
-const kfinSite = (url: string) =>
-  url === "https://ipostatus.kfintech.com/" ? new Response(KFIN_HTML, { headers: { "content-type": "text/html" } })
-  : url.endsWith("/static/js/main.abc123.js") ? new Response(KFIN_BUNDLE, { headers: { "content-type": "application/javascript" } })
-  : null;
+const JIO = { id: "78061126051", name: "Jio Platforms" };
 
 // ---------------------------------------------------------------------------------------------------------
 // Matching an IPO to the registrar's list
@@ -72,17 +67,6 @@ test("matchIssue: two issues that look alike are ambiguous, so no PAN is sent", 
 // ---------------------------------------------------------------------------------------------------------
 // KFintech
 // ---------------------------------------------------------------------------------------------------------
-test("KFintech: finds the script file and reads the issue list from it", () => {
-  assert.equal(kfintechBundlePath(KFIN_HTML), "static/js/main.abc123.js");
-  assert.equal(kfintechBundlePath("<html>no script here</html>"), null);
-  assert.deepEqual(kfintechIssuesFromBundle(KFIN_BUNDLE), [{ id: "ALPHA1", name: "Alpha Tools Limited" }, { id: "BETA22", name: "Beta Foods Limited - SME IPO" }]);
-  assert.deepEqual(kfintechIssuesFromBundle('x=[{\\"clientId\\":\\"C9\\",\\"name\\":\\"Cee Ltd\\"}]'), [{ id: "C9", name: "Cee Ltd" }]);
-  assert.deepEqual(kfintechIssuesFromBundle("no list in this file"), []);
-  assert.deepEqual(kfintechIssuesFromBundle('[{"clientId":"bad id with spaces","name":"X"}]'), []);
-  // a page served in place of the script (what the site returned on 17 Nov 2026) has no list
-  assert.deepEqual(kfintechIssuesFromBundle(KFIN_HTML), []);
-});
-
 test("KFintech: reads allotted, not allotted and no application", () => {
   assert.deepEqual(pick(parseKfintech({ data: [{ All_Shares: "40", App_Shares: "120" }] })), { status: "allotted", sharesAllotted: 40, sharesApplied: 120 });
   assert.deepEqual(pick(parseKfintech({ data: [{ All_Shares: 0, App_Shares: 120 }] })), { status: "not_allotted", sharesAllotted: 0, sharesApplied: 120 });
@@ -99,7 +83,7 @@ test("KFintech: an answer that cannot be read is never turned into a status", ()
 
 test("KFintech: stays manual and makes no request while it is switched off", async () => {
   const calls = stubFetch(() => jsonReply({}));
-  const r = await checkAllotment("kfintech", "Alpha Tools", PAN, { name: "KFin Technologies", status_page: "https://example.test/status" });
+  const r = await checkAllotment("kfintech", "Jio Platforms", PAN, { name: "KFin Technologies", status_page: "https://example.test/status" }, { issue: JIO });
   assert.equal(r.status, "manual");
   assert.equal(r.manualUrl, "https://example.test/status");
   assert.equal(calls.length, 0);
@@ -110,83 +94,77 @@ test("KFintech: stays manual and makes no request while it is switched off", asy
   assert.equal(isAutomatic("maashitla", true), false);
 });
 
-test("KFintech: successful lookup; the PAN goes in a header, never in the address, with this app's own User-Agent", async () => {
-  const calls = stubFetch((url) => kfinSite(url) ?? jsonReply({ data: [{ All_Shares: "40", App_Shares: "40" }] }));
-  const r = await checkAllotment("kfintech", "Alpha Tools", PAN, null, { switchedOn: true });
-  assert.deepEqual(pick(r), { status: "allotted", sharesAllotted: 40, sharesApplied: 40 });
-  assert.deepEqual(r.issue, { id: "ALPHA1", name: "Alpha Tools Limited" });
-  const lookup = calls[calls.length - 1];
-  assert.equal(calls.length, 3);
+test("KFintech: an IPO without a stored issue id stays manual; the issue list is never fetched and no PAN is sent", async () => {
+  const calls = stubFetch(() => jsonReply({ data: [] }));
+  for (const issue of [undefined, null, { id: "", name: "x" }, { id: "has space", name: "x" }, { id: "1/../2", name: "x" }, { id: "x".repeat(41), name: "x" }]) {
+    const r = await checkAllotment("kfintech", "Jio Platforms", PAN, { name: "KFin Technologies", status_page: "https://example.test/status" }, { switchedOn: true, issue });
+    assert.equal(r.status, "manual", JSON.stringify(issue));
+    assert.equal(r.manualUrl, "https://example.test/status");
+  }
+  assert.equal(calls.length, 0);
+  assert.equal(isKfintechIssueId("78061126051"), true);
+  assert.equal(isKfintechIssueId(78061126051), false);
+});
+
+test("KFintech: one plain request with the stored issue id; the PAN is in a header, with this app's own User-Agent and no Origin or Referer", async () => {
+  const calls = stubFetch(() => jsonReply({ data: [{ All_Shares: "12", App_Shares: "12" }] }));
+  const r = await checkAllotment("kfintech", "Jio Platforms", PAN, null, { switchedOn: true, issue: JIO });
+  assert.deepEqual(pick(r), { status: "allotted", sharesAllotted: 12, sharesApplied: 12 });
+  assert.equal(calls.length, 1);
+  const lookup = calls[0];
+  assert.equal(lookup.url, "https://0uz601ms56.execute-api.ap-south-1.amazonaws.com/prod/api/query?type=pan");
   assert.equal(lookup.method, "GET");
   assert.equal(lookup.headers.reqparam, PAN);
-  assert.equal(lookup.headers.client_id, "ALPHA1");
+  assert.equal(lookup.headers.client_id, "78061126051");
+  assert.equal(lookup.headers.accept, "application/json");
   assert.match(lookup.headers["user-agent"], /^BeIPOReady\//);
+  assert.doesNotMatch(lookup.headers["user-agent"], /Mozilla|Chrome|Safari|Firefox/);
   assert.equal(lookup.headers.origin, undefined);
   assert.equal(lookup.headers.referer, undefined);
-  for (const c of calls) assert.ok(!c.url.includes(PAN) && !c.body.includes(PAN), c.url);
+  assert.ok(!lookup.url.includes(PAN) && !lookup.body.includes(PAN));
   assert.ok(!JSON.stringify(r).includes(PAN));
 });
 
-test("KFintech: a remembered issue skips the list and goes straight to the lookup", async () => {
-  const calls = stubFetch(() => jsonReply({ data: [{ All_Shares: "0", App_Shares: "40" }] }));
-  const r = await checkAllotment("kfintech", "Alpha Tools", PAN, null, { switchedOn: true, issue: { id: "ALPHA1", name: "Alpha Tools Limited" } });
-  assert.equal(r.status, "not_allotted");
-  assert.equal(r.issue, null);
-  assert.equal(calls.length, 1);
+test("KFintech: applied but not allotted, and no application for this PAN", async () => {
+  stubFetch(() => jsonReply({ data: [{ All_Shares: "0", App_Shares: "40" }] }));
+  assert.deepEqual(pick(await checkAllotment("kfintech", "Jio Platforms", PAN, null, { switchedOn: true, issue: JIO })), { status: "not_allotted", sharesAllotted: 0, sharesApplied: 40 });
+  stubFetch(() => jsonReply({ data: [] }));
+  assert.equal((await checkAllotment("kfintech", "Jio Platforms", PAN, null, { switchedOn: true, issue: JIO })).status, "not_applied");
 });
 
-test("KFintech: result not out yet (the IPO is not on the registrar's list) is pending, and no PAN is sent", async () => {
-  const calls = stubFetch((url) => kfinSite(url) ?? jsonReply({ data: [] }));
-  const r = await checkAllotment("kfintech", "Zeta Power", PAN, null, { switchedOn: true });
-  assert.equal(r.status, "not_found");
-  assert.equal(calls.length, 2);
-  assert.ok(calls.every((c) => c.headers.reqparam === undefined));
-});
-
-test("KFintech: no application for this PAN", async () => {
-  stubFetch((url) => kfinSite(url) ?? jsonReply({ data: [] }));
-  assert.equal((await checkAllotment("kfintech", "Beta Foods", PAN, null, { switchedOn: true })).status, "not_applied");
+test("KFintech: 404 with its own 'Record Not Found' is 'no application'; any other 404 is 'could not check'", async () => {
+  // what the live service answered on 17 Nov 2026 for a PAN with no application
+  stubFetch(() => new Response('{"error":"Record Not Found"}', { status: 404, headers: { "content-type": "application/json" } }));
+  const none = await checkAllotment("kfintech", "Jio Platforms", PAN, null, { switchedOn: true, issue: JIO });
+  assert.equal(none.status, "not_applied");
+  assert.equal(none.message, "No application found for this PAN");
+  for (const body of ['{"message":"Not Found"}', '{"error":"Record Not Found","data":[{"All_Shares":"5"}]}', '{"error":"Invalid client"}', "<html>404</html>", "", '["Record Not Found"]', '{"error":"' + "Record Not Found ".repeat(60) + '"}']) {
+    stubFetch(() => new Response(body, { status: 404 }));
+    assert.equal((await checkAllotment("kfintech", "Jio Platforms", PAN, null, { switchedOn: true, issue: JIO })).status, "error", body.slice(0, 40));
+  }
+  assert.equal(kfintechNoRecord('{"error":"record not found."}'), true);
+  assert.equal(kfintechNoRecord('{"error":"Record Not Found"}'), true);
 });
 
 test("KFintech: malformed reply, refusal, outage and timeout are all 'could not check', never 'not allotted'", async () => {
-  const cases: [string, (url: string) => Response | Promise<Response>][] = [
+  const cases: [string, () => Response | Promise<Response>][] = [
     ["malformed JSON", () => new Response("<html>oops</html>", { status: 200 })],
     ["unexpected shape", () => jsonReply({ result: "ok" })],
     ["refused (403)", () => new Response(`denied for ${PAN}`, { status: 403 })],
+    ["not found, not KFintech's own answer (404)", () => new Response(`no route for ${PAN}`, { status: 404 })],
     ["unavailable (503)", () => new Response("down", { status: 503 })],
     ["timeout", () => { throw Object.assign(new Error("The operation was aborted"), { name: "AbortError" }); }],
     ["network error", () => { throw new TypeError(`fetch failed for header reqparam ${PAN}`); }],
   ];
   for (const [name, reply] of cases) {
-    stubFetch((url) => kfinSite(url) ?? reply(url));
-    const r = await checkAllotment("kfintech", "Alpha Tools", PAN, { name: "KFin", website: "https://example.test" }, { switchedOn: true });
+    stubFetch(() => reply());
+    const r = await checkAllotment("kfintech", "Jio Platforms", PAN, { name: "KFin", website: "https://example.test" }, { switchedOn: true, issue: JIO });
     assert.equal(r.status, "error", name);
     assert.equal(r.sharesAllotted, null, name);
     assert.equal(r.manualUrl, "https://example.test", name);
     assert.ok(!r.message.includes(PAN), `${name}: ${r.message}`);
     assert.ok(r.message.length <= 160, name);
   }
-});
-
-test("KFintech: an issue list that is missing or not a script is 'could not check' and no PAN is sent", async () => {
-  // the site answers with its HTML page for every file
-  let calls = stubFetch(() => new Response(KFIN_HTML, { headers: { "content-type": "text/html" } }));
-  let r = await checkAllotment("kfintech", "Alpha Tools", PAN, null, { switchedOn: true });
-  assert.equal(r.status, "error");
-  assert.ok(calls.every((c) => c.headers.reqparam === undefined));
-  calls = stubFetch(() => new Response("gone", { status: 404 }));
-  r = await checkAllotment("kfintech", "Alpha Tools", PAN, null, { switchedOn: true });
-  assert.equal(r.status, "error");
-  assert.ok(calls.every((c) => c.headers.reqparam === undefined));
-});
-
-test("KFintech: an unclear match falls back to the registrar's page and no PAN is sent", async () => {
-  const bundle = '[{"clientId":"A1","name":"Alpha Tools Limited"},{"clientId":"A2","name":"Alpha Tools Ltd - IPO"}]';
-  const calls = stubFetch((url) => (url === "https://ipostatus.kfintech.com/" ? new Response(KFIN_HTML) : url.includes("main.abc123.js") ? new Response(bundle, { headers: { "content-type": "text/javascript" } }) : jsonReply({ data: [] })));
-  const r = await checkAllotment("kfintech", "Alpha Tools", PAN, { name: "KFin", status_page: "https://example.test/s" }, { switchedOn: true });
-  assert.equal(r.status, "manual");
-  assert.equal(r.manualUrl, "https://example.test/s");
-  assert.equal(calls.length, 2);
 });
 
 // ---------------------------------------------------------------------------------------------------------
