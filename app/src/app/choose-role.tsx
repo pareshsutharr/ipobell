@@ -7,6 +7,7 @@ import Animated, { FadeInDown } from "react-native-reanimated";
 
 import { PressableScale, Screen, Text } from "@/components/ui";
 import type { UserRole } from "@/features/ipos/types";
+import { readSaved } from "@/features/onboarding/store";
 import { ROLE_COPY, usePerspective } from "@/features/perspective/store";
 import { BrandLogo } from "@/features/shell/components/Brand";
 import { PageHeader } from "@/features/shell/components/PageHeader";
@@ -44,6 +45,12 @@ export default function ChooseRoleScreen() {
     try {
       track("role_selected", { role, changing });
       await setRole(role, userId);
+      // First time in this role: a few questions, then the app. Someone who already answered goes straight in.
+      const answered = await readSaved(userId, role);
+      if (!answered?.done) {
+        router.replace({ pathname: "/onboarding", params: { role } });
+        return;
+      }
       if (!changing) {
         try {
           await requestPushPermission();

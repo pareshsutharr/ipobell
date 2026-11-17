@@ -9,6 +9,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { useInsightsRealtime } from "@/features/insights/hooks";
 import { usePerspective } from "@/features/perspective/store";
+import { syncPending } from "@/features/onboarding/store";
 import { startAnalytics, trackScreen } from "@/lib/analytics";
 import { useAuth } from "@/lib/auth/store";
 import { setErrorScreen, startErrorReporting } from "@/lib/errors";
@@ -71,6 +72,11 @@ function Shell() {
   const { colors, mode } = useTheme();
   usePushNotifications();
   useInsightsRealtime();
+  // sign-up answers that could not be saved on the server earlier are sent again
+  const userId = useAuth((st) => st.user?.id ?? null);
+  useEffect(() => {
+    void syncPending(userId);
+  }, [userId]);
   const pathname = usePathname();
   const params = useGlobalSearchParams();
   useEffect(() => {
@@ -91,6 +97,7 @@ function Shell() {
         <Stack.Screen name="welcome" options={{ animation: "fade" }} />
         <Stack.Screen name="sign-in" />
         <Stack.Screen name="choose-role" options={{ animation: "fade" }} />
+        <Stack.Screen name="onboarding" />
         <Stack.Screen name="auth/callback" options={{ animation: "fade" }} />
       </Stack>
     </>

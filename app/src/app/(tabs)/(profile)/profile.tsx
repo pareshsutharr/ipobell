@@ -115,6 +115,12 @@ export default function ProfileScreen() {
         </Card>
 
         <Card padding={0}>
+          <MenuRow
+            icon="create-outline"
+            title="Your details"
+            subtitle={role === "business" ? "Your role, company, sector and IPO plans" : "Your IPO experience and what you follow"}
+            onPress={() => router.push({ pathname: "/onboarding", params: { role: role === "business" ? "business" : "investor", edit: "1" } })}
+          />
           <MenuRow icon="notifications-outline" title="Notifications" subtitle="Choose which IPO alerts you get · send a test" onPress={() => router.push("/notifications")} />
           <MenuRow icon="ribbon-outline" title="Check my IPO allotment" subtitle="Allotment status for you and your family, refunds and demat credit" onPress={() => router.navigate("/allotment")} />
           <MenuRow icon="people-outline" title="Family Members" subtitle={pans.data?.length ? `${pans.data.length} saved · check everyone's allotment together` : "Add family PANs to check allotment together"} onPress={() => router.push("/applications/pans")} />

@@ -11,6 +11,7 @@ import { ToolCard } from "@/features/business/components/Fields";
 import { CaseStudies } from "@/features/business/components/CaseStudies";
 import { InterestCard } from "@/features/business/components/InterestCard";
 import { LeadForm } from "@/features/business/components/LeadForm";
+import { BusinessProfilePrompt } from "@/features/onboarding/ProfilePrompt";
 import { PageHeader } from "@/features/shell/components/PageHeader";
 import { openExternal } from "@/lib/analytics";
 import { env } from "@/lib/env";
@@ -32,6 +33,8 @@ export default function BusinessScreen() {
     <Screen>
       <PageHeader title="Get Listed" subtitle="For business owners, promoters & CFOs" noBack />
       <ScrollView contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: 48, gap: spacing.xl }} keyboardShouldPersistTaps="handled">
+        <BusinessProfilePrompt />
+
         {/* Hero */}
         <View style={[styles.hero, { borderRadius: radius.lg, backgroundColor: palette.navy900 }]}>
           <Text variant="overline" color={palette.gold}>
