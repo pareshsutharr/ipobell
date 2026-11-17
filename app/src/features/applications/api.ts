@@ -1,14 +1,46 @@
+import { classifyFamilyError, type FamilyCheck, type FamilyFailure, FAILURE_TEXT, isRelation, parseFamilyCheck, type Relation } from "@/features/applications/family";
 import type { Board, IpoStatus, Registrar } from "@/features/ipos/types";
 import { supabase } from "@/lib/supabase";
 
+/** A saved family member. The PAN itself never comes back: only its last four characters. */
 export interface UserPan {
   id: string;
   label: string;
   pan_last4: string;
   created_at: string;
+  /** Who this is. null on members saved before relations existed. */
+  relation: Relation | null;
+  /** The account owner confirmed the PAN holder's permission. false on members saved before this was asked. */
+  holder_confirmed: boolean;
+  consent_at: string | null;
 }
 
-export type ApplicationStatus = "pending" | "allotted" | "partial" | "not_allotted" | "not_found" | "manual" | "error";
+export type ApplicationStatus = "pending" | "allotted" | "partial" | "not_allotted" | "not_applied" | "not_found" | "manual" | "error";
+
+/** A failure with a message that can be shown as it is. */
+export class FamilyError extends Error {
+  kind: FamilyFailure;
+  /** For "consent": the members whose permission is not on record yet. */
+  panIds: string[];
+  constructor(kind: FamilyFailure, panIds: string[] = []) {
+    super(FAILURE_TEXT[kind]);
+    this.name = "FamilyError";
+    this.kind = kind;
+    this.panIds = panIds;
+  }
+}
+
+function toPan(row: Record<string, unknown>): UserPan {
+  return {
+    id: String(row.id),
+    label: String(row.label ?? ""),
+    pan_last4: String(row.pan_last4 ?? ""),
+    created_at: String(row.created_at ?? ""),
+    relation: isRelation(row.relation) ? row.relation : null,
+    holder_confirmed: row.holder_confirmed === true,
+    consent_at: typeof row.consent_at === "string" ? row.consent_at : null,
+  };
+}
 
 export interface ApplicationIpo {
   id: string;
@@ -69,22 +101,81 @@ export class InvalidPanError extends Error {}
 const APPLICATION_SELECT =
   "*, ipo:ipos(id,slug,name,display_name,board,sub_type,logo_url,status,allotment_date,listing_date,issue_price,lot_size,registrar)";
 
+const PAN_COLUMNS = "id,label,relation,pan_last4,holder_confirmed,consent_at,created_at";
+
 export async function fetchPans(): Promise<UserPan[]> {
+  const first = await supabase.from("user_pans").select(PAN_COLUMNS).order("created_at", { ascending: true });
+  if (!first.error) return ((first.data ?? []) as unknown as Record<string, unknown>[]).map(toPan);
+  // A server that does not have the family columns yet: read the older set so the list still shows.
+  if (classifyFamilyError(first.error) !== "not_set_up") throw first.error;
   const { data, error } = await supabase.from("user_pans").select("id,label,pan_last4,created_at").order("created_at", { ascending: true });
   if (error) throw error;
-  return (data ?? []) as UserPan[];
+  return ((data ?? []) as unknown as Record<string, unknown>[]).map(toPan);
 }
 
-export async function addPan(label: string, pan: string): Promise<UserPan> {
-  const { data, error } = await supabase.rpc("add_pan", { p_label: label, p_pan: pan });
+/** Save a family member. The server checks the PAN, the limit and the account; nothing is saved if any check fails. */
+export async function addPan(input: { label: string; pan: string; relation: Relation; holderConfirmed: boolean }): Promise<UserPan> {
+  if (!input.holderConfirmed) throw new FamilyError("consent");
+  const { data, error } = await supabase.rpc("add_pan", { p_label: input.label, p_pan: input.pan, p_relation: input.relation, p_holder_confirmed: true });
   if (error) {
-    if (error.message.includes("PAN_LIMIT")) throw new PanLimitError(error.hint ?? "Free accounts can save up to 5 PANs. Upgrade to Premium for unlimited.");
-    if (error.message.includes("INVALID_PAN")) throw new InvalidPanError("That doesn't look like a valid PAN (e.g. ABCDE1234F).");
-    if (error.message.includes("PAN_KEY_MISSING")) throw new Error("PAN storage isn't configured on the server yet.");
-    throw error;
+    const kind = classifyFamilyError(error);
+    if (kind === "limit") throw new PanLimitError(FAILURE_TEXT.limit);
+    if (kind === "invalid_pan") throw new InvalidPanError(FAILURE_TEXT.invalid_pan);
+    throw new FamilyError(kind);
   }
   const row = Array.isArray(data) ? data[0] : data;
-  return row as UserPan;
+  if (!row) throw new FamilyError("failed");
+  return toPan(row as Record<string, unknown>);
+}
+
+/** Change a member's name and relation. The PAN cannot be edited: remove the member and add again. */
+export async function updatePan(id: string, patch: { label: string; relation: Relation | null }): Promise<void> {
+  const { error } = await supabase.from("user_pans").update({ label: patch.label, ...(patch.relation ? { relation: patch.relation } : {}) }).eq("id", id);
+  if (!error) return;
+  if (classifyFamilyError(error) === "not_set_up") {
+    const again = await supabase.from("user_pans").update({ label: patch.label }).eq("id", id);
+    if (!again.error) return;
+    throw again.error;
+  }
+  throw error;
+}
+
+/** Record that these members allowed their PAN to be used (members saved before this was asked). */
+export async function confirmPanConsent(ids: string[]): Promise<void> {
+  const { error } = await supabase.rpc("confirm_pan_consent", { p_pan_ids: ids });
+  if (error) throw new FamilyError(classifyFamilyError(error));
+}
+
+/**
+ * Check allotment for several family members in one IPO. The server uses the saved PANs by their ids; a PAN is
+ * never sent from the phone. Throws FamilyError; "consent" carries the members that still need confirming.
+ */
+export async function checkFamily(ipoId: string, panIds: string[]): Promise<FamilyCheck> {
+  let data: unknown;
+  try {
+    const res = await supabase.functions.invoke("check-allotments", { method: "POST", body: { ipo_id: ipoId, pan_ids: panIds } });
+    if (res.error) {
+      // supabase-js puts the HTTP response of a failed function call on error.context
+      const response = (res.error as { context?: unknown }).context;
+      if (response && typeof (response as Response).status === "number") {
+        const r = response as Response;
+        const body = (await r.json().catch(() => null)) as { error?: string; details?: { code?: string; pan_ids?: unknown } } | null;
+        const kind = classifyFamilyError({ status: r.status, code: body?.details?.code ?? null, message: null });
+        // an older server answers this request with "application_id is required": the feature is not there yet
+        if (r.status === 400 && body?.details?.code !== "INVALID_REQUEST") throw new FamilyError("not_set_up");
+        const ids = Array.isArray(body?.details?.pan_ids) ? (body?.details?.pan_ids as unknown[]).filter((x): x is string => typeof x === "string") : [];
+        throw new FamilyError(kind, ids);
+      }
+      throw new FamilyError("offline");
+    }
+    data = res.data;
+  } catch (e) {
+    if (e instanceof FamilyError) throw e;
+    throw new FamilyError("offline");
+  }
+  const parsed = parseFamilyCheck(data);
+  if (!parsed) throw new FamilyError("failed");
+  return parsed;
 }
 
 export async function renamePan(id: string, label: string): Promise<void> {

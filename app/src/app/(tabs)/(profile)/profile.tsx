@@ -116,8 +116,8 @@ export default function ProfileScreen() {
 
         <Card padding={0}>
           <MenuRow icon="notifications-outline" title="Notifications" subtitle="Choose which IPO alerts you get · send a test" onPress={() => router.push("/notifications")} />
-          <MenuRow icon="ribbon-outline" title="Check my IPO allotment" subtitle="Allotment status for your applications, refunds and demat credit" onPress={() => router.push("/allotment")} />
-          <MenuRow icon="key-outline" title="Saved PANs" subtitle={pans.data?.length ? `${pans.data.length} saved` : "Add PANs to track allotment"} onPress={() => router.push("/applications/pans")} />
+          <MenuRow icon="ribbon-outline" title="Check my IPO allotment" subtitle="Allotment status for you and your family, refunds and demat credit" onPress={() => router.push("/allotment")} />
+          <MenuRow icon="people-outline" title="Family Members" subtitle={pans.data?.length ? `${pans.data.length} saved · check everyone's allotment together` : "Add family PANs to check allotment together"} onPress={() => router.push("/applications/pans")} />
           <MenuRow icon="star-outline" title="Watchlist" subtitle={watchlist.data?.length ? `${watchlist.data.length} IPOs` : "No IPOs yet"} onPress={() => router.navigate("/watchlist")} />
           <MenuRow icon="business-outline" title="Own a business? Get listed" subtitle="IPO readiness score, eligibility, issue size & cost tools" tone="primary" onPress={() => router.navigate("/business")} last />
         </Card>

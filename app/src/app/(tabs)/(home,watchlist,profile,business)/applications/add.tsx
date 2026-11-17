@@ -1,18 +1,24 @@
-// Add application: pick an IPO, pick PANs (or add one inline), optional application number / lots.
+// Check allotment: pick an IPO, pick family members (or add one inline), then see one result per person.
+// Before allotment day the members are tracked and checked automatically later.
 import { Ionicons } from "@expo/vector-icons";
 import { useQuery } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import React, { useCallback, useMemo, useState } from "react";
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View } from "react-native";
 
 import { Button, Divider, EmptyState, ErrorState, IconButton, ListSkeleton, PressableScale, Screen, Text } from "@/components/ui";
-import { InvalidPanError, isAutoCheckable, PanLimitError } from "@/features/applications/api";
-import { FREE_PAN_LIMIT, useAddApplication, useAddPan, usePans } from "@/features/applications/hooks";
-import { isValidPan, maskPan, normalizePan, PAN_CONSENT_TEXT, panInputHint } from "@/features/applications/pan";
+import { FamilyResultCard } from "@/features/applications/components/FamilyResultCard";
+import { MemberForm } from "@/features/applications/components/MemberForm";
+import { SignInRequired } from "@/features/applications/components/SignInRequired";
+import { canAddMember, FAILURE_TEXT, isGuestUser, mayAutoCheck, memberCounter, relationLabel, summaryLine, type FamilyCheck } from "@/features/applications/family";
+import { useAddApplication, usePans } from "@/features/applications/hooks";
+import { maskPan } from "@/features/applications/pan";
+import { useCheckWithConsent } from "@/features/applications/useCheckWithConsent";
 import { fetchIpos } from "@/features/ipos/api";
 import { boardLabel, CompanyLogo } from "@/features/ipos/components/IpoBits";
 import type { IpoListItem } from "@/features/ipos/types";
 import { PageHeader } from "@/features/shell/components/PageHeader";
+import { useAuth } from "@/lib/auth/store";
 import { dateShort, daysUntil } from "@/lib/format";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
@@ -30,16 +36,17 @@ async function fetchCandidates(): Promise<IpoListItem[]> {
 export default function AddApplicationScreen() {
   const { colors, spacing, radius, fonts } = useTheme();
   const params = useLocalSearchParams<{ slug?: string }>();
+  const guest = useAuth((s) => isGuestUser(s.user));
   const pans = usePans();
-  const addPan = useAddPan();
   const addApp = useAddApplication();
+  const runCheck = useCheckWithConsent();
 
   const [search, setSearch] = useState("");
   const [ipo, setIpo] = useState<IpoListItem | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [showNewPan, setShowNewPan] = useState(false);
-  const [newLabel, setNewLabel] = useState("");
-  const [newPan, setNewPan] = useState("");
+  const [check, setCheck] = useState<FamilyCheck | null>(null);
+  const [retryingId, setRetryingId] = useState<string | null>(null);
   const [appNo, setAppNo] = useState("");
   const [lots, setLots] = useState("");
   const [saving, setSaving] = useState(false);
@@ -81,60 +88,87 @@ export default function AddApplicationScreen() {
     });
   }, []);
 
-  const onAddPan = useCallback(async () => {
-    const label = newLabel.trim() || `PAN ${(pans.data?.length ?? 0) + 1}`;
-    if (!isValidPan(newPan)) {
-      Alert.alert("Invalid PAN", "PAN must be 5 letters, 4 digits and 1 letter, e.g. ABCDE1234F.");
-      return;
-    }
-    try {
-      const row = await addPan.mutateAsync({ label, pan: normalizePan(newPan) });
-      setSelected((prev) => new Set(prev).add(row.id));
-      setNewLabel("");
-      setNewPan("");
-      setShowNewPan(false);
-    } catch (e) {
-      if (e instanceof PanLimitError) {
-        Alert.alert("PAN limit reached", e.message);
-      } else if (e instanceof InvalidPanError) Alert.alert("Invalid PAN", e.message);
-      else Alert.alert("Couldn't save PAN", e instanceof Error ? e.message : String(e));
-    }
-  }, [addPan, newLabel, newPan, pans.data?.length]);
-
   const onSave = useCallback(async () => {
     if (!ipo || selected.size === 0) return;
     setSaving(true);
-    const lotsNum = lots.trim() ? Number(lots) : null;
-    let failed = 0;
-    for (const panId of selected) {
-      try {
-        await addApp.mutateAsync({ ipoId: ipo.id, panId, applicationNo: appNo.trim() || null, lots: Number.isFinite(lotsNum as number) ? lotsNum : null });
-      } catch {
-        failed++;
+    const ids = [...selected];
+    const result = await runCheck(ipo.id, ids);
+    if (result) {
+      // Optional details are attached to the tracked applications; they are not needed for the check itself.
+      const lotsNum = lots.trim() ? Number(lots) : null;
+      if (appNo.trim() || (lotsNum !== null && Number.isFinite(lotsNum))) {
+        for (const panId of ids) {
+          await addApp.mutateAsync({ ipoId: ipo.id, panId, applicationNo: appNo.trim() || null, lots: lotsNum !== null && Number.isFinite(lotsNum) ? lotsNum : null }).catch(() => undefined);
+        }
       }
+      setCheck(result);
     }
     setSaving(false);
-    if (failed === selected.size) {
-      Alert.alert("Couldn't save", "Please check your connection and try again.");
-      return;
-    }
-    const auto = isAutoCheckable(ipo.registrar);
-    Alert.alert(
-      "Added",
-      auto
-        ? `We'll check ${ipo.display_name ?? ipo.name} on ${dateShort(ipo.allotment_date)} and notify you${selected.size > 1 ? " for each PAN" : ""}.`
-        : `${ipo.registrar?.name ?? "This registrar"} needs a manual check. We'll remind you on ${dateShort(ipo.allotment_date)} and open the page with your PAN copied.`,
-      [{ text: "OK", onPress: () => (router.canGoBack() ? router.back() : router.replace("/allotment")) }],
-    );
-  }, [ipo, selected, lots, appNo, addApp]);
+  }, [ipo, selected, lots, appNo, addApp, runCheck]);
+
+  const onRetry = useCallback(
+    async (panId: string) => {
+      if (!ipo) return;
+      setRetryingId(panId);
+      const result = await runCheck(ipo.id, [panId]);
+      setRetryingId(null);
+      const fresh = result?.results[0];
+      if (fresh) setCheck((prev) => (prev ? { ...prev, results: prev.results.map((r) => (r.panId === panId ? fresh : r)) } : prev));
+    },
+    [ipo, runCheck],
+  );
 
   const inputStyle = [styles.input, { borderColor: colors.borderStrong, borderRadius: radius.md, color: colors.text, fontFamily: fonts.regular }];
+
+  // ---------- Guests: saving PANs and checking allotment needs a real account ----------
+  if (guest) {
+    return (
+      <Screen>
+        <PageHeader title="Check allotment" subtitle="For you and your family" />
+        <SignInRequired savedCount={pans.data?.length ?? 0} />
+      </Screen>
+    );
+  }
+
+  // ---------- Step 3: one result per family member ----------
+  if (ipo && check) {
+    const done = () => (router.canGoBack() ? router.back() : router.replace("/allotment"));
+    const before = (daysUntil(ipo.allotment_date) ?? 0) > 0;
+    return (
+      <Screen>
+        <PageHeader title="Allotment results" subtitle={ipo.display_name ?? ipo.name} onBack={() => setCheck(null)} />
+        <ScrollView contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: 32, gap: 12 }}>
+          <Text variant="bodySm" color="textMuted" style={{ lineHeight: 20 }}>
+            {before
+              ? `Allotment is expected on ${dateShort(ipo.allotment_date)}. These members are now tracked: we check from that day and notify you.`
+              : summaryLine(check.results) || "No results."}
+          </Text>
+          {check.results.map((r) => (
+            <FamilyResultCard
+              key={r.panId}
+              result={r}
+              ipoName={ipo.display_name ?? ipo.name}
+              registrarName={check.ipo.registrar ?? ipo.registrar?.name ?? null}
+              onRetry={() => void onRetry(r.panId)}
+              retrying={retryingId === r.panId}
+              onOpenRegistrar={r.applicationId && r.manualUrl ? () => router.push({ pathname: "/applications/check", params: { application_id: r.applicationId as string } }) : undefined}
+            />
+          ))}
+          {check.results.length === 0 ? <EmptyState icon="people-outline" title="Nothing to show" message="No family member was selected." compact /> : null}
+          <Text variant="caption" color="textFaint" style={{ lineHeight: 17 }}>
+            {"Results come from the registrar's own status service and may lag the official basis of allotment. A check that could not be completed is never shown as \"not allotted\"."}
+          </Text>
+          <Button title="Done" variant="dark" size="lg" fullWidth onPress={done} />
+        </ScrollView>
+      </Screen>
+    );
+  }
 
   // ---------- Step 1: choose IPO ----------
   if (!ipo) {
     return (
       <Screen>
-        <PageHeader title="Add application" subtitle="Which IPO did you apply for?" />
+        <PageHeader title="Check allotment" subtitle="Which IPO did you apply for?" />
         <View style={[styles.searchWrap, { marginHorizontal: spacing.lg, borderColor: colors.borderStrong, borderRadius: radius.md }]}>
           <Ionicons name="search-outline" size={18} color={colors.textFaint} />
           <TextInput
@@ -165,7 +199,8 @@ export default function AddApplicationScreen() {
                   </Text>
                   <Text variant="caption" color="textMuted" numberOfLines={1}>
                     {boardLabel(i.board, i.sub_type)} · Allotment {dateShort(i.allotment_date)}
-                    {i.registrar?.name ? ` · ${isAutoCheckable(i.registrar) ? "Auto-check" : "Manual check"}` : ""}
+                    {i.registrar?.name ? ` · ${i.registrar.name}` : ""}
+                    {(daysUntil(i.allotment_date) ?? 0) > 0 ? " · not out yet" : ""}
                   </Text>
                 </View>
                 <Ionicons name="chevron-forward" size={16} color={colors.textFaint} />
@@ -177,12 +212,13 @@ export default function AddApplicationScreen() {
     );
   }
 
-  // ---------- Step 2: PANs + details ----------
+  // ---------- Step 2: family members + details ----------
   const panCount = pans.data?.length ?? 0;
   const canSave = selected.size > 0 && !saving;
+  const notOutYet = (daysUntil(ipo.allotment_date) ?? 0) > 0;
   return (
     <Screen>
-      <PageHeader title="Add application" subtitle={ipo.display_name ?? ipo.name} onBack={() => setIpo(null)} />
+      <PageHeader title="Check allotment" subtitle={ipo.display_name ?? ipo.name} onBack={() => setIpo(null)} />
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={{ paddingBottom: 120 }} keyboardShouldPersistTaps="handled">
           <View style={[styles.ipoRow, { paddingHorizontal: spacing.lg, borderBottomColor: colors.border }]}>
@@ -193,15 +229,18 @@ export default function AddApplicationScreen() {
               </Text>
               <Text variant="caption" color="textMuted" numberOfLines={1}>
                 Allotment {dateShort(ipo.allotment_date)} · {ipo.registrar?.name ?? "Registrar TBA"}
+                {notOutYet ? " · not out yet" : ""}
               </Text>
             </View>
             <Button title="Change" size="sm" variant="ghost" onPress={() => setIpo(null)} />
           </View>
 
           <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.xl }}>
-            <Text variant="h3">Applied with</Text>
+            <Text variant="h3">Family members</Text>
             <Text variant="caption" color="textMuted" style={{ marginTop: 2 }}>
-              Select every PAN you used. We track each one separately.
+              {mayAutoCheck(ipo.registrar?.driver)
+                ? "Select everyone who applied. Each person gets a separate result."
+                : `${ipo.registrar?.name ?? "This registrar"} is checked on its own page. Select everyone who applied and we will open it for each person.`}
             </Text>
           </View>
 
@@ -211,9 +250,16 @@ export default function AddApplicationScreen() {
               return (
                 <PressableScale key={p.id} onPress={() => togglePan(p.id)} style={[styles.panRow, { paddingHorizontal: spacing.lg, borderBottomColor: colors.border }]} accessibilityRole="checkbox" accessibilityState={{ checked: on }}>
                   <Ionicons name={on ? "checkbox" : "square-outline"} size={22} color={on ? colors.text : colors.textFaint} />
-                  <Text variant="body" style={{ flex: 1 }} numberOfLines={1}>
-                    {p.label}
-                  </Text>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text variant="body" numberOfLines={1}>
+                      {p.label}
+                    </Text>
+                    {relationLabel(p.relation) && relationLabel(p.relation) !== p.label ? (
+                      <Text variant="caption" color="textFaint" numberOfLines={1}>
+                        {relationLabel(p.relation)}
+                      </Text>
+                    ) : null}
+                  </View>
                   <Text variant="numSm" color="textMuted" numeric>
                     {maskPan(p.pan_last4)}
                   </Text>
@@ -222,41 +268,33 @@ export default function AddApplicationScreen() {
             })}
 
             {showNewPan ? (
-              <View style={{ paddingHorizontal: spacing.lg, paddingVertical: spacing.md, gap: 10 }}>
-                <TextInput value={newLabel} onChangeText={setNewLabel} placeholder="Label (e.g. Me, Dad, HUF)" placeholderTextColor={colors.textFaint} style={inputStyle} maxLength={40} />
-                <TextInput
-                  value={newPan}
-                  onChangeText={(t) => setNewPan(normalizePan(t).slice(0, 10))}
-                  placeholder="PAN · ABCDE1234F"
-                  placeholderTextColor={colors.textFaint}
-                  style={inputStyle}
-                  autoCapitalize="characters"
-                  autoCorrect={false}
-                  maxLength={10}
+              <View style={{ paddingHorizontal: spacing.lg, paddingVertical: spacing.md }}>
+                <MemberForm
+                  count={panCount}
+                  onSaved={(member) => {
+                    setSelected((prev) => new Set(prev).add(member.id));
+                    setShowNewPan(false);
+                  }}
+                  onCancel={() => setShowNewPan(false)}
                 />
-                {panInputHint(newPan) ? (
-                  <Text variant="caption" color={isValidPan(newPan) ? "gain" : "textMuted"}>
-                    {panInputHint(newPan)}
-                  </Text>
-                ) : null}
-                <Text variant="caption" color="textMuted" style={{ lineHeight: 17 }}>
-                  {PAN_CONSENT_TEXT}
-                </Text>
-                <View style={{ flexDirection: "row", gap: 10 }}>
-                  <Button title="Save PAN" size="sm" variant="dark" loading={addPan.isPending} disabled={!isValidPan(newPan)} onPress={() => void onAddPan()} />
-                  <Button title="Cancel" size="sm" variant="secondary" onPress={() => setShowNewPan(false)} />
-                </View>
               </View>
-            ) : (
+            ) : canAddMember(panCount) ? (
               <PressableScale onPress={() => setShowNewPan(true)} style={[styles.panRow, { paddingHorizontal: spacing.lg, borderBottomColor: colors.border }]} accessibilityRole="button">
                 <Ionicons name="add-circle-outline" size={22} color={colors.brand} />
                 <Text variant="body" color="brand" style={{ flex: 1 }}>
-                  Add new PAN
+                  Add family member
                 </Text>
-                <Text variant="caption" color="textFaint">
-                  {panCount}/{FREE_PAN_LIMIT}
+                <Text variant="caption" color="textFaint" numeric>
+                  {memberCounter(panCount)}
                 </Text>
               </PressableScale>
+            ) : (
+              <View style={[styles.panRow, { paddingHorizontal: spacing.lg, borderBottomColor: colors.border }]}>
+                <Ionicons name="information-circle-outline" size={20} color={colors.textFaint} />
+                <Text variant="caption" color="textMuted" style={{ flex: 1 }}>
+                  {FAILURE_TEXT.limit}
+                </Text>
+              </View>
             )}
           </View>
 
@@ -272,7 +310,16 @@ export default function AddApplicationScreen() {
       </KeyboardAvoidingView>
       <View style={[styles.footer, { paddingHorizontal: spacing.lg, borderTopColor: colors.border, backgroundColor: colors.background }]}>
         <Divider />
-        <Button title={selected.size > 1 ? `Track ${selected.size} applications` : "Track application"} variant="dark" size="lg" fullWidth loading={saving} disabled={!canSave} onPress={() => void onSave()} style={{ marginTop: 12 }} />
+        <Button
+          title={notOutYet ? (selected.size > 1 ? `Track ${selected.size} members` : "Track allotment") : selected.size > 1 ? `Check ${selected.size} members` : "Check allotment"}
+          variant="dark"
+          size="lg"
+          fullWidth
+          loading={saving}
+          disabled={!canSave}
+          onPress={() => void onSave()}
+          style={{ marginTop: 12 }}
+        />
       </View>
     </Screen>
   );

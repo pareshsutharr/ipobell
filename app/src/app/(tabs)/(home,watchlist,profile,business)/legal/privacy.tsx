@@ -7,7 +7,7 @@ export default function PrivacyScreen() {
   return (
     <TextPage
       title="Privacy policy"
-      subtitle="Last updated 16 November 2026"
+      subtitle="Last updated 17 November 2026"
       blocks={[
         {
           paragraphs: [
@@ -22,7 +22,9 @@ export default function PrivacyScreen() {
             "Push token: a Firebase Cloud Messaging (FCM) device token, used only to deliver the notifications you opt in to.",
             "Device details: device model, platform and app version, stored alongside the push token to help troubleshoot delivery.",
             "Your choices: the IPOs you add to your watchlist, your notification preferences and your theme preference.",
-            "PAN numbers you choose to save for allotment checks: stored encrypted on our servers and sent to the IPO's registrar (for example MUFG Intime or Bigshare) only to check allotment status for IPOs you add. Never sold. Deleted when you remove them or delete your account. We never collect demat account or bank details.",
+            "PAN numbers you choose to save for allotment checks, your own and those of family members: stored encrypted on our servers and sent to the IPO's registrar (for example MUFG Intime, Bigshare or KFin Technologies) only to check allotment status for IPOs you choose. The app shows only the last four characters. Never sold. Deleted when you remove the family member or delete your account. We never collect demat account or bank details.",
+            "Family members: for each saved PAN we keep the name and relationship you enter, and a record (with date) that you confirmed the PAN holder allowed you to use their PAN this way. Save a family member's PAN only if they have agreed. A real account, not a guest session, is needed to save PANs and check allotment.",
+            "Allotment results: for each family member and IPO we keep the result (for example allotted, not allotted, no application found), the number of shares the registrar reported and when we last checked. Results stay until you remove the application, the family member or your account. We do not keep the registrar's full reply.",
             "Business enquiries: when you send a tool result to our team or book a call, we receive the name, phone number, e-mail, company name and message you enter, together with your answers and results from that tool.",
             "Balance sheet check: the statements file you choose is read on your phone and nothing is uploaded. Only if you tick the box and tap Save are the file and the figures you checked stored in a private folder for your account, where our advisory team can open them to prepare for a call with you.",
             "Apply through your broker: on Android the app checks whether the apps of the ten brokers listed on that page are on your phone, only to show their icon and open them. When you tap a broker, we record which broker you tapped and whether its app or its website was opened. We never see your broker account, holdings or orders.",
@@ -46,7 +48,8 @@ export default function PrivacyScreen() {
             "Supabase: hosts our database, authentication and server functions.",
             "Firebase Cloud Messaging (Google): delivers push notifications to your device.",
             "Google: sign-in, if you choose it.",
-            "IPO registrars: receive a PAN you saved, only to look up allotment status.",
+            "IPO registrars: receive a PAN you saved, only to look up allotment status. These lookups use the registrars' own allotment status services; we are not affiliated with or endorsed by any registrar.",
+            "Allotment notifications: sent through Google's Firebase Cloud Messaging. They name the IPO and the family member by the name you entered, and never contain a PAN.",
             "Our website and e-mail provider: carry the enquiries you send to our advisory team.",
             "Google Gemini: when you ask a question about an offer document, your question and pages of that public document are sent to Google's Gemini service to write the answer. Your name, e-mail, phone number and PAN are not sent.",
             "IPO Guru (ipoguru.in): the source of IPO, GMP and subscription data. No personal data is sent to IPO Guru.",
@@ -74,7 +77,7 @@ export default function PrivacyScreen() {
             "Delete your account at any time from Profile → Delete my data. This erases your account, watchlist, preferences, push tokens, saved PANs, tracked applications and saved balance sheet files immediately.",
             "After deletion, enquiries you sent stay with our advisory team, and past usage events, error reports and questions remain without any link to your account. To have an enquiry removed, contact us.",
             "Turn individual alerts on or off from the notification settings, or block notifications in system settings.",
-            "Remove a saved PAN at any time from Saved PANs.",
+            "Remove a family member and their PAN at any time from Family Members. Their tracked allotment results are deleted with them.",
             "Delete a saved balance sheet file and its figures at any time from Get Listed → Balance Sheet Check.",
           ],
         },

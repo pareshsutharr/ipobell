@@ -52,10 +52,16 @@ describe("PAN consent", () => {
     expect(text).toMatch(/Remove it any time/);
   });
 
-  it("every screen that saves a PAN shows the consent line", () => {
+  it("every place that saves a PAN shows the consent line and asks for the holder's permission", () => {
+    // Since 17 Nov 2026 a PAN is saved in one place only: the family member form, used by both screens.
     const saving = files.filter((f) => f.file.endsWith(".tsx") && /useAddPan\(/.test(f.text));
-    expect(saving.length).toBeGreaterThanOrEqual(2);
-    for (const f of saving) expect({ file: f.file, hasConsent: /\{PAN_CONSENT_TEXT\}/.test(f.text) }).toEqual({ file: f.file, hasConsent: true });
+    expect(saving.map((f) => f.file.split("/").pop())).toEqual(["MemberForm.tsx"]);
+    for (const f of saving) {
+      expect({ file: f.file, hasConsent: /\{PAN_CONSENT_TEXT\}/.test(f.text) }).toEqual({ file: f.file, hasConsent: true });
+      expect({ file: f.file, asksHolder: /\{PAN_HOLDER_CONSENT_TEXT\}/.test(f.text) }).toEqual({ file: f.file, asksHolder: true });
+    }
+    const screens = files.filter((f) => /<MemberForm\b/.test(f.text)).map((f) => f.file.split("/").pop()).sort();
+    expect(screens).toEqual(["add.tsx", "pans.tsx"]);
   });
 });
 

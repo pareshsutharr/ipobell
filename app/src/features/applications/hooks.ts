@@ -4,20 +4,24 @@ import { useEffect } from "react";
 import {
   addApplication,
   addPan,
+  checkFamily,
   checkNow,
+  confirmPanConsent,
   deleteApplication,
   deletePan,
   fetchApplications,
   fetchPans,
   recordManualResult,
   renamePan,
+  updatePan,
   type IpoApplication,
   type UserPan,
 } from "@/features/applications/api";
+import { MAX_FAMILY_PANS, type Relation } from "@/features/applications/family";
 import { useUserId } from "@/lib/auth/hooks";
 import { supabase } from "@/lib/supabase";
 
-export const FREE_PAN_LIMIT = 10;
+export const FREE_PAN_LIMIT = MAX_FAMILY_PANS;
 
 export const appKeys = {
   pans: (userId: string | null) => ["pans", userId] as const,
@@ -38,7 +42,7 @@ export function useAddPan() {
   const userId = useUserId();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ label, pan }: { label: string; pan: string }) => addPan(label, pan),
+    mutationFn: (input: { label: string; pan: string; relation: Relation; holderConfirmed: boolean }) => addPan(input),
     onSuccess: (row) => {
       qc.setQueryData<UserPan[]>(appKeys.pans(userId), (prev) => {
         const list = prev ?? [];
@@ -56,6 +60,41 @@ export function useRenamePan() {
     onSuccess: (_r, { id, label }) => {
       qc.setQueryData<UserPan[]>(appKeys.pans(userId), (prev) => (prev ?? []).map((p) => (p.id === id ? { ...p, label } : p)));
     },
+  });
+}
+
+/** Change a member's name and relation. */
+export function useUpdatePan() {
+  const userId = useUserId();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, label, relation }: { id: string; label: string; relation: Relation | null }) => updatePan(id, { label, relation }),
+    onSuccess: (_r, { id, label, relation }) => {
+      qc.setQueryData<UserPan[]>(appKeys.pans(userId), (prev) => (prev ?? []).map((p) => (p.id === id ? { ...p, label, relation: relation ?? p.relation } : p)));
+    },
+  });
+}
+
+/** Record the holders' permission for members saved before it was asked. */
+export function useConfirmConsent() {
+  const userId = useUserId();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (ids: string[]) => confirmPanConsent(ids),
+    onSuccess: (_r, ids) => {
+      const at = new Date().toISOString();
+      qc.setQueryData<UserPan[]>(appKeys.pans(userId), (prev) => (prev ?? []).map((p) => (ids.includes(p.id) ? { ...p, holder_confirmed: true, consent_at: p.consent_at ?? at } : p)));
+    },
+  });
+}
+
+/** Check allotment for several family members in one IPO. The tracker list is refreshed afterwards. */
+export function useFamilyCheck() {
+  const userId = useUserId();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ ipoId, panIds }: { ipoId: string; panIds: string[] }) => checkFamily(ipoId, panIds),
+    onSettled: () => qc.invalidateQueries({ queryKey: appKeys.applications(userId) }),
   });
 }
 
