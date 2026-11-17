@@ -8,8 +8,7 @@ import { Alert, RefreshControl, ScrollView, SectionList, StyleSheet, View } from
 import { Button, Card, Disclaimer, EmptyState, ErrorState, FilterChip, IconButton, ListSkeleton, PressableScale, Screen, Section, Text } from "@/components/ui";
 import { findRegistrar } from "@/features/allotment/registrars";
 import { type IpoApplication } from "@/features/applications/api";
-import { shouldCelebrate } from "@/features/applications/celebration";
-import { Celebration } from "@/features/applications/components/Celebration";
+import { isWin } from "@/features/applications/celebration";
 import { SignInRequired } from "@/features/applications/components/SignInRequired";
 import { BUCKET_LABEL, bucketOf, dashboardStats, familyStatus, isGuestUser, MAX_FAMILY_PANS, mayAutoCheck, sharesLine, statusLook, type Bucket } from "@/features/applications/family";
 import { useApplications, useApplicationsRealtime, useDeleteApplication, usePans } from "@/features/applications/hooks";
@@ -82,7 +81,6 @@ export default function MyIposScreen() {
   const guest = useAuth((st) => isGuestUser(st.user));
   const runCheck = useCheckWithConsent();
   const [checkingId, setCheckingId] = useState<string | null>(null);
-  const [party, setParty] = useState(0);
   const pans = usePans();
   const apps = useApplications();
   const refetchApps = apps.refetch;
@@ -145,7 +143,7 @@ export default function MyIposScreen() {
       setCheckingId(null);
       const r = result?.results[0];
       if (!r) return;
-      if (shouldCelebrate([r])) return setParty((n) => n + 1); // allotted: the party poppers say it
+      if (isWin(r.status)) return; // allotted: the row turns green by itself
       if (r.status === "manual") return void openRegistrar(a);
       if (r.status === "lookup_failed" || r.status === "pending" || r.status === "not_applied") {
         Alert.alert(statusLook(r.status).label, r.message, r.status === "lookup_failed" && r.manualUrl ? [{ text: "OK", style: "cancel" }, { text: "Open registrar's page", onPress: () => void openRegistrar(a) }] : [{ text: "OK" }]);
@@ -339,7 +337,6 @@ export default function MyIposScreen() {
           renderSectionFooter={() => <View style={{ height: spacing.md }} />}
         />
       )}
-      <Celebration trigger={party} />
     </Screen>
   );
 }

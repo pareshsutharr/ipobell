@@ -2,13 +2,13 @@
 // Before allotment day the members are tracked and checked automatically later.
 import { Ionicons } from "@expo/vector-icons";
 import { useQuery } from "@tanstack/react-query";
+import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
 import React, { useCallback, useMemo, useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View } from "react-native";
 
 import { Button, Divider, EmptyState, ErrorState, IconButton, ListSkeleton, PressableScale, Screen, Text } from "@/components/ui";
 import { shouldCelebrate } from "@/features/applications/celebration";
-import { Celebration } from "@/features/applications/components/Celebration";
 import { FamilyResultCard } from "@/features/applications/components/FamilyResultCard";
 import { MemberForm } from "@/features/applications/components/MemberForm";
 import { SignInRequired } from "@/features/applications/components/SignInRequired";
@@ -50,7 +50,6 @@ export default function AddApplicationScreen() {
   const [check, setCheck] = useState<FamilyCheck | null>(null);
   const [retryingId, setRetryingId] = useState<string | null>(null);
   const [showLater, setShowLater] = useState(false);
-  const [party, setParty] = useState(0);
   const apps = useApplications();
   const [appNo, setAppNo] = useState("");
   const [lots, setLots] = useState("");
@@ -110,8 +109,8 @@ export default function AddApplicationScreen() {
         }
       }
       setCheck(result);
-      // someone was allotted: two party-popper bursts, no words
-      if (shouldCelebrate(result.results)) setParty((n) => n + 1);
+      // someone was allotted: one tap in the hand; the confetti is in that person's box
+      if (shouldCelebrate(result.results)) void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
     }
     setSaving(false);
   }, [ipo, selected, lots, appNo, addApp, runCheck]);
@@ -124,7 +123,7 @@ export default function AddApplicationScreen() {
       setRetryingId(null);
       const fresh = result?.results[0];
       if (fresh) setCheck((prev) => (prev ? { ...prev, results: prev.results.map((r) => (r.panId === panId ? fresh : r)) } : prev));
-      if (fresh && shouldCelebrate([fresh])) setParty((n) => n + 1);
+      if (fresh && shouldCelebrate([fresh])) void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
     },
     [ipo, runCheck],
   );
@@ -172,7 +171,6 @@ export default function AddApplicationScreen() {
           </Text>
           <Button title="Done" variant="dark" size="lg" fullWidth onPress={done} />
         </ScrollView>
-        <Celebration trigger={party} />
       </Screen>
     );
   }

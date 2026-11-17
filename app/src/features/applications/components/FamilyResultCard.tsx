@@ -4,6 +4,8 @@ import React from "react";
 import { StyleSheet, View } from "react-native";
 
 import { Button, Card, Text } from "@/components/ui";
+import { isWin } from "@/features/applications/celebration";
+import { ConfettiRain } from "@/features/applications/components/ConfettiRain";
 import { relationLabel, sharesLine, statusLook, type FamilyResult, type StatusTone } from "@/features/applications/family";
 import { maskPan } from "@/features/applications/pan";
 import { timeAgo } from "@/lib/format";
@@ -37,7 +39,9 @@ export function FamilyResultCard({ result, ipoName, registrarName, onRetry, retr
   const showRegistrar = Boolean(onOpenRegistrar) && (result.status === "manual" || result.status === "lookup_failed");
 
   return (
-    <Card padding={14} style={{ gap: 10 }}>
+    <Card padding={14} style={{ gap: 10, overflow: "hidden" }}>
+      {/* party confetti, only in the box of someone who was allotted */}
+      {isWin(result.status) ? <ConfettiRain seed={result.panId} /> : null}
       <View style={styles.top}>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text variant="title" numberOfLines={1}>
