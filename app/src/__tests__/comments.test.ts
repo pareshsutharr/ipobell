@@ -128,7 +128,7 @@ describe("the screens", () => {
 
   it("each comment shows the writer's picture and name; own comments can be deleted, others reported", () => {
     const screen = read("app", "src", "app", "(tabs)", "(home,watchlist,allotment,profile,business)", "comments", "[slug].tsx");
-    expect(screen).toContain("<Avatar value={item.authorAvatar} name={item.authorName} size={36} />");
+    expect(screen).toMatch(/<Avatar\s+value=\{item\.authorAvatar\}\s+name=\{item\.authorName\}\s+size=\{36\}\s*\/>/);
     expect(screen).toContain("item.mine ? confirmDelete(item) : askReport(item)");
     expect(screen).toContain("{COMMENTS_NOTE}");
   });
