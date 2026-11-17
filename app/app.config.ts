@@ -4,7 +4,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: "Be IPO Ready",
   slug: "beipoready",
-  version: "1.1.1",
+  version: "1.2.0",
   orientation: "portrait",
   scheme: "beipoready",
   platforms: ["ios", "android"],
@@ -13,7 +13,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   backgroundColor: "#FBFAF7",
   android: {
     package: "in.ipobell.app",
-    versionCode: 6,
+    versionCode: 7,
     googleServicesFile: process.env.GOOGLE_SERVICES_JSON ?? "./google-services.json",
     adaptiveIcon: {
       backgroundColor: "#FFFFFF",
