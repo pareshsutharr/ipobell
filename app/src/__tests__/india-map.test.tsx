@@ -227,3 +227,11 @@ describe("the screens", () => {
     expect(api).toContain("if (since) q = q.or(`open_date.gte.${since},open_date.is.null`);");
   });
 });
+
+describe("where the state comes from", () => {
+  it("list rows and state pages read the state from the directory, which falls back to the registered office address", () => {
+    const api = readFileSync(join(ROOT, "app", "src", "features", "ipos", "api.ts"), "utf8");
+    expect(api).toContain('supabase.from("ipo_directory").select("id, state").not("state", "is", null)');
+    expect(api).not.toContain('from("ipo_admin_data")');
+  });
+});

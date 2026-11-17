@@ -1,5 +1,6 @@
 // IPOs by state: every state with at least one IPO, by the company's registered office.
-// State is entered by the Be IPO Ready team; IPOs without one are grouped under "Not specified".
+// State = the company's registered office: entered by the Be IPO Ready team, else read from the office address in
+// the data feed. IPOs with neither are grouped under "Not specified".
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import React, { useMemo, useState } from "react";
@@ -72,7 +73,7 @@ export default function StatesScreen() {
       </View>
       <Text variant="caption" color="textMuted" style={{ lineHeight: 17 }}>
         Tap a state on the map, or in the list below, to see its IPOs of the last 12 months.
-        {totalIpos > 0 ? ` ${withState} of ${totalIpos} IPOs have a state so far; the state is the company's registered office, entered by our team.` : ""}
+        {totalIpos > 0 ? ` ${withState} of ${totalIpos} IPOs have a state; it is the state of the company's registered office.` : ""}
       </Text>
       <Text variant="caption" color="textFaint" style={{ fontSize: 10.5 }}>
         {MAP_CREDIT}
@@ -94,7 +95,7 @@ export default function StatesScreen() {
               </Text>
             </View>
             <Text variant="caption" color="textFaint" style={{ marginTop: 4 }}>
-              State not entered yet
+              Registered office not known yet
             </Text>
           </View>
           <Ionicons name="chevron-forward" size={16} color={colors.textFaint} />
@@ -121,7 +122,7 @@ export default function StatesScreen() {
         ListHeaderComponent={Header}
         ListFooterComponent={Footer}
         ListEmptyComponent={
-          <EmptyState icon="map-outline" title="No states entered yet" message={notSpecified ? `Our team is adding the state for each IPO. ${notSpecified.total} IPOs are waiting.` : "No IPOs match this filter."} compact />
+          <EmptyState icon="map-outline" title="No states yet" message={notSpecified ? `The state comes from each company's registered office address. ${notSpecified.total} IPOs do not have one yet.` : "No IPOs match this filter."} compact />
         }
         refreshControl={<RefreshControl refreshing={counts.isRefetching} onRefresh={() => void counts.refetch()} tintColor={colors.primary} colors={[colors.primary]} />}
         showsVerticalScrollIndicator={false}

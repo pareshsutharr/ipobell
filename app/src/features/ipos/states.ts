@@ -1,5 +1,6 @@
-// State-wise view helpers (pure, unit-tested). State comes from what the team enters in the admin panel
-// (public.ipo_admin_data); an IPO with nothing entered is "Not specified", never guessed.
+// State-wise view helpers (pure, unit-tested). State is the state of the company's registered office
+// (public.ipo_directory.state: entered by the team, else read from the registered office address in the data feed);
+// an IPO with neither is "Not specified", never guessed.
 import type { IpoStatus } from "@/features/ipos/types";
 
 export const NOT_SPECIFIED = "Not specified";

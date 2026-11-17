@@ -147,9 +147,10 @@ export async function fetchIposBySector(sector: string | null, status: IpoStatus
 export async function fetchIpoStates(): Promise<Record<string, string>> {
   const out: Record<string, string> = {};
   for (let from = 0; from < 20000; from += 1000) {
-    const { data, error } = await supabase.from("ipo_admin_data").select("ipo_id, state").not("state", "is", null).order("ipo_id").range(from, from + 999);
+    // ipo_directory.state = entered by the team, else read from the registered office address in the feed
+    const { data, error } = await supabase.from("ipo_directory").select("id, state").not("state", "is", null).order("id").range(from, from + 999);
     if (error) throw error;
-    for (const r of (data ?? []) as { ipo_id: string; state: string }[]) out[r.ipo_id] = r.state;
+    for (const r of (data ?? []) as { id: string; state: string }[]) out[r.id] = r.state;
     if (!data || data.length < 1000) break;
   }
   return out;
