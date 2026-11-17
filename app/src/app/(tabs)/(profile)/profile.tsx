@@ -4,18 +4,19 @@ import { router } from "expo-router";
 import React, { useState } from "react";
 import { Alert, ScrollView, StyleSheet, View } from "react-native";
 
+import { Ionicons } from "@expo/vector-icons";
 import { Button, Card, PressableScale, Screen, Text } from "@/components/ui";
 import { usePans } from "@/features/applications/hooks";
 import { useWatchlist } from "@/features/watchlist/hooks";
 import { BrandLogo } from "@/features/shell/components/Brand";
 import { MenuRow } from "@/features/shell/components/MenuRow";
+import { Avatar } from "@/features/profile/Avatar";
 import { PageHeader } from "@/features/shell/components/PageHeader";
 import { ROLE_COPY, usePerspective } from "@/features/perspective/store";
 import { useAuth } from "@/lib/auth/store";
 import { useProfile } from "@/lib/auth/hooks";
 import { openExternal } from "@/lib/analytics";
 import { env } from "@/lib/env";
-import { initials } from "@/lib/format";
 import { useTheme, useThemePreference, type ThemePreference } from "@/lib/theme/ThemeProvider";
 
 const THEMES: { value: ThemePreference; label: string }[] = [
@@ -85,11 +86,12 @@ export default function ProfileScreen() {
       <ScrollView contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: 40, gap: spacing.lg }}>
         <Card style={{ gap: 14 }}>
           <View style={styles.account}>
-            <View style={[styles.avatar, { backgroundColor: isGuest ? colors.surfaceAlt : colors.brand, borderRadius: radius.md }]}>
-              <Text variant="h3" color={isGuest ? colors.textMuted : colors.textOnBrand}>
-                {isGuest ? "?" : initials(displayName ?? user?.email ?? "U")}
-              </Text>
-            </View>
+            <PressableScale onPress={() => router.push("/avatar")} accessibilityRole="button" accessibilityLabel="Change profile picture" hitSlop={6}>
+              <Avatar value={profile.data?.avatar_url} name={displayName ?? user?.email ?? null} size={56} guest={isGuest} />
+              <View style={[styles.avatarEdit, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                <Ionicons name="camera-outline" size={12} color={colors.text} />
+              </View>
+            </PressableScale>
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text variant="h3" numberOfLines={1}>
                 {isGuest ? "Guest account" : displayName ?? user?.email}
@@ -205,7 +207,7 @@ export default function ProfileScreen() {
 
 const styles = StyleSheet.create({
   account: { flexDirection: "row", alignItems: "center", gap: 12 },
-  avatar: { width: 46, height: 46, alignItems: "center", justifyContent: "center" },
+  avatarEdit: { position: "absolute", right: -2, bottom: -2, width: 22, height: 22, borderRadius: 11, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   roleRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth },
   themeRow: { flexDirection: "row", gap: 8 },
   theme: { flex: 1, height: 40, alignItems: "center", justifyContent: "center", borderWidth: 1 },

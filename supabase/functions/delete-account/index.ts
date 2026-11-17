@@ -25,6 +25,14 @@ Deno.serve(async (req) => {
     } catch {
       // bucket not created yet, or storage unavailable
     }
+    // The profile photo, if one was uploaded: it sits in the user's own folder of the avatars bucket.
+    try {
+      const avatars = admin.storage.from("avatars");
+      const { data: pictures } = await avatars.list(user.id, { limit: 100 });
+      if (pictures?.length) await avatars.remove(pictures.map((f) => `${user.id}/${f.name}`));
+    } catch {
+      // bucket not created yet, or storage unavailable
+    }
     const { error: delErr } = await admin.auth.admin.deleteUser(user.id);
     if (delErr) return error(delErr.message, 500);
     return json({ ok: true });
