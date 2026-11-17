@@ -1,4 +1,6 @@
 // IPOs of one state (or the "Not specified" group), loaded a page at a time, with a status filter.
+import { todayIst } from "@/features/applications/family";
+import { oneYearBefore } from "@/features/ipos/indiaMap";
 import { useLocalSearchParams } from "expo-router";
 import React, { useCallback, useMemo, useState } from "react";
 import { ActivityIndicator, FlatList, RefreshControl, ScrollView, View } from "react-native";
@@ -24,8 +26,11 @@ export default function StateIposScreen() {
   const params = useLocalSearchParams<{ state: string }>();
   const state = paramToState(params.state);
   const [status, setStatus] = useState<IpoStatus | null>(null);
+  // The state page opens on the last 12 months; "All time" shows everything.
+  const [recent, setRecent] = useState(true);
+  const since = recent ? oneYearBefore(todayIst()) : null;
 
-  const list = useIposByState(state, status);
+  const list = useIposByState(state, status, since);
   const counts = useStateCounts(null);
   const mine = counts.data?.find((c) => (c.state ?? null) === state);
   const rows = useMemo(() => flattenPages(list.data?.pages), [list.data]);
@@ -40,9 +45,12 @@ export default function StateIposScreen() {
 
   const Header = (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: spacing.sm }}>
-      <FilterChip label="All" selected={status === null} onPress={() => setStatus(null)} count={mine?.total} />
+      <FilterChip label="Last 12 months" icon="time-outline" selected={recent} onPress={() => setRecent(true)} />
+      <FilterChip label="All time" selected={!recent} onPress={() => setRecent(false)} count={mine?.total} />
+      <View style={{ width: 1, backgroundColor: colors.border, marginVertical: 6 }} />
+      <FilterChip label="Any status" selected={status === null} onPress={() => setStatus(null)} />
       {STATUSES.map((s) => (
-        <FilterChip key={s.value} label={s.label} selected={status === s.value} onPress={() => setStatus(s.value)} count={mine ? mine[s.value] : undefined} />
+        <FilterChip key={s.value} label={s.label} selected={status === s.value} onPress={() => setStatus(s.value)} count={!recent && mine ? mine[s.value] : undefined} />
       ))}
     </ScrollView>
   );

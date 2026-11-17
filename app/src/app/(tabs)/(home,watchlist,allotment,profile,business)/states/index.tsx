@@ -2,11 +2,13 @@
 // State is entered by the Be IPO Ready team; IPOs without one are grouped under "Not specified".
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import React, { useState } from "react";
-import { FlatList, RefreshControl, StyleSheet, View } from "react-native";
+import React, { useMemo, useState } from "react";
+import { FlatList, RefreshControl, StyleSheet, useWindowDimensions, View } from "react-native";
 
 import { Disclaimer, EmptyState, ErrorState, FilterChip, ListSkeleton, PressableScale, Screen, Text } from "@/components/ui";
+import { IndiaMap } from "@/features/ipos/components/IndiaMap";
 import { useStateCounts } from "@/features/ipos/hooks";
+import { MAP_CREDIT } from "@/features/ipos/indiaMapData";
 import { isNotSetUpError, NOT_SPECIFIED, splitStateCounts, stateToParam, statusBreakdown, type StateCount } from "@/features/ipos/states";
 import type { Board } from "@/features/ipos/types";
 import { PageHeader } from "@/features/shell/components/PageHeader";
@@ -18,6 +20,9 @@ export default function StatesScreen() {
   const counts = useStateCounts(board);
   const { states, notSpecified, totalIpos, withState } = splitStateCounts(counts.data);
   const max = states[0]?.total ?? 1;
+  const { width } = useWindowDimensions();
+  const mapWidth = Math.min(width, 560) - spacing.lg * 2;
+  const byName = useMemo(() => Object.fromEntries(states.map((s) => [s.state as string, s.total])), [states]);
 
   const open = (state: string | null) => router.push({ pathname: "/states/[state]", params: { state: stateToParam(state) } });
 
@@ -50,11 +55,28 @@ export default function StatesScreen() {
         <FilterChip label="SME" selected={board === "sme"} onPress={() => setBoard("sme")} />
         <FilterChip label="Mainboard" selected={board === "mainboard"} onPress={() => setBoard("mainboard")} />
       </View>
-      {totalIpos > 0 ? (
+      {/* The map: tap a state to see its IPOs of the last 12 months */}
+      <View style={{ alignItems: "center" }}>
+        <IndiaMap width={mapWidth} counts={byName} onPress={(s) => open(s.name)} />
+      </View>
+      <View style={styles.legend}>
         <Text variant="caption" color="textMuted">
-          {`${withState} of ${totalIpos} IPOs have a state so far. The state is the company's registered office, entered by our team.`}
+          Fewer IPOs
         </Text>
-      ) : null}
+        {["#EFEBE0", "#F0DFAE", "#E7C97A", "#D9B04E", "#B98A22"].map((c) => (
+          <View key={c} style={[styles.swatch, { backgroundColor: c, borderColor: colors.border }]} />
+        ))}
+        <Text variant="caption" color="textMuted">
+          More
+        </Text>
+      </View>
+      <Text variant="caption" color="textMuted" style={{ lineHeight: 17 }}>
+        Tap a state on the map, or in the list below, to see its IPOs of the last 12 months.
+        {totalIpos > 0 ? ` ${withState} of ${totalIpos} IPOs have a state so far; the state is the company's registered office, entered by our team.` : ""}
+      </Text>
+      <Text variant="caption" color="textFaint" style={{ fontSize: 10.5 }}>
+        {MAP_CREDIT}
+      </Text>
     </View>
   );
 
@@ -117,6 +139,8 @@ export default function StatesScreen() {
 
 const styles = StyleSheet.create({
   chips: { flexDirection: "row", gap: 8 },
+  legend: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
+  swatch: { width: 22, height: 10, borderRadius: 2, borderWidth: StyleSheet.hairlineWidth },
   row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth },
   rowHead: { flexDirection: "row", alignItems: "baseline", gap: 12 },
   track: { height: 4, borderRadius: 2, marginTop: 8, overflow: "hidden" },

@@ -30,7 +30,7 @@ export const qk = {
   ipos: (status: string, board: string | null, q: string) => ["ipos", status, board ?? "all", q] as const,
   iposPaged: (status: string, board: string | null) => ["ipos-paged", status, board ?? "all"] as const,
   stateCounts: (board: string | null) => ["ipo-state-counts", board ?? "all"] as const,
-  iposByState: (state: string | null, status: string | null) => ["ipos-by-state", state ?? "not-specified", status ?? "all"] as const,
+  iposByState: (state: string | null, status: string | null, since: string | null = null) => ["ipos-by-state", state ?? "not-specified", status ?? "all", since ?? "all-time"] as const,
   ipoStates: () => ["ipo-states"] as const,
   sectorStats: (board: string | null) => ["ipo-sector-stats", board ?? "all"] as const,
   iposBySector: (sector: string | null, status: string | null) => ["ipos-by-sector", sector ?? "not-specified", status ?? "all"] as const,

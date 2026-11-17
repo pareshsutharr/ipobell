@@ -107,10 +107,12 @@ export interface DirectoryPage {
 }
 
 /** One page of the IPOs in a state (`state: null` = no state entered), newest first. */
-export async function fetchIposByState(state: string | null, status: IpoStatus | null, offset: number, pageSize: number): Promise<DirectoryPage> {
+export async function fetchIposByState(state: string | null, status: IpoStatus | null, offset: number, pageSize: number, since: string | null = null): Promise<DirectoryPage> {
   let q = supabase.from("ipo_directory").select(`${LIST_COLUMNS}, state, sector, industry, listing_platform`, { count: "exact" });
   q = state === null ? q.is("state", null) : q.eq("state", state);
   if (status) q = q.eq("status", status);
+  // "since": only IPOs that opened on or after this date, plus those whose dates are not announced yet
+  if (since) q = q.or(`open_date.gte.${since},open_date.is.null`);
   const { data, error, count } = await q
     .order("open_date", { ascending: false, nullsFirst: false })
     .order("slug", { ascending: true })

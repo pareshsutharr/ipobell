@@ -53,10 +53,10 @@ export function useStateCounts(board: Board | null) {
   return useQuery({ queryKey: qk.stateCounts(board), queryFn: () => fetchStateCounts(board), staleTime: 10 * 60 * 1000, retry: 1 });
 }
 
-export function useIposByState(state: string | null, status: IpoStatus | null) {
+export function useIposByState(state: string | null, status: IpoStatus | null, since: string | null = null) {
   return useInfiniteQuery({
-    queryKey: qk.iposByState(state, status),
-    queryFn: ({ pageParam }) => fetchIposByState(state, status, pageParam, IPO_PAGE_SIZE),
+    queryKey: qk.iposByState(state, status, since),
+    queryFn: ({ pageParam }) => fetchIposByState(state, status, pageParam, IPO_PAGE_SIZE, since),
     initialPageParam: 0,
     getNextPageParam: (last, pages) => nextOffset(last, pages),
     staleTime: 5 * 60 * 1000,
