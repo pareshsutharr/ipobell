@@ -1,6 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import React, { useCallback, useMemo, useState } from "react";
+
+import { defaultSegment } from "@/features/ipos/defaultSegment";
 import { ActivityIndicator, Alert, FlatList, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 
 import { Disclaimer, EmptyState, ErrorState, FilterChip, IconButton, ListSkeleton, PressableScale, Screen, SegmentedControl, Text } from "@/components/ui";
@@ -38,8 +40,9 @@ function isStatus(v: unknown): v is IpoStatus {
 export default function HomeScreen() {
   const { colors, spacing } = useTheme();
   const params = useLocalSearchParams<{ segment?: string }>();
-  const [segment, setSegment] = useState<IpoStatus>(isStatus(params.segment) ? params.segment : "open");
-  const [board, setBoard] = useState<Board | null>(null);
+  // The tab the person picked (or a link asked for). null = not picked yet: the app chooses the first tab that has IPOs.
+  const [chosen, setChosen] = useState<IpoStatus | null>(isStatus(params.segment) ? params.segment : null);
+  const [board, setBoardRaw] = useState<Board | null>(null);
   const perspective = usePerspective((s) => s.perspective);
   const business = perspective === "business";
   const markers = useInsightMarkers();
@@ -48,7 +51,7 @@ export default function HomeScreen() {
   const [seenParam, setSeenParam] = useState(params.segment);
   if (params.segment !== seenParam) {
     setSeenParam(params.segment);
-    if (isStatus(params.segment)) setSegment(params.segment);
+    if (isStatus(params.segment)) setChosen(params.segment);
   }
 
   // All four queries run so segment counts are visible; only the active one drives the list.
@@ -59,6 +62,14 @@ export default function HomeScreen() {
   const listed = useIposPaged("listed", { board });
   const closedRows = useMemo(() => flattenPages(closed.data?.pages), [closed.data]);
   const listedRows = useMemo(() => flattenPages(listed.data?.pages), [listed.data]);
+  // Nothing open? Start on Upcoming; nothing there either? Closed, then Listed. Once the person taps a tab, it stays.
+  const segment: IpoStatus = chosen ?? defaultSegment({ open: open.data?.length, upcoming: upcoming.data?.length, closed: closed.data ? closedRows.length : undefined, listed: listed.data ? listedRows.length : undefined });
+  const setSegment = setChosen;
+  // filtering by board keeps the tab the person is looking at, instead of jumping to another one
+  const setBoard = (b: Board | null) => {
+    setChosen(segment);
+    setBoardRaw(b);
+  };
   const byStatus = { open, upcoming, closed, listed } as const;
   const active = byStatus[segment];
   const paged = segment === "closed" ? closed : segment === "listed" ? listed : null;
