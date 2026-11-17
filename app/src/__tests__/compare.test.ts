@@ -1,6 +1,9 @@
 import { describe, expect, it } from "@jest/globals";
 
-import { addSlug, buildComparison, latestFullYear, MAX_COMPARE, parseSlugs, removeSlug, unitOf, type CompareItem } from "@/features/ipos/compare";
+import { readFileSync } from "fs";
+import { join } from "path";
+
+import { addSlug, buildComparison, canCompare, columnWidth, compareButtonLabel, latestFullYear, MAX_COMPARE, parseSlugs, removeSlug, slotHint, unitOf, type CompareItem } from "@/features/ipos/compare";
 import type { FinancialRow, Ipo } from "@/features/ipos/types";
 
 const fin = (period: string, order: number, over: Partial<FinancialRow> = {}): FinancialRow => ({ id: `${period}-${order}`, ipo_id: "x", period, period_order: order, revenue: null, total_income: null, profit: null, net_worth: null, total_assets: null, total_borrowing: null, reserves: null, ebitda: null, raw: {}, ...over });
@@ -107,5 +110,55 @@ describe("the comparison table", () => {
   it("never ranks or recommends", () => {
     const text = JSON.stringify(buildComparison([a, b]));
     expect(text).not.toMatch(/\b(best|better|winner|buy|avoid|recommend)/i);
+  });
+});
+
+describe("choosing and the result screen", () => {
+  it("Compare is offered only with two or three IPOs, and the button says what is missing", () => {
+    expect(canCompare([])).toBe(false);
+    expect(canCompare(["a"])).toBe(false);
+    expect(canCompare(["a", "b"])).toBe(true);
+    expect(canCompare(["a", "b", "c"])).toBe(true);
+    expect(canCompare(["a", "b", "c", "d"])).toBe(false);
+    expect(compareButtonLabel(0)).toBe("Choose 2 IPOs to compare");
+    expect(compareButtonLabel(1)).toBe("Add one more IPO");
+    expect(compareButtonLabel(2)).toBe("Compare 2 IPOs");
+    expect(compareButtonLabel(3)).toBe("Compare 3 IPOs");
+  });
+
+  it("three places: two needed, one optional", () => {
+    expect([0, 1, 2].map(slotHint)).toEqual(["IPO 1", "IPO 2", "IPO 3 (optional)"]);
+  });
+
+  it("two or three columns always fit the screen, with no sideways scrolling", () => {
+    for (const w of [320, 360, 390, 440, 720]) {
+      for (const n of [2, 3]) {
+        const col = columnWidth(w, n, 16);
+        expect(col * n).toBeLessThanOrEqual(w - 32);
+        expect(col).toBeGreaterThanOrEqual(82); // wide enough for a figure such as "₹1,200 Cr"
+      }
+    }
+    expect(columnWidth(390, 2, 16)).toBe(179);
+    expect(columnWidth(390, 3, 16)).toBe(119);
+  });
+
+  it("the terms people ask about carry a plain explanation", () => {
+    const c = buildComparison([{ ipo: ipo({ slug: "a", name: "Alpha" }), financials: [fin("31 Mar 2025", 0, { revenue: 62.5, profit: 8 })] }, { ipo: ipo({ slug: "b", name: "Beta" }), financials: [fin("31 Mar 2025", 0, { revenue: 90, profit: 9 })] }]);
+    const note = (label: string) => c.sections.flatMap((s) => s.rows).find((r) => r.label === label)?.note;
+    expect(note("P/E ratio")).toBe("Price for each rupee of yearly profit");
+    expect(note("Subscription, total")).toBe("Times the issue was applied for");
+    expect(note("RoCE")).toBe("Profit on all money used");
+    expect(note("GMP")).toBe("Unofficial grey-market figure");
+    for (const row of c.sections.flatMap((s) => s.rows)) if (row.note) expect(row.note).not.toMatch(/\b(best|better|winner|buy|avoid|recommend|good|bad)\b/i);
+  });
+
+  it("the screen has a Compare button, keeps the IPO names in view, and does not scroll sideways", () => {
+    const screen = readFileSync(join(__dirname, "..", "app", "(tabs)", "(home,watchlist,allotment,profile,business)", "compare.tsx"), "utf8");
+    expect(screen).toContain("title={compareButtonLabel(slugs.length)}");
+    expect(screen).toContain("disabled={!canCompare(slugs)}");
+    expect(screen).toContain("stickyHeaderIndices={[0]}");
+    expect(screen).not.toMatch(/<ScrollView\s+horizontal/);
+    expect(screen).toContain('title="Change IPOs"');
+    expect(screen).toContain("it does not say which IPO to choose");
   });
 });

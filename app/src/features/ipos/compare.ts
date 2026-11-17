@@ -26,6 +26,29 @@ export function removeSlug(slugs: string[], slug: string): string[] {
   return slugs.filter((s) => s !== slug);
 }
 
+/** Whether enough IPOs are chosen for a comparison. */
+export function canCompare(slugs: string[]): boolean {
+  return slugs.length >= MIN_COMPARE && slugs.length <= MAX_COMPARE;
+}
+
+/** The wording of the main button on the choosing screen. */
+export function compareButtonLabel(count: number): string {
+  if (count < 1) return "Choose 2 IPOs to compare";
+  if (count < MIN_COMPARE) return "Add one more IPO";
+  return `Compare ${count} IPOs`;
+}
+
+/** The slots on the choosing screen: the first two are needed, the third is optional. */
+export function slotHint(index: number): string {
+  return index < MIN_COMPARE ? `IPO ${index + 1}` : `IPO ${index + 1} (optional)`;
+}
+
+/** Width of one IPO's column in the result, so two or three fit the screen without scrolling sideways. */
+export function columnWidth(screenWidth: number, count: number, sidePadding: number): number {
+  const n = Math.min(MAX_COMPARE, Math.max(1, count));
+  return Math.floor((Math.max(280, screenWidth) - sidePadding * 2) / n);
+}
+
 /**
  * The financial year to compare. Prospectuses often lead with a part-year (six or nine months); comparing that
  * with another company's full year would mislead, so the latest period ending 31 March is preferred.
@@ -83,29 +106,29 @@ export function buildComparison(items: CompareItem[]): { sections: CompareSectio
         { label: "Dates", values: items.map(({ ipo }) => (ipo.dates_tba ? "To be announced" : dateRange(ipo.open_date, ipo.close_date))) },
         { label: "Issue size", values: items.map(({ ipo }) => crore(ipo.issue_size_cr)) },
         { label: "Price band", values: items.map(({ ipo }) => (ipo.price_band ? `₹${ipo.price_band}` : "—")) },
-        { label: "Lot size", values: items.map(({ ipo }) => (ipo.lot_size ? `${ipo.lot_size} shares` : "—")) },
-        { label: "Minimum investment", values: items.map(({ ipo }) => inr(ipo.min_investment)) },
+        { label: "Lot size", note: "Shares in one application", values: items.map(({ ipo }) => (ipo.lot_size ? `${ipo.lot_size} shares` : "—")) },
+        { label: "Minimum investment", note: "For one retail lot", values: items.map(({ ipo }) => inr(ipo.min_investment)) },
       ],
     },
     {
       title: "Demand",
       rows: [
         { label: "GMP", note: "Unofficial grey-market figure", values: items.map(({ ipo }) => (ipo.gmp === null ? "—" : `${inr(ipo.gmp)} (${pct(ipo.gmp_percent)})`)) },
-        { label: "Subscription, total", values: items.map(({ ipo }) => times(ipo.sub_total)) },
-        { label: "Retail", values: items.map(({ ipo }) => times(ipo.sub_retail)) },
-        { label: "NII", values: items.map(({ ipo }) => times(ipo.sub_nii)) },
-        { label: "QIB", values: items.map(({ ipo }) => times(ipo.sub_qib)) },
+        { label: "Subscription, total", note: "Times the issue was applied for", values: items.map(({ ipo }) => times(ipo.sub_total)) },
+        { label: "Retail", note: "Small investors", values: items.map(({ ipo }) => times(ipo.sub_retail)) },
+        { label: "NII", note: "Large individual investors", values: items.map(({ ipo }) => times(ipo.sub_nii)) },
+        { label: "QIB", note: "Institutions", values: items.map(({ ipo }) => times(ipo.sub_qib)) },
       ],
     },
     {
       title: "Valuation and returns",
       rows: [
-        { label: "P/E ratio", values: items.map(({ ipo }) => kpi(ipo, "pe") ?? "—") },
-        { label: "EPS (₹)", values: items.map(({ ipo }) => kpi(ipo, "eps") ?? "—") },
-        { label: "RoNW", values: items.map(({ ipo }) => kpi(ipo, "ronw") ?? "—") },
-        { label: "RoCE", values: items.map(({ ipo }) => kpi(ipo, "roce") ?? "—") },
-        { label: "PAT margin", values: items.map(({ ipo }) => kpi(ipo, "pat_margin") ?? "—") },
-        { label: "Debt / equity", values: items.map(({ ipo }) => kpi(ipo, "debt_equity") ?? "—") },
+        { label: "P/E ratio", note: "Price for each rupee of yearly profit", values: items.map(({ ipo }) => kpi(ipo, "pe") ?? "—") },
+        { label: "EPS (₹)", note: "Yearly profit per share", values: items.map(({ ipo }) => kpi(ipo, "eps") ?? "—") },
+        { label: "RoNW", note: "Profit on the owners' money", values: items.map(({ ipo }) => kpi(ipo, "ronw") ?? "—") },
+        { label: "RoCE", note: "Profit on all money used", values: items.map(({ ipo }) => kpi(ipo, "roce") ?? "—") },
+        { label: "PAT margin", note: "Profit kept from each ₹100 of sales", values: items.map(({ ipo }) => kpi(ipo, "pat_margin") ?? "—") },
+        { label: "Debt / equity", note: "Borrowing for each rupee of owners' money", values: items.map(({ ipo }) => kpi(ipo, "debt_equity") ?? "—") },
       ],
     },
     {
@@ -122,7 +145,7 @@ export function buildComparison(items: CompareItem[]): { sections: CompareSectio
       title: "After listing",
       rows: [
         { label: "Listing price", values: items.map(({ ipo }) => inr(ipo.listing_price)) },
-        { label: "Listing-day gain", values: items.map(({ ipo }) => pct(ipo.listing_gain_percent)) },
+        { label: "Listing-day gain", note: "Against the issue price", values: items.map(({ ipo }) => pct(ipo.listing_gain_percent)) },
         { label: "Gain at today's price", values: items.map(({ ipo }) => pct(ipo.current_gain_percent)) },
       ],
     },
