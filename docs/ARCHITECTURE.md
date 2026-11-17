@@ -248,3 +248,11 @@ Extends the existing tracker (`user_pans`, `ipo_applications`, `check-allotments
 - The avatars are drawn with `react-native-svg` in `features/profile/AvatarArt.tsx` from a face, eyes, a mouth and an optional extra. `Avatar.tsx` shows photo, avatar or initials. The picker is the route `/avatar`, opened from the picture on Profile.
 - Upload (`features/profile/api.ts`): the phone's own photo picker (`expo-image-picker`, loaded only when asked), cut square, resized to 400 px and re-encoded as JPEG (`expo-image-manipulator`), then stored in the bucket `avatars` under `<user id>/<name>.jpg` (migration `20261117000800`: public read by address, owner-only write and delete, 1 MB, images only, real accounts only). Replacing or removing a photo deletes the old file; `delete-account` removes the folder.
 
+## Comments on an IPO (17 Nov 2026)
+
+- Tables `public.ipo_comments` and `public.ipo_comment_reports` (migration `20261117000900`). App users never touch the tables: they read with `list_ipo_comments(ipo, before, limit)` and `ipo_comment_count(ipo)`, post with `add_ipo_comment`, remove their own with `delete_ipo_comment`, and report with `report_ipo_comment`. The list returns text, name, picture, time, `mine` and `hidden`, never an account id, e-mail or phone.
+- Reading is open to any signed-in app user, guests included. Posting and reporting need a real account. The name and picture are copied from the profile at posting time (an e-mail address is never used as the name).
+- Server rules: 2 to 500 characters, no links and no phone numbers, at most 5 comments in 10 minutes and 40 a day, no repeat of the same text within an hour. Three reports from different people hide a comment until an admin looks; a comment an admin has put back is not hidden by reports again.
+- App: `features/comments/comments.ts` (pure rules and parsing), `features/comments/api.ts` (hooks), route `/comments/[slug]`, and the comment icon with a count in `DetailHeader.tsx`, beside calendar, share and star.
+- Admin: `/comments` (needs a look, all, hidden) with Hide, Put back and Delete. Admins can change only `status` and `hidden_reason`; the text of a comment cannot be edited.
+

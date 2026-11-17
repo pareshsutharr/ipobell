@@ -3,6 +3,8 @@ import React from "react";
 import { Alert, StyleSheet, View } from "react-native";
 
 import { IconButton, Text } from "@/components/ui";
+import { useCommentCount } from "@/features/comments/api";
+import { countBadge } from "@/features/comments/comments";
 import { addToCalendar, shareIpo } from "@/features/ipos/components/detail/helpers";
 import type { Ipo } from "@/features/ipos/types";
 import { useIsWatched, useToggleWatchlist, WatchlistLimitError } from "@/features/watchlist/hooks";
@@ -13,6 +15,7 @@ export function DetailHeader({ ipo, title }: { ipo: Ipo | undefined; title?: str
   const { colors, spacing } = useTheme();
   const watched = useIsWatched(ipo?.id);
   const { toggle } = useToggleWatchlist();
+  const badge = countBadge(useCommentCount(ipo?.id).data);
 
   const onStar = () => {
     if (!ipo) return;
@@ -33,6 +36,20 @@ export function DetailHeader({ ipo, title }: { ipo: Ipo | undefined; title?: str
         {title ?? ""}
       </Text>
       <View style={styles.actions}>
+        <View>
+          <IconButton
+            icon="chatbubble-ellipses-outline"
+            accessibilityLabel={badge ? `Comments, ${badge}` : "Comments"}
+            onPress={() => ipo && router.push({ pathname: "/comments/[slug]", params: { slug: ipo.slug } })}
+          />
+          {badge ? (
+            <View pointerEvents="none" style={[styles.badge, { backgroundColor: colors.brand, borderColor: colors.background }]}>
+              <Text color={colors.textOnBrand} weight="bold" numeric style={styles.badgeText}>
+                {badge}
+              </Text>
+            </View>
+          ) : null}
+        </View>
         <IconButton icon="calendar-outline" accessibilityLabel="Add to calendar" onPress={() => ipo && addToCalendar(ipo)} />
         <IconButton icon="share-social-outline" accessibilityLabel="Share" onPress={() => ipo && shareIpo(ipo)} />
         <IconButton
@@ -51,4 +68,6 @@ const styles = StyleSheet.create({
   bar: { flexDirection: "row", alignItems: "center", gap: 4, height: 52, borderBottomWidth: StyleSheet.hairlineWidth },
   title: { flex: 1 },
   actions: { flexDirection: "row" },
+  badge: { position: "absolute", top: 3, right: 0, minWidth: 16, height: 16, borderRadius: 8, borderWidth: 1.5, paddingHorizontal: 3, alignItems: "center", justifyContent: "center" },
+  badgeText: { fontSize: 9, lineHeight: 12 },
 });

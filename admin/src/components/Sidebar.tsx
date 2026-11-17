@@ -1,6 +1,6 @@
 "use client";
 
-import { BarChart3, BookOpen, Bug, FileSpreadsheet, History, MessagesSquare, Building2, LayoutDashboard, LogOut, MessageSquareText, Settings, SlidersHorizontal, UserPlus, Users } from "lucide-react";
+import { BarChart3, BookOpen, Bug, FileSpreadsheet, History, MessagesSquare, Building2, LayoutDashboard, LogOut, MessageCircle, MessageSquareText, Settings, SlidersHorizontal, UserPlus, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -12,6 +12,7 @@ const NAV = [
   { href: "/case-studies", label: "Case studies", icon: BookOpen },
   { href: "/leads", label: "Leads", icon: MessageSquareText },
   { href: "/signups", label: "Sign-ups", icon: UserPlus },
+  { href: "/comments", label: "Comments", icon: MessageCircle },
   { href: "/analytics", label: "Analytics", icon: BarChart3 },
   { href: "/rules", label: "Business rules", icon: SlidersHorizontal },
   { href: "/questions", label: "Questions", icon: MessagesSquare },
