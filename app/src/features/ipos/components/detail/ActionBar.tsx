@@ -21,7 +21,7 @@ export function ActionBar({ ipo }: { ipo: Ipo }) {
     const url = ipo.registrar?.status_page || ipo.registrar?.website;
     track("allotment_check", { slug: ipo.slug, name: ipo.display_name ?? ipo.name, registrar: ipo.registrar?.name ?? undefined });
     if (url) openUrl(url);
-    else router.push("/allotment");
+    else router.navigate("/allotment");
   };
 
   return (

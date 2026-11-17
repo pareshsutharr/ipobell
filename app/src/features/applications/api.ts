@@ -1,4 +1,4 @@
-import { classifyFamilyError, type FamilyCheck, type FamilyFailure, FAILURE_TEXT, isRelation, parseFamilyCheck, type Relation } from "@/features/applications/family";
+import { classifyFamilyError, type FamilyCheck, type FamilyFailure, type FamilyResult, FAILURE_TEXT, isRelation, legacyAutomatic, legacyResult, allotmentStage, parseFamilyCheck, type Relation } from "@/features/applications/family";
 import type { Board, IpoStatus, Registrar } from "@/features/ipos/types";
 import { supabase } from "@/lib/supabase";
 
@@ -84,6 +84,7 @@ export interface CheckNowResult {
   ok: boolean;
   status?: ApplicationStatus;
   shares_allotted?: number | null;
+  shares_applied?: number | null;
   message?: string;
   manual_url?: string | null;
 }
@@ -151,6 +152,55 @@ export async function confirmPanConsent(ids: string[]): Promise<void> {
  * never sent from the phone. Throws FamilyError; "consent" carries the members that still need confirming.
  */
 export async function checkFamily(ipoId: string, panIds: string[]): Promise<FamilyCheck> {
+  try {
+    return await checkFamilyOnServer(ipoId, panIds);
+  } catch (e) {
+    // A server that does not have the family check yet: do the same thing with the older single checks.
+    if (e instanceof FamilyError && e.kind === "not_set_up") return await checkFamilyOneByOne(ipoId, panIds);
+    throw e;
+  }
+}
+
+/**
+ * The family check on a server that only has the older function: each member is tracked with add_application
+ * and checked with the single-application check, one after another. Same rules as the server version: the
+ * holder's permission must be on record, a PAN never leaves the phone (only ids do), and a failed lookup is
+ * never reported as "not allotted".
+ */
+async function checkFamilyOneByOne(ipoId: string, panIds: string[]): Promise<FamilyCheck> {
+  const ids = [...new Set(panIds)].slice(0, 10);
+  const [pans, ipoRes] = await Promise.all([fetchPans(), supabase.from("ipos").select("id,name,status,allotment_date,registrar").eq("id", ipoId).maybeSingle()]);
+  if (ipoRes.error) throw new FamilyError("offline");
+  if (!ipoRes.data) throw new FamilyError("not_found");
+  const members = ids.map((id) => pans.find((p) => p.id === id));
+  if (members.some((m) => !m)) throw new FamilyError("not_found");
+  const unconfirmed = (members as UserPan[]).filter((m) => !m.holder_confirmed).map((m) => m.id);
+  if (unconfirmed.length) throw new FamilyError("consent", unconfirmed);
+
+  const row = ipoRes.data as { id: string; name: string; status: string | null; allotment_date: string | null; registrar: Registrar | null };
+  const driver = row.registrar?.driver ?? null;
+  const ipo = { allotment_date: row.allotment_date, status: row.status, registrarName: row.registrar?.name ?? null, driver, manualUrl: row.registrar?.status_page ?? row.registrar?.website ?? null };
+  const stage = allotmentStage(ipo);
+  const results: FamilyResult[] = [];
+  for (const pan of members as UserPan[]) {
+    let application: IpoApplication | null = null;
+    try {
+      application = await addApplication(ipoId, pan.id);
+    } catch (e) {
+      const kind = classifyFamilyError(e as { message?: string; code?: string });
+      if (kind === "sign_in") throw new FamilyError("sign_in");
+      results.push(legacyResult({ pan, application: null, ipo, checked: null }));
+      continue;
+    }
+    const final = application.status === "allotted" || application.status === "partial" || application.status === "not_allotted";
+    const ask = !final && legacyAutomatic(driver) && (stage === "out" || stage === "today");
+    const checked = ask ? await checkNow(application.id) : null;
+    results.push(legacyResult({ pan, application, ipo, checked }));
+  }
+  return { ipo: { id: row.id, name: row.name, registrar: ipo.registrarName, automatic: legacyAutomatic(driver), allotmentDate: row.allotment_date, manualUrl: ipo.manualUrl }, results };
+}
+
+async function checkFamilyOnServer(ipoId: string, panIds: string[]): Promise<FamilyCheck> {
   let data: unknown;
   try {
     const res = await supabase.functions.invoke("check-allotments", { method: "POST", body: { ipo_id: ipoId, pan_ids: panIds } });
@@ -224,7 +274,7 @@ export async function checkNow(applicationId: string): Promise<CheckNowResult> {
     const { data, error } = await supabase.functions.invoke("check-allotments", { method: "POST", body: { application_id: applicationId } });
     if (error) return { ok: false, message: error.message || "Check failed. Try again in a minute." };
     const r = (data ?? {}) as CheckNowResult;
-    return { ok: Boolean(r.ok), status: r.status, shares_allotted: r.shares_allotted ?? null, message: r.message, manual_url: r.manual_url ?? null };
+    return { ok: Boolean(r.ok), status: r.status, shares_allotted: r.shares_allotted ?? null, shares_applied: (r as { shares_applied?: number | null }).shares_applied ?? null, message: r.message, manual_url: r.manual_url ?? null };
   } catch (e) {
     return { ok: false, message: e instanceof Error ? e.message : "Check failed. Try again in a minute." };
   }

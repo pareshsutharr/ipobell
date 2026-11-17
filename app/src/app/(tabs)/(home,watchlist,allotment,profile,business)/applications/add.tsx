@@ -10,8 +10,8 @@ import { Button, Divider, EmptyState, ErrorState, IconButton, ListSkeleton, Pres
 import { FamilyResultCard } from "@/features/applications/components/FamilyResultCard";
 import { MemberForm } from "@/features/applications/components/MemberForm";
 import { SignInRequired } from "@/features/applications/components/SignInRequired";
-import { canAddMember, FAILURE_TEXT, isGuestUser, mayAutoCheck, memberCounter, relationLabel, summaryLine, type FamilyCheck } from "@/features/applications/family";
-import { useAddApplication, usePans } from "@/features/applications/hooks";
+import { allotmentStage, canAddMember, FAILURE_TEXT, isGuestUser, mayAutoCheck, memberCounter, relationLabel, splitByStage, summaryLine, type FamilyCheck } from "@/features/applications/family";
+import { useAddApplication, useApplications, usePans } from "@/features/applications/hooks";
 import { maskPan } from "@/features/applications/pan";
 import { useCheckWithConsent } from "@/features/applications/useCheckWithConsent";
 import { fetchIpos } from "@/features/ipos/api";
@@ -22,15 +22,15 @@ import { useAuth } from "@/lib/auth/store";
 import { dateShort, daysUntil } from "@/lib/format";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
+/** IPOs a user may want to check: everything open or closed, upcoming ones opening within a week, and IPOs listed in the last 30 days. */
 async function fetchCandidates(): Promise<IpoListItem[]> {
-  const [open, closed, upcoming] = await Promise.all([fetchIpos("open", { limit: 60 }), fetchIpos("closed", { limit: 60 }), fetchIpos("upcoming", { limit: 60 })]);
+  const [open, closed, upcoming, listed] = await Promise.all([fetchIpos("open", { limit: 60 }), fetchIpos("closed", { limit: 60 }), fetchIpos("upcoming", { limit: 60 }), fetchIpos("listed", { limit: 60 })]);
   const soon = upcoming.filter((i) => {
     const d = daysUntil(i.open_date);
     return d !== null && d <= 7;
   });
-  const recentListed = await fetchIpos("listed", { limit: 20 });
-  const listedRecent = recentListed.filter((i) => (daysUntil(i.listing_date) ?? -99) >= -3);
-  return [...open, ...closed, ...soon, ...listedRecent];
+  const listedRecent = listed.filter((i) => (daysUntil(i.listing_date) ?? -99) >= -30);
+  return [...closed, ...listedRecent, ...open, ...soon];
 }
 
 export default function AddApplicationScreen() {
@@ -47,6 +47,8 @@ export default function AddApplicationScreen() {
   const [showNewPan, setShowNewPan] = useState(false);
   const [check, setCheck] = useState<FamilyCheck | null>(null);
   const [retryingId, setRetryingId] = useState<string | null>(null);
+  const [showLater, setShowLater] = useState(false);
+  const apps = useApplications();
   const [appNo, setAppNo] = useState("");
   const [lots, setLots] = useState("");
   const [saving, setSaving] = useState(false);
@@ -68,16 +70,19 @@ export default function AddApplicationScreen() {
     if (selected.size === 0) setSelected(new Set([pans.data[0].id]));
   }
 
-  const filtered = useMemo(() => {
+  // IPOs whose allotment is out come first: those are the ones that can be checked. The rest can only be tracked.
+  const { ready, later } = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const list = candidates.data ?? [];
-    const seen = new Set<string>();
-    return list.filter((i) => {
-      if (seen.has(i.id)) return false;
-      seen.add(i.id);
-      return !q || i.name.toLowerCase().includes(q) || (i.display_name ?? "").toLowerCase().includes(q);
-    });
+    const list = (candidates.data ?? []).filter((i) => !q || i.name.toLowerCase().includes(q) || (i.display_name ?? "").toLowerCase().includes(q));
+    return splitByStage(list);
   }, [candidates.data, search]);
+
+  /** How many family members are already tracked for each IPO. */
+  const trackedByIpo = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const a of apps.data ?? []) m.set(a.ipo_id, (m.get(a.ipo_id) ?? 0) + 1);
+    return m;
+  }, [apps.data]);
 
   const togglePan = useCallback((id: string) => {
     setSelected((prev) => {
@@ -133,14 +138,15 @@ export default function AddApplicationScreen() {
   // ---------- Step 3: one result per family member ----------
   if (ipo && check) {
     const done = () => (router.canGoBack() ? router.back() : router.replace("/allotment"));
-    const before = (daysUntil(ipo.allotment_date) ?? 0) > 0;
+    const stageNow = allotmentStage(ipo);
+    const before = stageNow === "later" || stageNow === "unknown";
     return (
       <Screen>
         <PageHeader title="Allotment results" subtitle={ipo.display_name ?? ipo.name} onBack={() => setCheck(null)} />
         <ScrollView contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: 32, gap: 12 }}>
           <Text variant="bodySm" color="textMuted" style={{ lineHeight: 20 }}>
             {before
-              ? `Allotment is expected on ${dateShort(ipo.allotment_date)}. These members are now tracked: we check from that day and notify you.`
+              ? `${ipo.allotment_date ? `Allotment is expected on ${dateShort(ipo.allotment_date)}.` : "The allotment date is not announced yet."} These members are now tracked: we check from allotment day and notify you.`
               : summaryLine(check.results) || "No results."}
           </Text>
           {check.results.map((r) => (
@@ -174,7 +180,7 @@ export default function AddApplicationScreen() {
           <TextInput
             value={search}
             onChangeText={setSearch}
-            placeholder="Search open & recent IPOs"
+            placeholder="Search IPOs"
             placeholderTextColor={colors.textFaint}
             style={[styles.searchInput, { color: colors.text, fontFamily: fonts.regular }]}
             autoCorrect={false}
@@ -186,26 +192,46 @@ export default function AddApplicationScreen() {
           <ListSkeleton count={5} />
         ) : candidates.isError ? (
           <ErrorState onRetry={() => void candidates.refetch()} />
-        ) : filtered.length === 0 ? (
-          <EmptyState icon="search-outline" title="No matching IPO" message="Only IPOs that are open, recently closed or listing in the last few days can be tracked." />
+        ) : ready.length === 0 && later.length === 0 ? (
+          <EmptyState icon="search-outline" title="No matching IPO" message="IPOs that are open, closed, or listed in the last 30 days can be checked here." />
         ) : (
           <ScrollView contentContainerStyle={{ paddingBottom: 32 }} keyboardShouldPersistTaps="handled">
-            {filtered.map((i) => (
-              <PressableScale key={i.id} onPress={() => setIpo(i)} style={[styles.ipoRow, { paddingHorizontal: spacing.lg, borderBottomColor: colors.border }]} accessibilityRole="button">
-                <CompanyLogo uri={i.logo_url} name={i.name} size={40} />
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text variant="title" numberOfLines={1}>
-                    {i.display_name ?? i.name}
+            <View style={[styles.sectionHead, { paddingHorizontal: spacing.lg }]}>
+              <View style={[styles.dot, { backgroundColor: colors.gain }]} />
+              <Text variant="overline" color="textMuted" style={{ flex: 1 }}>
+                Allotment out · check now
+              </Text>
+              <Text variant="caption" color="textFaint" numeric>
+                {ready.length}
+              </Text>
+            </View>
+            {ready.length === 0 ? (
+              <Text variant="bodySm" color="textMuted" style={{ paddingHorizontal: spacing.lg, paddingVertical: spacing.md, lineHeight: 20 }}>
+                {search.trim() ? "No IPO with results out matches your search." : "No allotment results are out right now. You can track an IPO below and we will check it on allotment day."}
+              </Text>
+            ) : (
+              ready.map((i) => <IpoPickRow key={i.id} ipo={i} tracked={trackedByIpo.get(i.id) ?? 0} onPress={() => setIpo(i)} />)
+            )}
+
+            {later.length > 0 ? (
+              <>
+                <PressableScale onPress={() => setShowLater((v) => !v)} style={[styles.sectionHead, { paddingHorizontal: spacing.lg, marginTop: spacing.lg }]} accessibilityRole="button" accessibilityState={{ expanded: showLater || ready.length === 0 }}>
+                  <View style={[styles.dot, { backgroundColor: colors.textFaint }]} />
+                  <Text variant="overline" color="textMuted" style={{ flex: 1 }}>
+                    Not out yet · track for later
                   </Text>
-                  <Text variant="caption" color="textMuted" numberOfLines={1}>
-                    {boardLabel(i.board, i.sub_type)} · Allotment {dateShort(i.allotment_date)}
-                    {i.registrar?.name ? ` · ${i.registrar.name}` : ""}
-                    {(daysUntil(i.allotment_date) ?? 0) > 0 ? " · not out yet" : ""}
+                  <Text variant="caption" color="textFaint" numeric>
+                    {later.length}
                   </Text>
-                </View>
-                <Ionicons name="chevron-forward" size={16} color={colors.textFaint} />
-              </PressableScale>
-            ))}
+                  <Ionicons name={showLater || ready.length === 0 ? "chevron-up" : "chevron-down"} size={16} color={colors.textFaint} />
+                </PressableScale>
+                {showLater || ready.length === 0 || search.trim() ? later.map((i) => <IpoPickRow key={i.id} ipo={i} tracked={trackedByIpo.get(i.id) ?? 0} onPress={() => setIpo(i)} />) : (
+                  <Text variant="caption" color="textFaint" style={{ paddingHorizontal: spacing.lg, paddingTop: 6 }}>
+                    Results for these IPOs are not announced yet. Tap to see them and track your family for allotment day.
+                  </Text>
+                )}
+              </>
+            ) : null}
           </ScrollView>
         )}
       </Screen>
@@ -215,7 +241,8 @@ export default function AddApplicationScreen() {
   // ---------- Step 2: family members + details ----------
   const panCount = pans.data?.length ?? 0;
   const canSave = selected.size > 0 && !saving;
-  const notOutYet = (daysUntil(ipo.allotment_date) ?? 0) > 0;
+  const stage = allotmentStage(ipo);
+  const notOutYet = stage === "later" || stage === "unknown";
   return (
     <Screen>
       <PageHeader title="Check allotment" subtitle={ipo.display_name ?? ipo.name} onBack={() => setIpo(null)} />
@@ -325,7 +352,39 @@ export default function AddApplicationScreen() {
   );
 }
 
+/** One IPO in the picker: what it is, whether results are out, and how many family members are already tracked. */
+function IpoPickRow({ ipo, tracked, onPress }: { ipo: IpoListItem; tracked: number; onPress: () => void }) {
+  const { colors, spacing } = useTheme();
+  const stage = allotmentStage(ipo);
+  const out = stage === "out" || stage === "today";
+  const when = stage === "out" ? `Allotment out · ${dateShort(ipo.allotment_date)}` : stage === "today" ? "Allotment today" : stage === "later" ? `Allotment on ${dateShort(ipo.allotment_date)}` : "Allotment date not announced";
+  return (
+    <PressableScale onPress={onPress} style={[styles.ipoRow, { paddingHorizontal: spacing.lg, borderBottomColor: colors.border }]} accessibilityRole="button" accessibilityLabel={`${ipo.display_name ?? ipo.name}. ${when}`}>
+      <CompanyLogo uri={ipo.logo_url} name={ipo.name} size={40} />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text variant="title" numberOfLines={1}>
+          {ipo.display_name ?? ipo.name}
+        </Text>
+        <Text variant="caption" color={out ? "gain" : "textMuted"} numberOfLines={1}>
+          {when}
+        </Text>
+        <Text variant="caption" color="textFaint" numberOfLines={1}>
+          {boardLabel(ipo.board, ipo.sub_type)}
+          {ipo.registrar?.name ? ` · ${ipo.registrar.name}` : ""}
+          {tracked > 0 ? ` · ${tracked} tracked` : ""}
+        </Text>
+      </View>
+      <Text variant="label" color={out ? "brand" : "textFaint"}>
+        {out ? "Check" : "Track"}
+      </Text>
+      <Ionicons name="chevron-forward" size={16} color={colors.textFaint} />
+    </PressableScale>
+  );
+}
+
 const styles = StyleSheet.create({
+  sectionHead: { flexDirection: "row", alignItems: "center", gap: 8, paddingTop: 10, paddingBottom: 6 },
+  dot: { width: 8, height: 8, borderRadius: 4 },
   searchWrap: { flexDirection: "row", alignItems: "center", gap: 8, height: 44, paddingLeft: 12, borderWidth: 1, marginBottom: 8 },
   searchInput: { flex: 1, fontSize: 15, height: 44 },
   ipoRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth },

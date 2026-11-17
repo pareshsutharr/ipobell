@@ -240,3 +240,166 @@ export function classifyFamilyError(e: { message?: string | null; code?: string 
 export function isGuestUser(user: { is_anonymous?: boolean | null } | null | undefined): boolean {
   return !user || user.is_anonymous === true;
 }
+
+// ---------------------------------------------------------------------------------------------------------
+// Which IPOs can be checked now
+// ---------------------------------------------------------------------------------------------------------
+/** Today's date in India, yyyy-mm-dd. */
+export function todayIst(now: Date = new Date()): string {
+  return new Date(now.getTime() + 5.5 * 3600_000).toISOString().slice(0, 10);
+}
+
+export type AllotmentStage = "out" | "today" | "later" | "unknown";
+
+/**
+ * Where an IPO stands for allotment checking:
+ *   out      the allotment date has passed (or it is already listed): results can be checked
+ *   today    allotment is expected today: results appear during the day
+ *   later    the allotment date is still ahead: members can only be tracked for later
+ *   unknown  no date announced yet
+ */
+export function allotmentStage(ipo: { allotment_date?: string | null; status?: string | null }, today: string = todayIst()): AllotmentStage {
+  if (ipo.status === "listed") return "out";
+  const d = ipo.allotment_date;
+  if (!d || !/^\d{4}-\d{2}-\d{2}/.test(d)) return "unknown";
+  const day = d.slice(0, 10);
+  return day < today ? "out" : day === today ? "today" : "later";
+}
+
+/** Split the IPOs a user can pick into "check now" (newest allotment first) and "not out yet" (soonest first). */
+export function splitByStage<T extends { id: string; allotment_date?: string | null; status?: string | null }>(ipos: T[], today: string = todayIst()): { ready: T[]; later: T[] } {
+  const seen = new Set<string>();
+  const ready: T[] = [];
+  const later: T[] = [];
+  for (const i of ipos) {
+    if (seen.has(i.id)) continue;
+    seen.add(i.id);
+    const stage = allotmentStage(i, today);
+    (stage === "out" || stage === "today" ? ready : later).push(i);
+  }
+  const key = (i: T) => i.allotment_date ?? "";
+  ready.sort((a, b) => key(b).localeCompare(key(a)));
+  later.sort((a, b) => (key(a) || "9999").localeCompare(key(b) || "9999"));
+  return { ready, later };
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// The allotment dashboard
+// ---------------------------------------------------------------------------------------------------------
+export type Bucket = "allotted" | "not_allotted" | "in_progress" | "no_application";
+export const BUCKET_LABEL: Record<Bucket, string> = { allotted: "Allotted", not_allotted: "Not allotted", in_progress: "In progress", no_application: "No application" };
+
+/** Which group of the dashboard a result belongs to. "In progress" = waiting, to be checked on the registrar's page, or to retry. */
+export function bucketOf(stored: string | null | undefined): Bucket {
+  const s = familyStatus(stored);
+  if (s === "allotted" || s === "partial") return "allotted";
+  if (s === "not_allotted") return "not_allotted";
+  if (s === "not_applied") return "no_application";
+  return "in_progress";
+}
+
+export interface DashboardStats {
+  members: number;
+  /** Applications tracked: one per family member and IPO. */
+  applied: number;
+  ipos: number;
+  allotted: number;
+  notAllotted: number;
+  inProgress: number;
+  noApplication: number;
+  /** Shares allotted across everyone. */
+  sharesAllotted: number;
+}
+
+export function dashboardStats(apps: { status: string; ipo_id: string; shares_allotted?: number | null }[], members: number): DashboardStats {
+  const out: DashboardStats = { members, applied: apps.length, ipos: new Set(apps.map((a) => a.ipo_id)).size, allotted: 0, notAllotted: 0, inProgress: 0, noApplication: 0, sharesAllotted: 0 };
+  for (const a of apps) {
+    const b = bucketOf(a.status);
+    if (b === "allotted") {
+      out.allotted++;
+      if (typeof a.shares_allotted === "number" && a.shares_allotted > 0) out.sharesAllotted += a.shares_allotted;
+    } else if (b === "not_allotted") out.notAllotted++;
+    else if (b === "no_application") out.noApplication++;
+    else out.inProgress++;
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Servers that do not have the family check yet
+// ---------------------------------------------------------------------------------------------------------
+/** Registrars the older server function checks by itself. */
+const LEGACY_AUTO = new Set(["mufg", "linkintime", "bigshare"]);
+export function legacyAutomatic(driver: string | null | undefined): boolean {
+  return LEGACY_AUTO.has((driver ?? "").toLowerCase());
+}
+
+/**
+ * One person's result built from the older single-application check, in the same shape as the family check.
+ * `checked` is what the older function answered, or null when it was not asked (final result, not out yet,
+ * or a registrar it cannot check).
+ */
+export function legacyResult(input: {
+  pan: { id: string; label: string; relation: string | null; pan_last4: string };
+  application: { id: string; status: string; shares_allotted: number | null; shares_applied: number | null; last_checked_at: string | null } | null;
+  ipo: { allotment_date: string | null; status?: string | null; registrarName: string | null; driver: string | null; manualUrl: string | null };
+  checked: { ok: boolean; status?: string | null; shares_allotted?: number | null; shares_applied?: number | null; message?: string | null } | null;
+  today?: string;
+  nowIso?: string;
+}): FamilyResult {
+  const { pan, application, ipo, checked } = input;
+  const stage = allotmentStage(ipo, input.today);
+  const automatic = legacyAutomatic(ipo.driver);
+  const base = { panId: pan.id, applicationId: application?.id ?? null, label: pan.label, relation: isRelation(pan.relation) ? pan.relation : null, panLast4: pan.pan_last4, manualUrl: httpUrl(ipo.manualUrl), retryAfterSeconds: null };
+  const make = (status: FamilyStatus, shares: number | null, applied: number | null, lastCheckedAt: string | null, message?: string): FamilyResult => ({
+    ...base,
+    status,
+    sharesAllotted: status === "allotted" || status === "partial" ? shares : status === "not_allotted" ? 0 : null,
+    sharesApplied: status === "allotted" || status === "partial" || status === "not_allotted" ? applied : null,
+    message: message ?? legacyMessage(status, ipo.registrarName, shares),
+    lastCheckedAt,
+    canRetry: automatic && (stage === "out" || stage === "today") && status !== "allotted" && status !== "partial" && status !== "not_allotted",
+  });
+  if (!application) return make("lookup_failed", null, null, null);
+  const saved = familyStatus(application.status);
+  if (saved === "allotted" || saved === "partial" || saved === "not_allotted") return make(saved, application.shares_allotted, application.shares_applied, application.last_checked_at);
+  if (!automatic) return make("manual", null, null, application.last_checked_at);
+  if (stage === "later" || stage === "unknown") return make("pending", null, null, application.last_checked_at, ipo.allotment_date ? `Allotment is expected on ${ipo.allotment_date}` : "The allotment date has not been announced yet.");
+  if (!checked) return make(saved, null, null, application.last_checked_at);
+  const now = input.nowIso ?? new Date().toISOString();
+  if (checked.status === "allotted") {
+    const got = count(checked.shares_allotted);
+    const applied = count(checked.shares_applied);
+    return make(got !== null && applied !== null && applied > got && got > 0 ? "partial" : "allotted", got, applied, now);
+  }
+  if (checked.status === "not_allotted") return make("not_allotted", 0, count(checked.shares_applied), now);
+  if (checked.status === "manual") return make("manual", null, null, now);
+  if (checked.status === "not_found") {
+    // The older function says "not found" both when the IPO is not on the registrar's list yet and when the
+    // registrar has no application for this PAN; its message tells the two apart. Once the allotment date has
+    // passed, "no application found" is the answer. On allotment day itself the data may still be loading.
+    if (stage === "out" && /no application found/i.test(checked.message ?? "")) return make("not_applied", null, null, now);
+    return make("pending", null, null, now, "No record with the registrar yet. We will keep checking.");
+  }
+  return make("lookup_failed", null, null, now);
+}
+
+function legacyMessage(status: FamilyStatus, registrarName: string | null, shares: number | null): string {
+  switch (status) {
+    case "allotted":
+      return shares ? `${shares} shares allotted` : "Allotted";
+    case "partial":
+      return shares ? `Partly allotted: ${shares} shares` : "Partly allotted";
+    case "not_allotted":
+      return "Not allotted";
+    case "not_applied":
+      return "No application found for this PAN";
+    case "manual":
+      return `${registrarName ?? "This registrar"} needs a check on its own page`;
+    case "lookup_failed":
+      return "Could not check right now. Please try again.";
+    default:
+      return "Result not available yet. We will keep checking.";
+  }
+}
+

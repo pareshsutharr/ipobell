@@ -13,6 +13,7 @@ export const unstable_settings = {
   anchor: "index",
   home: { anchor: "index" },
   watchlist: { anchor: "watchlist" },
+  allotment: { anchor: "allotment" },
   profile: { anchor: "profile" },
   business: { anchor: "business" },
 };

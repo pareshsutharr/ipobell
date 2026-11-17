@@ -3,13 +3,13 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 import React, { useCallback, useMemo, useState } from "react";
-import { Alert, RefreshControl, SectionList, StyleSheet, View } from "react-native";
+import { Alert, RefreshControl, ScrollView, SectionList, StyleSheet, View } from "react-native";
 
-import { Button, Card, Disclaimer, EmptyState, ErrorState, IconButton, ListSkeleton, PressableScale, Screen, Section, Text } from "@/components/ui";
+import { Button, Card, Disclaimer, EmptyState, ErrorState, FilterChip, IconButton, ListSkeleton, PressableScale, Screen, Section, Text } from "@/components/ui";
 import { findRegistrar } from "@/features/allotment/registrars";
 import { type IpoApplication } from "@/features/applications/api";
 import { SignInRequired } from "@/features/applications/components/SignInRequired";
-import { familyStatus, isGuestUser, mayAutoCheck, sharesLine, statusLook } from "@/features/applications/family";
+import { BUCKET_LABEL, bucketOf, dashboardStats, familyStatus, isGuestUser, MAX_FAMILY_PANS, mayAutoCheck, sharesLine, statusLook, type Bucket } from "@/features/applications/family";
 import { useApplications, useApplicationsRealtime, useDeleteApplication, usePans } from "@/features/applications/hooks";
 import { maskPan } from "@/features/applications/pan";
 import { useCheckWithConsent } from "@/features/applications/useCheckWithConsent";
@@ -92,18 +92,25 @@ export default function MyIposScreen() {
   useApplicationsRealtime(userId);
   const remove = useDeleteApplication();
   const [helpOpen, setHelpOpen] = useState(false);
+  const [filter, setFilter] = useState<Bucket | "all">("all");
+
+  const stats = useMemo(() => dashboardStats(apps.data ?? [], pans.data?.length ?? 0), [apps.data, pans.data]);
+  const bucketCount: Record<Bucket, number> = { allotted: stats.allotted, not_allotted: stats.notAllotted, in_progress: stats.inProgress, no_application: stats.noApplication };
+  // a filter whose group has emptied (a result arrived, an application was removed) falls back to everything
+  const activeFilter: Bucket | "all" = filter !== "all" && bucketCount[filter] === 0 ? "all" : filter;
 
   const groups = useMemo<Group[]>(() => {
     const map = new Map<string, Group>();
     for (const a of apps.data ?? []) {
       if (!a.ipo) continue;
+      if (activeFilter !== "all" && bucketOf(a.status) !== activeFilter) continue;
       const g = map.get(a.ipo.id) ?? { key: a.ipo.id, ipo: a.ipo, data: [] };
       g.data.push(a);
       map.set(a.ipo.id, g);
     }
     // soonest allotment first
     return [...map.values()].sort((x, y) => (x.ipo.allotment_date ?? "9999").localeCompare(y.ipo.allotment_date ?? "9999"));
-  }, [apps.data]);
+  }, [apps.data, activeFilter]);
 
   const panLabel = useCallback(
     (panId: string) => {
@@ -146,23 +153,60 @@ export default function MyIposScreen() {
   const noPans = pans.isSuccess && (pans.data?.length ?? 0) === 0;
   const loading = (apps.isLoading && !apps.data) || (pans.isLoading && !pans.data);
 
+  const hasApps = (apps.data?.length ?? 0) > 0;
   const header = (
     <View>
+      {/* Dashboard: who is saved, what was applied for, and how it went */}
+      <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.xs }}>
+        <View style={styles.tiles}>
+          <StatTile icon="people-outline" label="Members" value={`${stats.members}`} hint={`of ${MAX_FAMILY_PANS}`} onPress={() => router.push("/applications/pans")} />
+          <StatTile icon="document-text-outline" label="Applied" value={`${stats.applied}`} hint={stats.ipos === 1 ? "in 1 IPO" : `in ${stats.ipos} IPOs`} />
+        </View>
+        <View style={[styles.tiles, { marginTop: 10 }]}>
+          <StatTile icon="checkmark-circle" label="Allotted" value={`${stats.allotted}`} hint={stats.sharesAllotted > 0 ? `${stats.sharesAllotted.toLocaleString("en-IN")} shares` : undefined} tone="gain" onPress={stats.allotted ? () => setFilter(activeFilter === "allotted" ? "all" : "allotted") : undefined} selected={activeFilter === "allotted"} />
+          <StatTile icon="close-circle" label="Not allotted" value={`${stats.notAllotted}`} tone="loss" onPress={stats.notAllotted ? () => setFilter(activeFilter === "not_allotted" ? "all" : "not_allotted") : undefined} selected={activeFilter === "not_allotted"} />
+        </View>
+        {stats.inProgress + stats.noApplication > 0 ? (
+          <Text variant="caption" color="textMuted" style={{ marginTop: 10 }}>
+            {[stats.inProgress ? `${stats.inProgress} in progress` : null, stats.noApplication ? `${stats.noApplication} with no application found` : null].filter(Boolean).join(" · ")}
+          </Text>
+        ) : null}
+        <View style={{ flexDirection: "row", gap: 10, marginTop: 14 }}>
+          <Button title="Check allotment" variant="dark" icon="ribbon-outline" onPress={() => router.push("/applications/add")} style={{ flex: 1 }} />
+          <Button title="Family" variant="secondary" icon="people-outline" onPress={() => router.push("/applications/pans")} />
+        </View>
+      </View>
+
       {noPans ? (
-        <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.sm }}>
+        <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.lg }}>
           <Card variant="alt">
-            <Text variant="title">Add your family once</Text>
-            <Text variant="bodySm" color="textMuted" style={{ marginTop: 4 }}>
-              Save your PAN and those of family members who have allowed it. On allotment day we check for everyone and notify you when a result is out.
+            <Text variant="title">Start by adding your family</Text>
+            <Text variant="bodySm" color="textMuted" style={{ marginTop: 4, lineHeight: 20 }}>
+              Save your PAN and those of family members who have allowed it. Then pick an IPO and see everyone&apos;s allotment result in one place.
             </Text>
-            <View style={{ flexDirection: "row", gap: 10, marginTop: 14 }}>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 14 }}>
               <Button title="Add family member" size="sm" variant="dark" icon="person-add-outline" onPress={() => router.push("/applications/pans")} />
               <Button title="How it works" size="sm" variant="secondary" onPress={() => setHelpOpen(true)} />
             </View>
           </Card>
         </View>
       ) : null}
-      {!noPans && groups.length === 0 && !loading ? (
+
+      {hasApps ? (
+        <View style={{ paddingTop: spacing.lg }}>
+          <Text variant="h3" style={{ paddingHorizontal: spacing.lg }}>
+            Applications
+          </Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: spacing.lg, gap: 8, paddingTop: 10, paddingBottom: 4 }}>
+            <FilterChip label="All" count={stats.applied} selected={activeFilter === "all"} onPress={() => setFilter("all")} />
+            {(Object.keys(BUCKET_LABEL) as Bucket[])
+              .filter((b) => bucketCount[b] > 0)
+              .map((b) => (
+                <FilterChip key={b} label={BUCKET_LABEL[b]} count={bucketCount[b]} selected={activeFilter === b} onPress={() => setFilter(b)} />
+              ))}
+          </ScrollView>
+        </View>
+      ) : !noPans && !loading ? (
         <EmptyState icon="ribbon-outline" title="No applications yet" message="Choose an IPO and the family members who applied. Everyone gets a separate result." actionLabel="Check allotment" onAction={() => router.push("/applications/add")} />
       ) : null}
     </View>
@@ -207,16 +251,7 @@ export default function MyIposScreen() {
 
   return (
     <Screen>
-      <PageHeader
-        title="Allotment"
-        subtitle="For you and your family"
-        right={
-          <View style={{ flexDirection: "row" }}>
-            <IconButton icon="people-outline" accessibilityLabel="Family members" onPress={() => router.push("/applications/pans")} />
-            {guest ? null : <IconButton icon="add" size={26} accessibilityLabel="Check allotment for an IPO" onPress={() => router.push("/applications/add")} />}
-          </View>
-        }
-      />
+      <PageHeader title="Allotment" subtitle="For you and your family" noBack right={guest ? undefined : <IconButton icon="add" size={26} accessibilityLabel="Check allotment for an IPO" onPress={() => router.push("/applications/add")} />} />
       {guest ? (
         <SignInRequired savedCount={pans.data?.length ?? 0} />
       ) : loading ? (
@@ -268,10 +303,13 @@ export default function MyIposScreen() {
                     </Text>
                   ) : null}
                 </View>
-                <View style={{ alignItems: "flex-end", maxWidth: "55%" }}>
-                  <Text variant="label" color={s.color} numberOfLines={1} align="right">
-                    {checkingId === item.id ? "Checking…" : s.text}
-                  </Text>
+                <View style={{ alignItems: "flex-end", maxWidth: "58%" }}>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+                    <Ionicons name={statusLook(familyStatus(item.status)).icon} size={14} color={s.color} />
+                    <Text variant="label" color={s.color} numberOfLines={1} align="right" style={{ flexShrink: 1 }}>
+                      {checkingId === item.id ? "Checking…" : s.text}
+                    </Text>
+                  </View>
                   {s.sub ? (
                     <Text variant="caption" color="textFaint" numberOfLines={1} align="right">
                       {s.sub}
@@ -302,7 +340,49 @@ export default function MyIposScreen() {
 }
 
 
+/** One number on the dashboard. Tappable tiles filter the list or open a screen. */
+function StatTile({ icon, label, value, hint, tone, onPress, selected }: { icon: keyof typeof Ionicons.glyphMap; label: string; value: string; hint?: string; tone?: "gain" | "loss"; onPress?: () => void; selected?: boolean }) {
+  const { colors, radius } = useTheme();
+  const fg = tone === "gain" ? colors.gain : tone === "loss" ? colors.loss : colors.text;
+  const bg = tone === "gain" ? colors.gainSoft : tone === "loss" ? colors.lossSoft : colors.surfaceAlt;
+  const body = (
+    <>
+      <View style={styles.tileTop}>
+        <Ionicons name={icon} size={16} color={fg} />
+        <Text variant="caption" color={tone ? fg : "textMuted"} numberOfLines={1} style={{ flex: 1 }}>
+          {label}
+        </Text>
+        {onPress ? <Ionicons name={selected ? "funnel" : "chevron-forward"} size={12} color={colors.textFaint} /> : null}
+      </View>
+      <View style={styles.tileValue}>
+        <Text variant="h1" color={fg} numeric style={{ fontSize: 26, lineHeight: 32 }}>
+          {value}
+        </Text>
+        {hint ? (
+          <Text variant="caption" color="textFaint" numberOfLines={1} style={{ flexShrink: 1, marginBottom: 4 }}>
+            {hint}
+          </Text>
+        ) : null}
+      </View>
+    </>
+  );
+  const style = [styles.tile, { backgroundColor: bg, borderRadius: radius.md, borderColor: selected ? fg : "transparent" }];
+  return onPress ? (
+    <PressableScale onPress={onPress} style={style} accessibilityRole="button" accessibilityLabel={`${label}: ${value}${hint ? `, ${hint}` : ""}`} accessibilityState={{ selected: Boolean(selected) }}>
+      {body}
+    </PressableScale>
+  ) : (
+    <View style={style} accessible accessibilityLabel={`${label}: ${value}${hint ? `, ${hint}` : ""}`}>
+      {body}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  tiles: { flexDirection: "row", gap: 10 },
+  tile: { flex: 1, minWidth: 0, paddingHorizontal: 12, paddingVertical: 10, borderWidth: 1 },
+  tileTop: { flexDirection: "row", alignItems: "center", gap: 6 },
+  tileValue: { flexDirection: "row", alignItems: "flex-end", gap: 6, marginTop: 2 },
   groupHeader: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth },
   row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, paddingLeft: 68, borderBottomWidth: StyleSheet.hairlineWidth },
   grid: { gap: 0 },

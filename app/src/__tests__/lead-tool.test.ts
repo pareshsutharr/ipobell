@@ -67,7 +67,7 @@ describe("lead tool", () => {
 
   test("the database tells the valuation and compare leads apart by the Tool name the app sends", () => {
     const sql = latestWith("function public.analytics_tool_journeys");
-    const dir = ["app", "src", "app", "(tabs)", "(home,watchlist,profile,business)", "business"];
+    const dir = ["app", "src", "app", "(tabs)", "(home,watchlist,allotment,profile,business)", "business"];
     const byName = [...sql.matchAll(/payload ->> 'Tool' = '([^']+)' then '([a-z_]+)'/g)].map((m) => [m[1], m[2]]);
     expect(byName).toEqual([["Valuation range", "valuation"], ["Compare my company", "peers"]]);
     expect(read(...dir, "valuation.tsx")).toContain('payload={{ Tool: "Valuation range"');
@@ -75,7 +75,7 @@ describe("lead tool", () => {
   });
 
   test("the valuation and compare tools name themselves on the form", () => {
-    const dir = ["app", "src", "app", "(tabs)", "(home,watchlist,profile,business)", "business"];
+    const dir = ["app", "src", "app", "(tabs)", "(home,watchlist,allotment,profile,business)", "business"];
     expect(read(...dir, "valuation.tsx")).toMatch(/source="business-hub"\s+tool="valuation"/);
     expect(read(...dir, "peers.tsx")).toMatch(/source="business-hub"\s+tool="peers"/);
   });

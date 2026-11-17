@@ -208,10 +208,10 @@ describe("failures", () => {
 });
 
 describe("the screens", () => {
-  const dir = [APP, "app", "(tabs)", "(home,watchlist,profile,business)"];
+  const dir = [APP, "app", "(tabs)", "(home,watchlist,allotment,profile,business)"];
   const pans = read(...dir, "applications", "pans.tsx");
   const add = read(...dir, "applications", "add.tsx");
-  const allotment = read(...dir, "allotment.tsx");
+  const allotment = read(APP, "app", "(tabs)", "(allotment)", "allotment.tsx");
   const api = read(APP, "features", "applications", "api.ts");
 
   it("Profile calls it Family Members and keeps both rows", () => {

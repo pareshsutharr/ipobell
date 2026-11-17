@@ -37,7 +37,7 @@ export default function TabsLayout() {
           height: TAB_BAR_CONTENT_HEIGHT + insets.bottom,
           paddingTop: 6,
         },
-        tabBarLabelStyle: { fontFamily: fonts.semibold, fontSize: 11, marginBottom: Platform.OS === "android" ? 4 : 0 },
+        tabBarLabelStyle: { fontFamily: fonts.semibold, fontSize: 10.5, marginBottom: Platform.OS === "android" ? 4 : 0 },
         sceneStyle: { backgroundColor: colors.background },
       }}
     >
@@ -48,6 +48,10 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="(watchlist)"
         options={{ title: "Watchlist", tabBarIcon: ({ color, focused }) => <Ionicons name={focused ? "star" : "star-outline"} size={23} color={String(color)} /> }}
+      />
+      <Tabs.Screen
+        name="(allotment)"
+        options={{ title: "Allotment", tabBarIcon: ({ color, focused }) => <Ionicons name={focused ? "ribbon" : "ribbon-outline"} size={23} color={String(color)} /> }}
       />
       <Tabs.Screen
         name="(business)"
