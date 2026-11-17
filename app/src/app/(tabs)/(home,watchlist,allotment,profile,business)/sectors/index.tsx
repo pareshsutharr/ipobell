@@ -4,10 +4,12 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import React, { useState } from "react";
-import { FlatList, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { FlatList, RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 
 import { Disclaimer, EmptyState, ErrorState, FilterChip, ListSkeleton, PressableScale, Screen, Text } from "@/components/ui";
+import { SectorBoard } from "@/features/ipos/components/SectorBoard";
 import { useSectorStats } from "@/features/ipos/hooks";
+import { HEAT_LEGEND, heatColor } from "@/features/ipos/sectorMap";
 import { sectorHitRate, sectorToParam, SMALL_SECTOR_SAMPLE, splitSectorStats, type SectorSort, type SectorStat } from "@/features/ipos/sectors";
 import { isNotSetUpError, NOT_SPECIFIED, statusBreakdown } from "@/features/ipos/states";
 import type { Board } from "@/features/ipos/types";
@@ -22,7 +24,9 @@ const SORTS: { value: SectorSort; label: string }[] = [
 ];
 
 export default function SectorsScreen() {
-  const { colors, spacing } = useTheme();
+  const { colors, spacing, mode } = useTheme();
+  const { width } = useWindowDimensions();
+  const boardWidth = Math.min(width, 560) - spacing.lg * 2;
   const signed = useSignedColor();
   const [board, setBoard] = useState<Board | null>(null);
   const [sort, setSort] = useState<SectorSort>("count");
@@ -88,6 +92,25 @@ export default function SectorsScreen() {
         <FilterChip label="SME" selected={board === "sme"} onPress={() => setBoard("sme")} />
         <FilterChip label="Mainboard" selected={board === "mainboard"} onPress={() => setBoard("mainboard")} />
       </ScrollView>
+      {/* The sector board: tap a block to open that sector */}
+      {sectors.length > 0 ? (
+        <View style={{ alignItems: "center", gap: 8 }}>
+          <SectorBoard width={boardWidth} sectors={sectors} onPress={(s) => open(s)} />
+          <View style={[styles.legend, { width: boardWidth }]}>
+            {HEAT_LEGEND.map((l) => (
+              <View key={l.level} style={styles.legendItem}>
+                <View style={[styles.swatch, { backgroundColor: heatColor(l.level, mode === "dark").fill }]} />
+                <Text variant="caption" color="textMuted" style={{ fontSize: 10.5 }}>
+                  {l.label}
+                </Text>
+              </View>
+            ))}
+          </View>
+          <Text variant="caption" color="textMuted" style={{ width: boardWidth, lineHeight: 17 }}>
+            Bigger block = more IPOs. Greener = higher average gain on listing day. Tap a block to see its IPOs.
+          </Text>
+        </View>
+      ) : null}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: spacing.lg }}>
         {SORTS.map((s) => (
           <FilterChip key={s.value} label={s.label} icon={sort === s.value ? "swap-vertical-outline" : undefined} selected={sort === s.value} onPress={() => setSort(s.value)} />
@@ -164,4 +187,7 @@ const styles = StyleSheet.create({
   rowHead: { flexDirection: "row", alignItems: "baseline", gap: 12 },
   metrics: { flexDirection: "row", gap: 12, marginTop: 10 },
   metric: { flex: 1 },
+  legend: { flexDirection: "row", flexWrap: "wrap", columnGap: 10, rowGap: 4 },
+  legendItem: { flexDirection: "row", alignItems: "center", gap: 4 },
+  swatch: { width: 12, height: 12, borderRadius: 3 },
 });
