@@ -256,3 +256,8 @@ Extends the existing tracker (`user_pans`, `ipo_applications`, `check-allotments
 - App: `features/comments/comments.ts` (pure rules and parsing), `features/comments/api.ts` (hooks), route `/comments/[slug]`, and the comment icon with a count in `DetailHeader.tsx`, beside calendar, share and star.
 - Admin: `/comments` (needs a look, all, hidden) with Hide, Put back and Delete. Admins can change only `status` and `hidden_reason`; the text of a comment cannot be edited.
 
+## IPO calendar (17 Nov 2026)
+
+- Route `/calendar`, opened from the "Calendar" chip on the home screen. A month grid (Sunday first) with a dot per kind of event on each day and a count, month arrows, "Back to today", a legend, and below it the events: of the tapped day, or of the whole month (what is still to come first, then "Earlier this month"). Tapping an event opens the IPO.
+- Six kinds of event from the IPO's own dates: opens, closes, allotment, refund, demat credit, listing (`features/calendar/calendar.ts`, pure: `monthWeeks`, `eventsByDate`, `agenda`, `rangeFilter`). Data: one read of `ipos` for any IPO with one of those dates inside the days shown (`features/calendar/api.ts`). No server change.
+

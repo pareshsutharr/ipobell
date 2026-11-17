@@ -125,6 +125,7 @@ export default function HomeScreen() {
         <FilterChip label="All" selected={board === null} onPress={() => setBoard(null)} />
         <FilterChip label="Mainboard" selected={board === "mainboard"} onPress={() => setBoard("mainboard")} />
         <FilterChip label="SME" selected={board === "sme"} onPress={() => setBoard("sme")} />
+        <FilterChip label="Calendar" icon="calendar-outline" onPress={() => router.push("/calendar")} />
         <FilterChip label="By state" icon="location-outline" onPress={() => router.push("/states")} />
         <FilterChip label="By sector" icon="pie-chart-outline" onPress={() => router.push("/sectors")} />
         <FilterChip label="Compare" icon="git-compare-outline" onPress={() => router.push("/compare")} />
