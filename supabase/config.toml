@@ -29,3 +29,6 @@ verify_jwt = true
 
 [functions.purge-balance-sheets]
 verify_jwt = false
+
+[functions.import-registrar-issues]
+verify_jwt = false
