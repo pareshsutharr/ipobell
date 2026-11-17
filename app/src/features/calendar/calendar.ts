@@ -1,27 +1,28 @@
 // The IPO calendar: a month laid out in weeks, and what happens to which IPO on each date. Pure.
 
-export type EventKind = "opens" | "closes" | "allotment" | "refund" | "demat" | "listing";
+export type EventKind = "opens" | "closes" | "allotment" | "listing";
 
 export interface KindInfo {
   kind: EventKind;
   label: string;
   /** Which date of an IPO this is. */
-  field: "open_date" | "close_date" | "allotment_date" | "refund_date" | "credit_to_demat_date" | "listing_date";
-  /** What it means for an investor, in one line. */
+  field: "open_date" | "close_date" | "allotment_date" | "listing_date";
+  /** What happens, as a short plain sentence. */
   hint: string;
   color: string;
   /** The same colour, readable on a dark screen. */
   colorDark: string;
 }
 
-/** In the order they happen in the life of an IPO. */
+/**
+ * The four dates an investor acts on, in the order they happen. Refund and demat-credit dates are left out on
+ * purpose: they fall between allotment and listing, need no action, and only crowd the calendar.
+ */
 export const KINDS: KindInfo[] = [
-  { kind: "opens", label: "Opens", field: "open_date", hint: "Bidding starts", color: "#15803D", colorDark: "#4ADE80" },
+  { kind: "opens", label: "Opens", field: "open_date", hint: "Opens for applying", color: "#15803D", colorDark: "#4ADE80" },
   { kind: "closes", label: "Closes", field: "close_date", hint: "Last day to apply", color: "#C2410C", colorDark: "#FDBA74" },
-  { kind: "allotment", label: "Allotment", field: "allotment_date", hint: "Check if you got shares", color: "#0F2D52", colorDark: "#93C5FD" },
-  { kind: "refund", label: "Refund", field: "refund_date", hint: "Money unblocked or refunded", color: "#6B7280", colorDark: "#9CA3AF" },
-  { kind: "demat", label: "Demat credit", field: "credit_to_demat_date", hint: "Shares reach your demat account", color: "#7C3AED", colorDark: "#C4B5FD" },
-  { kind: "listing", label: "Listing", field: "listing_date", hint: "Shares start trading", color: "#A47A1E", colorDark: "#F2D27A" },
+  { kind: "allotment", label: "Allotment", field: "allotment_date", hint: "Allotment result", color: "#0F2D52", colorDark: "#93C5FD" },
+  { kind: "listing", label: "Listing", field: "listing_date", hint: "Lists on the exchange", color: "#A47A1E", colorDark: "#F2D27A" },
 ];
 
 export const DATE_FIELDS = KINDS.map((k) => k.field);
@@ -39,8 +40,6 @@ export interface CalendarIpo {
   open_date?: string | null;
   close_date?: string | null;
   allotment_date?: string | null;
-  refund_date?: string | null;
-  credit_to_demat_date?: string | null;
   listing_date?: string | null;
 }
 
@@ -135,6 +134,15 @@ export function agenda(map: Map<string, CalendarEvent[]>, year: number, month0: 
 
 export function kindInfo(kind: EventKind): KindInfo {
   return KINDS.find((k) => k.kind === kind) as KindInfo;
+}
+
+/** "Today", "Tomorrow", or "Mon, 23 Nov". */
+export function friendlyDay(date: string, today: string): string {
+  if (date === today) return "Today";
+  const t = new Date(`${today.slice(0, 10)}T00:00:00Z`);
+  t.setUTCDate(t.getUTCDate() + 1);
+  if (date === t.toISOString().slice(0, 10)) return "Tomorrow";
+  return dayTitle(date);
 }
 
 /** "Mon, 23 Nov" */

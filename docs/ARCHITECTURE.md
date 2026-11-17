@@ -258,6 +258,6 @@ Extends the existing tracker (`user_pans`, `ipo_applications`, `check-allotments
 
 ## IPO calendar (17 Nov 2026)
 
-- Route `/calendar`, opened from the "Calendar" chip on the home screen. A month grid (Sunday first) with a dot per kind of event on each day and a count, month arrows, "Back to today", a legend, and below it the events: of the tapped day, or of the whole month (what is still to come first, then "Earlier this month"). Tapping an event opens the IPO.
-- Six kinds of event from the IPO's own dates: opens, closes, allotment, refund, demat credit, listing (`features/calendar/calendar.ts`, pure: `monthWeeks`, `eventsByDate`, `agenda`, `rangeFilter`). Data: one read of `ipos` for any IPO with one of those dates inside the days shown (`features/calendar/api.ts`). No server change.
+- Route `/calendar`, opened from the "Calendar" chip on the home screen. Kept simple on purpose: a month grid (Sunday first) with one dot on any day when something happens, month arrows, and under it a plain list titled "Coming up" (today onwards; "Today" and "Tomorrow" instead of dates). Tapping a day shows only that day; tapping a line opens the IPO.
+- Four kinds of event, the dates an investor acts on: opens, closes, allotment, listing. Refund and demat-credit dates are left out. Rules are in `features/calendar/calendar.ts` (pure: `monthWeeks`, `eventsByDate`, `agenda`, `friendlyDay`, `rangeFilter`); data is one read of `ipos` (`features/calendar/api.ts`). No server change.
 

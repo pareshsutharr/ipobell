@@ -4,7 +4,7 @@ import { describe, expect, it } from "@jest/globals";
 import { readFileSync } from "fs";
 import { join } from "path";
 
-import { agenda, DATE_FIELDS, daySpoken, dayTitle, eventsByDate, gridRange, iso, kindInfo, KINDS, kindsOn, monthTitle, monthWeeks, rangeFilter, shiftMonth, WEEKDAYS } from "@/features/calendar/calendar";
+import { agenda, DATE_FIELDS, daySpoken, dayTitle, eventsByDate, friendlyDay, gridRange, iso, kindInfo, KINDS, kindsOn, monthTitle, monthWeeks, rangeFilter, shiftMonth, WEEKDAYS } from "@/features/calendar/calendar";
 
 const SRC = join(__dirname, "..");
 const read = (...p: string[]) => readFileSync(join(SRC, ...p), "utf8");
@@ -50,63 +50,72 @@ describe("a month laid out in weeks", () => {
 describe("what happens on which date", () => {
   it("each dated step of an IPO lands on its date", () => {
     const map = eventsByDate([ipo()]);
-    expect([...map.keys()].sort()).toEqual(["2026-11-18", "2026-11-20", "2026-11-23", "2026-11-25", "2026-11-26"]);
+    expect([...map.keys()].sort()).toEqual(["2026-11-18", "2026-11-20", "2026-11-23", "2026-11-26"]);
     expect(map.get("2026-11-18")?.map((e) => e.kind)).toEqual(["opens"]);
-    expect(map.get("2026-11-25")?.map((e) => e.kind)).toEqual(["refund", "demat"]);
+    expect(map.get("2026-11-23")?.map((e) => e.kind)).toEqual(["allotment"]);
     expect(map.get("2026-11-26")?.map((e) => e.kind)).toEqual(["listing"]);
+    expect(map.has("2026-11-25")).toBe(false); // refund and demat-credit dates are left out to keep it simple
   });
 
   it("a missing or unreadable date gives no event, and an IPO listed twice counts once", () => {
-    const map = eventsByDate([ipo({ allotment_date: null, refund_date: "soon", credit_to_demat_date: undefined }), ipo()]);
-    expect([...map.values()].flat()).toHaveLength(3);
+    const map = eventsByDate([ipo({ allotment_date: null, close_date: "soon", listing_date: undefined }), ipo()]);
+    expect([...map.values()].flat()).toHaveLength(1);
     expect(eventsByDate([]).size).toBe(0);
   });
 
   it("a day's events follow the life of an IPO, then the name", () => {
     const map = eventsByDate([ipo({ id: "z", name: "Zeta", display_name: "Zeta", listing_date: "2026-11-18" }), ipo({ id: "b", name: "Beta", display_name: "Beta" }), ipo()]);
     expect(map.get("2026-11-18")?.map((e) => `${e.kind}:${e.ipo.display_name}`)).toEqual(["opens:Alpha Tools", "opens:Beta", "opens:Zeta", "listing:Zeta"]);
-    const mixed = eventsByDate([ipo({ id: "z", display_name: "Zeta", open_date: null, close_date: null, allotment_date: null, refund_date: null, credit_to_demat_date: null, listing_date: "2026-11-18" }), ipo()]);
+    const mixed = eventsByDate([ipo({ id: "z", display_name: "Zeta", open_date: null, close_date: null, allotment_date: null, listing_date: "2026-11-18" }), ipo()]);
     expect(mixed.get("2026-11-18")?.map((e) => e.kind)).toEqual(["opens", "listing"]);
   });
 
   it("the dots under a day show each kind once, in order", () => {
-    const map = eventsByDate([ipo(), ipo({ id: "b", display_name: "Beta" })]);
-    expect(kindsOn(map.get("2026-11-25"))).toEqual(["refund", "demat"]);
+    const map = eventsByDate([ipo(), ipo({ id: "b", display_name: "Beta", open_date: "2026-11-23" })]);
+    expect(kindsOn(map.get("2026-11-23"))).toEqual(["opens", "allotment"]);
     expect(kindsOn(undefined)).toEqual([]);
   });
 
   it("the month's list has only that month's days, in date order", () => {
-    const map = eventsByDate([ipo(), ipo({ id: "d", display_name: "Dec", open_date: "2026-12-02", close_date: "2026-12-04", allotment_date: null, refund_date: null, credit_to_demat_date: null, listing_date: null })]);
-    expect(agenda(map, 2026, 10).map((d) => d.date)).toEqual(["2026-11-18", "2026-11-20", "2026-11-23", "2026-11-25", "2026-11-26"]);
+    const map = eventsByDate([ipo(), ipo({ id: "d", display_name: "Dec", open_date: "2026-12-02", close_date: "2026-12-04", allotment_date: null, listing_date: null })]);
+    expect(agenda(map, 2026, 10).map((d) => d.date)).toEqual(["2026-11-18", "2026-11-20", "2026-11-23", "2026-11-26"]);
     expect(agenda(map, 2026, 11).map((d) => d.date)).toEqual(["2026-12-02", "2026-12-04"]);
     expect(agenda(map, 2026, 9)).toEqual([]);
   });
 
-  it("six kinds of event, each with a label, a line of meaning and its own colour", () => {
-    expect(KINDS.map((k) => k.label)).toEqual(["Opens", "Closes", "Allotment", "Refund", "Demat credit", "Listing"]);
-    expect(new Set(KINDS.map((k) => k.color)).size).toBe(6);
+  it("four kinds of event, the dates an investor acts on, each with a plain sentence and its own colour", () => {
+    expect(KINDS.map((k) => k.label)).toEqual(["Opens", "Closes", "Allotment", "Listing"]);
+    expect(KINDS.map((k) => k.hint)).toEqual(["Opens for applying", "Last day to apply", "Allotment result", "Lists on the exchange"]);
+    expect(new Set(KINDS.map((k) => k.color)).size).toBe(4);
     for (const k of KINDS) {
       expect(k.hint.length).toBeGreaterThan(8);
       expect(k.color).toMatch(/^#[0-9A-F]{6}$/);
       expect(k.colorDark).toMatch(/^#[0-9A-F]{6}$/);
     }
-    expect(kindInfo("allotment").hint).toBe("Check if you got shares");
+    expect(kindInfo("allotment").hint).toBe("Allotment result");
   });
 
   it("titles and screen-reader text", () => {
     expect(dayTitle("2026-11-23")).toBe("Mon, 23 Nov");
     const map = eventsByDate([ipo()]);
-    expect(daySpoken("2026-11-25", map.get("2026-11-25"))).toBe("Wed, 25 Nov, 2 events: refund, demat credit");
     expect(daySpoken("2026-11-18", map.get("2026-11-18"))).toBe("Wed, 18 Nov, 1 event: opens");
+    const two = eventsByDate([ipo(), ipo({ id: "b", display_name: "Beta", open_date: "2026-11-23" })]);
+    expect(daySpoken("2026-11-23", two.get("2026-11-23"))).toBe("Mon, 23 Nov, 3 events: opens, allotment"); // Beta opens; Alpha and Beta are allotted
     expect(daySpoken("2026-11-17", undefined)).toBe("Tue, 17 Nov, nothing");
+    // the list says Today and Tomorrow instead of dates, across a month end too
+    expect(friendlyDay("2026-11-17", "2026-11-17")).toBe("Today");
+    expect(friendlyDay("2026-11-18", "2026-11-17")).toBe("Tomorrow");
+    expect(friendlyDay("2026-12-01", "2026-11-30")).toBe("Tomorrow");
+    expect(friendlyDay("2026-11-19", "2026-11-17")).toBe("Thu, 19 Nov");
+    expect(friendlyDay("2026-11-16", "2026-11-17")).toBe("Mon, 16 Nov");
   });
 });
 
 describe("the data and the screen", () => {
   it("asks the server for IPOs with any dated step inside the days shown", () => {
-    expect(DATE_FIELDS).toEqual(["open_date", "close_date", "allotment_date", "refund_date", "credit_to_demat_date", "listing_date"]);
+    expect(DATE_FIELDS).toEqual(["open_date", "close_date", "allotment_date", "listing_date"]);
     const f = rangeFilter("2026-11-01", "2026-12-05");
-    expect(f.split("),and(")).toHaveLength(6);
+    expect(f.split("),and(")).toHaveLength(4);
     expect(f).toContain("and(open_date.gte.2026-11-01,open_date.lte.2026-12-05)");
     expect(f).toContain("and(listing_date.gte.2026-11-01,listing_date.lte.2026-12-05)");
     const api = read("features", "calendar", "api.ts");
@@ -117,10 +126,15 @@ describe("the data and the screen", () => {
     expect(read("app", "(tabs)", "(home)", "index.tsx")).toContain('<FilterChip label="Calendar" icon="calendar-outline" onPress={() => router.push("/calendar")} />');
   });
 
-  it("the screen has month arrows, a legend, a way back to today, and opens the IPO from an event", () => {
+  it("the screen is kept simple: month arrows, one dot per day, a plain list of what is coming, and each line opens the IPO", () => {
     const screen = read("app", "(tabs)", "(home,watchlist,allotment,profile,business)", "calendar.tsx");
-    for (const piece of ['accessibilityLabel="Previous month"', 'accessibilityLabel="Next month"', 'accessibilityLabel="Go to today"', "{KINDS.map((k) => (", 'pathname: "/ipo/[slug]"', "Earlier this month", "Dates come from the offer documents"]) expect(screen).toContain(piece);
+    for (const piece of ['accessibilityLabel="Previous month"', 'accessibilityLabel="Next month"', '"Coming up"', "Back to today", 'pathname: "/ipo/[slug]"', "friendlyDay(d.date, today)", "Dates can change."]) expect(screen).toContain(piece);
+    // no legend to learn and no numbers in the cells: a day either has a dot or it does not
+    expect(screen).not.toContain("KINDS.map");
+    expect(screen).not.toContain("events.length}");
     // every day of the month can be tapped and read out
-    expect(screen).toContain("accessibilityLabel={daySpoken(c.date, events)}");
+    expect(screen).toContain("daySpoken(c.date, events)");
+    // this month lists from today onwards, so what already happened does not push the news down
+    expect(screen).toContain("days.filter((d) => d.date >= today)");
   });
 });
