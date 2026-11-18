@@ -53,7 +53,7 @@ export function DetailHeader({ ipo, title }: { ipo: Ipo | undefined; title?: str
         <IconButton icon="calendar-outline" accessibilityLabel="Add to calendar" onPress={() => ipo && addToCalendar(ipo)} />
         <IconButton icon="share-social-outline" accessibilityLabel="Share" onPress={() => ipo && shareIpo(ipo)} />
         <IconButton
-          icon={watched ? "star" : "star-outline"}
+          icon={watched ? "bookmark" : "bookmark-outline"}
           active={watched}
           color={watched ? colors.primary : undefined}
           accessibilityLabel={watched ? "Remove from watchlist" : "Add to watchlist"}

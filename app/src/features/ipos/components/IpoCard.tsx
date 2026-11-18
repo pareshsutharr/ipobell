@@ -10,6 +10,7 @@ import { RatingStrip } from "@/features/insights/components/RatingBox";
 import { useInsightMarker } from "@/features/insights/hooks";
 import { ratingVisible } from "@/features/insights/rating";
 import { verdictMeta } from "@/features/insights/verdict";
+import { CountdownStrip, useIpoCountdown } from "@/features/ipos/components/CountdownStrip";
 import { boardLabel, CompanyLogo, GainText, GmpChip, statusLabel, statusTone } from "@/features/ipos/components/IpoBits";
 import { useIpoState } from "@/features/ipos/hooks";
 import { usePerspective } from "@/features/perspective/store";
@@ -57,6 +58,8 @@ export const IpoCard = memo(function IpoCard({ ipo, onWatchlistLimit }: Props) {
   const lookedUp = useIpoState(ipo.id);
   const state = (ipo as { state?: string | null }).state ?? lookedUp;
 
+  const countdown = useIpoCountdown(ipo);
+
   const onStar = () => {
     track("watchlist", { action: watched ? "remove" : "add", slug: ipo.slug, name: ipo.display_name ?? ipo.name });
     toggle(ipo.id, watched).catch((e) => {
@@ -80,6 +83,7 @@ export const IpoCard = memo(function IpoCard({ ipo, onWatchlistLimit }: Props) {
       accessibilityLabel={`${ipo.name} IPO`}
       style={[styles.row, { paddingHorizontal: spacing.lg, borderBottomColor: colors.border }]}
     >
+      {countdown ? <CountdownStrip countdown={countdown} /> : null}
       <View style={styles.top}>
         <CompanyLogo uri={ipo.logo_url} name={ipo.name} size={42} />
         <View style={{ flex: 1, minWidth: 0 }}>
@@ -102,7 +106,7 @@ export const IpoCard = memo(function IpoCard({ ipo, onWatchlistLimit }: Props) {
           </View>
         </View>
         <PressableScale onPress={onStar} hitSlop={12} scaleTo={0.85} accessibilityRole="button" accessibilityLabel={watched ? "Remove from watchlist" : "Add to watchlist"} style={styles.star}>
-          <Ionicons name={watched ? "star" : "star-outline"} size={20} color={watched ? colors.primary : colors.textFaint} />
+          <Ionicons name={watched ? "bookmark" : "bookmark-outline"} size={20} color={watched ? colors.primary : colors.textFaint} />
         </PressableScale>
       </View>
 
@@ -141,7 +145,7 @@ export const IpoCard = memo(function IpoCard({ ipo, onWatchlistLimit }: Props) {
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flex: 1, minWidth: 0 }}>
           <View style={[styles.dot, { backgroundColor: status.fg }]} />
           <Text variant="caption" color={status.fg} numberOfLines={1} style={{ flexShrink: 1 }}>
-            {statusLabel(ipo)}
+            {countdown ? PLAIN_STATUS[ipo.status] : statusLabel(ipo)}
             {ipo.status !== "upcoming" && ipo.status !== "listed" && ipo.sub_total !== null ? (
               <Text variant="caption" color="textMuted" numeric>
                 {"  ·  "}
@@ -166,6 +170,9 @@ export const IpoCard = memo(function IpoCard({ ipo, onWatchlistLimit }: Props) {
     </PressableScale>
   );
 });
+
+// With the countdown strip on the row, the small status line does not repeat "opens tomorrow".
+const PLAIN_STATUS = { open: "Open", upcoming: "Upcoming", closed: "Closed", listed: "Listed" } as const;
 
 const styles = StyleSheet.create({
   row: { paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth },

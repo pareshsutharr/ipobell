@@ -47,7 +47,7 @@ export default function TabsLayout() {
       />
       <Tabs.Screen
         name="(watchlist)"
-        options={{ title: "Watchlist", tabBarIcon: ({ color, focused }) => <Ionicons name={focused ? "star" : "star-outline"} size={23} color={String(color)} /> }}
+        options={{ title: "Watchlist", tabBarIcon: ({ color, focused }) => <Ionicons name={focused ? "bookmark" : "bookmark-outline"} size={23} color={String(color)} /> }}
       />
       <Tabs.Screen
         name="(allotment)"

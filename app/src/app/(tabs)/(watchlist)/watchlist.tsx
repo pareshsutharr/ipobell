@@ -44,9 +44,9 @@ export default function WatchlistScreen() {
   } else if (!sections.length) {
     body = (
       <EmptyState
-        icon="star-outline"
+        icon="bookmark-outline"
         title="Your watchlist is empty"
-        message="Tap the star on any IPO to follow it. Watchlisted IPOs get GMP alerts and can power watchlist-only notifications."
+        message="Tap the bookmark on any IPO to follow it. Watchlisted IPOs get GMP alerts and can power watchlist-only notifications."
         actionLabel="Browse IPOs"
         onAction={() => router.navigate("/")}
       />
@@ -82,7 +82,7 @@ export default function WatchlistScreen() {
         <View style={{ flex: 1 }}>
           <Text variant="h1">Watchlist</Text>
           <View style={styles.subRow}>
-            <Ionicons name="star" size={12} color={colors.primary} />
+            <Ionicons name="bookmark" size={12} color={colors.primary} />
             <Text variant="bodySm" color="textMuted" numeric>
               {`${count} IPO${count === 1 ? "" : "s"}`}
             </Text>

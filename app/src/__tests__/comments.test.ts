@@ -118,9 +118,9 @@ describe("rules", () => {
 });
 
 describe("the screens", () => {
-  it("the comment icon sits with calendar, share and star on the IPO page and opens the comments", () => {
+  it("the comment icon sits with calendar, share and watchlist bookmark on the IPO page and opens the comments", () => {
     const header = read("app", "src", "features", "ipos", "components", "detail", "DetailHeader.tsx");
-    const order = ["chatbubble-ellipses-outline", "calendar-outline", "share-social-outline", "star-outline"].map((icon) => header.indexOf(icon));
+    const order = ["chatbubble-ellipses-outline", "calendar-outline", "share-social-outline", "bookmark-outline"].map((icon) => header.indexOf(icon));
     expect(order.every((i) => i > 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(header).toContain('pathname: "/comments/[slug]"');
