@@ -59,6 +59,8 @@ export const IpoCard = memo(function IpoCard({ ipo, onWatchlistLimit }: Props) {
   const state = (ipo as { state?: string | null }).state ?? lookedUp;
 
   const countdown = useIpoCountdown(ipo);
+  // an IPO with something coming up is a box: coloured header on top, and a border all round in the same colour
+  const box = useToneColors(countdown?.tone ?? "neutral");
 
   const onStar = () => {
     track("watchlist", { action: watched ? "remove" : "add", slug: ipo.slug, name: ipo.display_name ?? ipo.name });
@@ -81,9 +83,10 @@ export const IpoCard = memo(function IpoCard({ ipo, onWatchlistLimit }: Props) {
       onPress={() => router.push({ pathname: "/ipo/[slug]", params: { slug: ipo.slug } })}
       accessibilityRole="button"
       accessibilityLabel={`${ipo.name} IPO`}
-      style={[styles.row, { paddingHorizontal: spacing.lg, borderBottomColor: colors.border }]}
+      style={countdown ? [styles.box, { marginHorizontal: spacing.md, borderColor: box.fg, backgroundColor: colors.surface }] : [styles.row, { paddingHorizontal: spacing.lg, borderBottomColor: colors.border }]}
     >
       {countdown ? <CountdownStrip countdown={countdown} /> : null}
+      <View style={countdown ? styles.boxBody : undefined}>
       <View style={styles.top}>
         <CompanyLogo uri={ipo.logo_url} name={ipo.name} size={42} />
         <View style={{ flex: 1, minWidth: 0 }}>
@@ -167,6 +170,7 @@ export const IpoCard = memo(function IpoCard({ ipo, onWatchlistLimit }: Props) {
           <GmpChip gmp={ipo.gmp} gmpPercent={ipo.gmp_percent} size="sm" />
         )}
       </View>
+      </View>
     </PressableScale>
   );
 });
@@ -176,6 +180,8 @@ const PLAIN_STATUS = { open: "Open", upcoming: "Upcoming", closed: "Closed", lis
 
 const styles = StyleSheet.create({
   row: { paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth },
+  box: { marginVertical: 7, borderWidth: 1.5, borderRadius: 14, overflow: "hidden" },
+  boxBody: { paddingHorizontal: 12, paddingTop: 12, paddingBottom: 12 },
   top: { flexDirection: "row", alignItems: "center", gap: 12 },
   sub: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 2 },
   star: { width: 32, height: 32, alignItems: "center", justifyContent: "center" },

@@ -95,6 +95,15 @@ describe("on the row", () => {
     expect(card).toContain("{countdown ? PLAIN_STATUS[ipo.status] : statusLabel(ipo)}");
   });
 
+  it("an IPO with a countdown is a box whose border has the colour of its header", () => {
+    expect(card).toContain('const box = useToneColors(countdown?.tone ?? "neutral");');
+    expect(card).toContain("borderColor: box.fg");
+    expect(card).toContain('box: { marginVertical: 7, borderWidth: 1.5, borderRadius: 14, overflow: "hidden" }');
+    const strip = readFileSync(join(SRC, "features", "ipos", "components", "CountdownStrip.tsx"), "utf8");
+    expect(strip).toContain("backgroundColor: tone.fg"); // the same colour as the border
+    expect(strip).not.toContain("borderRadius"); // the box clips it, so header and border meet cleanly
+  });
+
   it("the watchlist uses a bookmark everywhere; a star now only ever means a rating", () => {
     const files = ["features/ipos/components/IpoCard.tsx", "features/ipos/components/detail/DetailHeader.tsx", "app/(tabs)/_layout.tsx", "app/(tabs)/(profile)/profile.tsx", "app/(tabs)/(watchlist)/watchlist.tsx"];
     for (const f of files) {
