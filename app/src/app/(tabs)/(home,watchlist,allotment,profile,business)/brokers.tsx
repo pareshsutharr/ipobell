@@ -1,6 +1,7 @@
 // "Invest through your broker": the person's saved broker first, then brokers A to Z. Tapping one remembers it on
 // this phone and opens its app if installed, otherwise its website.
-// A broker app that is on the phone is shown with its own icon (read from the phone); the rest show initials.
+// Every broker is shown with its logo. Whether its app is on the phone (read from the phone) decides the small
+// "Opens the app" / "Opens the website" line.
 import { Ionicons } from "@expo/vector-icons";
 import { useQuery } from "@tanstack/react-query";
 import { Image } from "expo-image";
@@ -10,6 +11,7 @@ import { ScrollView, StyleSheet, View } from "react-native";
 
 import { Button, Card, PressableScale, Screen, Text } from "@/components/ui";
 import { useBrokerChoice, useSavedBroker } from "@/features/ipos/brokerChoice";
+import { brokerLogo } from "@/features/ipos/brokerLogos";
 import { installedIcon } from "@/features/ipos/brokerOpen";
 import { BROKERS, BROKERS_NOTE, BROKERS_TITLE, monogram, orderBrokers, type Broker } from "@/features/ipos/brokers";
 import { openAndTrack } from "@/features/ipos/useInvestNow";
@@ -62,8 +64,8 @@ export default function BrokersScreen() {
               Your broker
             </Text>
             <View style={styles.yours}>
-              {icons?.[saved.id] ? (
-                <Image source={{ uri: icons[saved.id] }} style={[styles.logo, { borderRadius: radius.md }]} contentFit="contain" accessibilityIgnoresInvertColors />
+              {brokerLogo(saved.id) ? (
+                <Image source={brokerLogo(saved.id)} style={[styles.logo, { borderRadius: radius.md }]} contentFit="cover" accessibilityLabel={`${saved.name} logo`} accessibilityIgnoresInvertColors />
               ) : (
                 <View style={[styles.logo, { borderRadius: radius.md, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center" }]}>
                   <Text variant="title" color="textMuted">
@@ -97,8 +99,8 @@ export default function BrokersScreen() {
             const mine = saved?.id === b.id;
             return (
               <PressableScale key={b.id} onPress={() => void open(b)} accessibilityRole="link" accessibilityLabel={mine ? `Open ${b.name}, your broker` : `Open ${b.name}`} testID={`broker-${b.id}`} style={[styles.tile, { borderColor: mine ? colors.gain : colors.border, borderWidth: mine ? 1.5 : StyleSheet.hairlineWidth, borderRadius: radius.md, backgroundColor: colors.surface }]}>
-                {icon ? (
-                  <Image source={{ uri: icon }} style={[styles.logo, { borderRadius: radius.md }]} contentFit="contain" accessibilityIgnoresInvertColors />
+                {brokerLogo(b.id) ? (
+                  <Image source={brokerLogo(b.id)} style={[styles.logo, { borderRadius: radius.md }]} contentFit="cover" accessibilityLabel={`${b.name} logo`} accessibilityIgnoresInvertColors />
                 ) : (
                   <View style={[styles.logo, { borderRadius: radius.md, backgroundColor: colors.surfaceAlt, alignItems: "center", justifyContent: "center" }]}>
                     <Text variant="title" color="textMuted">

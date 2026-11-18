@@ -126,3 +126,24 @@ describe("on the screens", () => {
     expect(read("app/(tabs)/(home,watchlist,allotment,profile,business)/legal/privacy.tsx")).toContain("The broker you pick is remembered on your phone only");
   });
 });
+
+describe("broker logos", () => {
+  it("every broker in the list has its own logo file, and there are no stray ones", () => {
+    const { existsSync, readdirSync, statSync } = jest.requireActual<typeof import("fs")>("fs");
+    const dir = join(SRC, "..", "assets", "brokers");
+    for (const b of BROKERS) {
+      const file = join(dir, `${b.id}.png`);
+      expect(existsSync(file)).toBe(true);
+      expect(statSync(file).size).toBeGreaterThan(1000);
+      expect(readFileSync(file).subarray(1, 4).toString("latin1")).toBe("PNG");
+    }
+    expect(readdirSync(dir).filter((f: string) => f.endsWith(".png")).sort()).toEqual(BROKERS.map((b) => `${b.id}.png`).sort());
+    const map = read("features/ipos/brokerLogos.ts");
+    for (const b of BROKERS) expect(map).toContain(`require("../../../assets/brokers/${b.id}.png")`);
+  });
+  it("the brokers page shows the logo on every tile and on the saved broker, with initials only as a fallback", () => {
+    const page = read("app/(tabs)/(home,watchlist,allotment,profile,business)/brokers.tsx");
+    expect(page.match(/source=\{brokerLogo\(/g)).toHaveLength(2);
+    expect(page).toContain("monogram(b.name)");
+  });
+});
