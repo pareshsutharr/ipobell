@@ -35,9 +35,43 @@ export const BROKERS: Broker[] = [...LIST].sort((a, b) => a.name.localeCompare(b
 /** Packages the Android build must be allowed to see (app.config.ts → manifestQueries). */
 export const BROKER_PACKAGES: string[] = BROKERS.map((b) => b.androidPackage).filter((p): p is string => p !== null);
 
-export const BROKERS_TITLE = "Apply through your broker";
+export const BROKERS_TITLE = "Invest through your broker";
 export const BROKERS_NOTE =
-  "Be IPO Ready is not a broker and does not place orders. Pick the broker you already have an account with: we open their app if it is on this phone, otherwise their website, and you apply there. The list is in A to Z order. We have no arrangement with these brokers and are not paid by them.";
+  "Be IPO Ready is not a broker and does not place orders. Pick the broker you already have an account with: we open their app if it is on this phone, otherwise their website, and you apply there. We remember the broker you pick on this phone and show it first; the rest of the list is in A to Z order. We have no arrangement with these brokers and are not paid by them.";
+
+export function findBroker(id: string | null | undefined): Broker | null {
+  return BROKERS.find((b) => b.id === id) ?? null;
+}
+
+/** The person's own broker first (their choice, not ours), then everyone else A to Z. */
+export function orderBrokers(savedId: string | null | undefined): Broker[] {
+  const saved = findBroker(savedId);
+  return saved ? [saved, ...BROKERS.filter((b) => b.id !== saved.id)] : BROKERS;
+}
+
+/** The label of the invest button: it names the saved broker, so the person knows where the tap goes. */
+export function investLabel(saved: Broker | null): string {
+  return saved ? `Invest now · ${saved.name}` : "Invest now";
+}
+
+const IST = "+05:30";
+const day = (d: unknown): string | null => (typeof d === "string" && /^\d{4}-\d{2}-\d{2}/.test(d) ? d.slice(0, 10) : null);
+
+/**
+ * Whether bids can be placed right now, so the invest button is shown: the issue is open and its last day's
+ * 5 pm cut-off has not passed; or the feed still says "upcoming" on the opening day after 10 am.
+ * (Usual exchange timings, India time; the feed gives dates only.)
+ */
+export function canInvestNow(ipo: { status: string; open_date: string | null; close_date: string | null; dates_tba?: boolean | null }, nowMs: number): boolean {
+  const close = day(ipo.close_date);
+  const beforeClose = close === null || nowMs < Date.parse(`${close}T17:00:00${IST}`);
+  if (ipo.status === "open") return beforeClose;
+  if (ipo.status === "upcoming" && !ipo.dates_tba) {
+    const open = day(ipo.open_date);
+    return open !== null && nowMs >= Date.parse(`${open}T10:00:00${IST}`) && close !== null && beforeClose;
+  }
+  return false;
+}
 
 /** One or two letters to show when the broker's app icon is not available. */
 export function monogram(name: string): string {

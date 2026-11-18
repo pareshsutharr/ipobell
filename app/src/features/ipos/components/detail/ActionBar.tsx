@@ -3,7 +3,10 @@ import React from "react";
 import { StyleSheet, View } from "react-native";
 
 import { Button, IconButton } from "@/components/ui";
+import { canInvestNow } from "@/features/ipos/brokers";
+import { useNowMinute } from "@/features/ipos/components/CountdownStrip";
 import { openUrl, shareIpo } from "@/features/ipos/components/detail/helpers";
+import { useInvestNow } from "@/features/ipos/useInvestNow";
 import type { Ipo } from "@/features/ipos/types";
 import { track } from "@/lib/analytics";
 import { daysUntil } from "@/lib/format";
@@ -14,8 +17,10 @@ export function ActionBar({ ipo }: { ipo: Ipo }) {
   const { colors, spacing } = useTheme();
   const closed = ipo.close_date ? (daysUntil(ipo.close_date) ?? 1) <= 0 : false;
   const showAllotment = closed || ipo.status === "closed" || ipo.status === "listed";
-  // While the issue is open: the list of brokers. The app opens the broker; it never places an order itself.
-  const canApply = ipo.status === "open" && !closed;
+  // While bids can be placed: "Invest now" opens the person's saved broker, or the list of brokers the first time.
+  // The app opens the broker; it never places an order itself.
+  const canApply = canInvestNow(ipo, useNowMinute());
+  const { label, saved, invest, chooseBroker } = useInvestNow({ slug: ipo.slug, name: ipo.display_name ?? ipo.name });
 
   const checkAllotment = () => {
     const url = ipo.registrar?.status_page || ipo.registrar?.website;
@@ -27,7 +32,10 @@ export function ActionBar({ ipo }: { ipo: Ipo }) {
   return (
     <View style={[styles.wrap, { backgroundColor: colors.surface, borderTopColor: colors.border, paddingHorizontal: spacing.lg, paddingVertical: spacing.md }]}>
       {canApply ? (
-        <Button title="Apply through your broker" icon="open-outline" variant="dark" onPress={() => router.push({ pathname: "/brokers", params: { name: ipo.display_name ?? ipo.name, slug: ipo.slug } })} style={{ flex: 1 }} fullWidth testID="ipo-apply" />
+        <>
+          <Button title={label} icon="flash" variant="dark" onPress={invest} style={{ flex: 1 }} fullWidth testID="ipo-apply" />
+          {saved ? <IconButton icon="swap-horizontal-outline" accessibilityLabel="Change broker" onPress={chooseBroker} /> : null}
+        </>
       ) : showAllotment ? (
         <Button title="Check allotment status" variant="dark" onPress={checkAllotment} style={{ flex: 1 }} fullWidth />
       ) : (

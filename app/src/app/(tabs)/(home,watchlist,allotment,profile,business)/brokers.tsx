@@ -1,4 +1,5 @@
-// "Apply through your broker": brokers A to Z. Tapping one opens its app if installed, otherwise its website.
+// "Invest through your broker": the person's saved broker first, then brokers A to Z. Tapping one remembers it on
+// this phone and opens its app if installed, otherwise its website.
 // A broker app that is on the phone is shown with its own icon (read from the phone); the rest show initials.
 import { Ionicons } from "@expo/vector-icons";
 import { useQuery } from "@tanstack/react-query";
@@ -7,11 +8,12 @@ import { useLocalSearchParams } from "expo-router";
 import React, { useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 
-import { Card, PressableScale, Screen, Text } from "@/components/ui";
-import { installedIcon, launchBroker } from "@/features/ipos/brokerOpen";
-import { BROKERS, BROKERS_NOTE, BROKERS_TITLE, monogram, type Broker } from "@/features/ipos/brokers";
+import { Button, Card, PressableScale, Screen, Text } from "@/components/ui";
+import { useBrokerChoice, useSavedBroker } from "@/features/ipos/brokerChoice";
+import { installedIcon } from "@/features/ipos/brokerOpen";
+import { BROKERS, BROKERS_NOTE, BROKERS_TITLE, monogram, orderBrokers, type Broker } from "@/features/ipos/brokers";
+import { openAndTrack } from "@/features/ipos/useInvestNow";
 import { PageHeader } from "@/features/shell/components/PageHeader";
-import { track } from "@/lib/analytics";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
 async function loadIcons(): Promise<Record<string, string>> {
@@ -31,12 +33,14 @@ export default function BrokersScreen() {
   const ipoName = typeof params.name === "string" && params.name.trim() ? params.name.trim().slice(0, 80) : null;
   const { data: icons } = useQuery({ queryKey: ["broker-icons"], queryFn: loadIcons, staleTime: 5 * 60 * 1000, retry: 0 });
   const [failed, setFailed] = useState<string | null>(null);
+  const saved = useSavedBroker();
+  const save = useBrokerChoice((s) => s.save);
+  const forget = useBrokerChoice((s) => s.forget);
 
   const open = async (b: Broker) => {
     setFailed(null);
-    const how = await launchBroker(b);
-    // Recorded as an external link so it appears in the admin panel's existing "links tapped" report.
-    track("external_link", { label: `Broker: ${b.name}`, host: new URL(b.webUrl).host.replace(/^www\./, ""), opened: how, slug: typeof params.slug === "string" ? params.slug : undefined });
+    save(b.id); // remembered on this phone, so next time "Invest now" opens it directly
+    const how = await openAndTrack(b, typeof params.slug === "string" ? params.slug : undefined);
     if (how === "failed") setFailed(`${b.name} could not be opened. Please open their app or website yourself.`);
   };
 
@@ -51,11 +55,48 @@ export default function BrokersScreen() {
             </Text>
           </Card>
         ) : null}
+        {/* The broker picked last time: one big button, and a way to forget it */}
+        {saved ? (
+          <Card variant="alt">
+            <Text variant="caption" color="textMuted">
+              Your broker
+            </Text>
+            <View style={styles.yours}>
+              {icons?.[saved.id] ? (
+                <Image source={{ uri: icons[saved.id] }} style={[styles.logo, { borderRadius: radius.md }]} contentFit="contain" accessibilityIgnoresInvertColors />
+              ) : (
+                <View style={[styles.logo, { borderRadius: radius.md, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center" }]}>
+                  <Text variant="title" color="textMuted">
+                    {monogram(saved.name)}
+                  </Text>
+                </View>
+              )}
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text variant="title" numberOfLines={1}>
+                  {saved.name}
+                </Text>
+                <Text variant="caption" color="textMuted">
+                  {icons?.[saved.id] ? "Opens the app" : "Opens the website"} · saved on this phone
+                </Text>
+              </View>
+            </View>
+            <Button title={`Continue with ${saved.name}`} icon="flash" variant="dark" fullWidth onPress={() => void open(saved)} testID="broker-continue" />
+            <PressableScale onPress={forget} accessibilityRole="button" accessibilityLabel="Forget my broker" hitSlop={8} style={{ alignSelf: "center", paddingTop: 10 }}>
+              <Text variant="caption" color="textMuted" style={{ textDecorationLine: "underline" }}>
+                Forget my broker
+              </Text>
+            </PressableScale>
+          </Card>
+        ) : null}
+        <Text variant="label" color="textMuted">
+          {saved ? "Or pick another broker" : "Pick your broker. We will remember it for next time."}
+        </Text>
         <View style={styles.grid}>
-          {BROKERS.map((b) => {
+          {orderBrokers(saved?.id).map((b) => {
             const icon = icons?.[b.id];
+            const mine = saved?.id === b.id;
             return (
-              <PressableScale key={b.id} onPress={() => void open(b)} accessibilityRole="link" accessibilityLabel={`Open ${b.name}`} testID={`broker-${b.id}`} style={[styles.tile, { borderColor: colors.border, borderRadius: radius.md, backgroundColor: colors.surface }]}>
+              <PressableScale key={b.id} onPress={() => void open(b)} accessibilityRole="link" accessibilityLabel={mine ? `Open ${b.name}, your broker` : `Open ${b.name}`} testID={`broker-${b.id}`} style={[styles.tile, { borderColor: mine ? colors.gain : colors.border, borderWidth: mine ? 1.5 : StyleSheet.hairlineWidth, borderRadius: radius.md, backgroundColor: colors.surface }]}>
                 {icon ? (
                   <Image source={{ uri: icon }} style={[styles.logo, { borderRadius: radius.md }]} contentFit="contain" accessibilityIgnoresInvertColors />
                 ) : (
@@ -90,5 +131,6 @@ const styles = StyleSheet.create({
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   tile: { width: "31%", flexGrow: 1, minWidth: 100, alignItems: "center", gap: 8, paddingVertical: 14, paddingHorizontal: 8, borderWidth: StyleSheet.hairlineWidth },
   logo: { width: 52, height: 52 },
+  yours: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 8, marginBottom: 12 },
   how: { flexDirection: "row", alignItems: "center", gap: 4 },
 });

@@ -11,10 +11,14 @@ import type { IpoListItem } from "@/features/ipos/types";
 
 type Row = Pick<IpoListItem, "status" | "open_date" | "close_date" | "allotment_date" | "listing_date" | "dates_tba">;
 
+/** The current time, refreshed about every half minute while something on screen is using it. */
+export function useNowMinute(): number {
+  return useSyncExternalStore(subscribeMinute, currentMinute, currentMinute);
+}
+
 /** The countdown for an IPO, refreshed while the row is on screen. */
 export function useIpoCountdown(ipo: Row): Countdown | null {
-  const now = useSyncExternalStore(subscribeMinute, currentMinute, currentMinute);
-  return ipoCountdown(ipo, now);
+  return ipoCountdown(ipo, useNowMinute());
 }
 
 export function CountdownStrip({ countdown }: { countdown: Countdown }) {

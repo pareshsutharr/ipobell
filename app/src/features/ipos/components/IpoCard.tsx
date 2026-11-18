@@ -10,9 +10,11 @@ import { RatingStrip } from "@/features/insights/components/RatingBox";
 import { useInsightMarker } from "@/features/insights/hooks";
 import { ratingVisible } from "@/features/insights/rating";
 import { verdictMeta } from "@/features/insights/verdict";
-import { CountdownStrip, useIpoCountdown } from "@/features/ipos/components/CountdownStrip";
+import { canInvestNow } from "@/features/ipos/brokers";
+import { CountdownStrip, useIpoCountdown, useNowMinute } from "@/features/ipos/components/CountdownStrip";
 import { boardLabel, CompanyLogo, GainText, GmpChip, statusLabel, statusTone } from "@/features/ipos/components/IpoBits";
 import { useIpoState } from "@/features/ipos/hooks";
+import { useInvestNow } from "@/features/ipos/useInvestNow";
 import { usePerspective } from "@/features/perspective/store";
 import { retailMinimumAmount } from "@/features/ipos/lots";
 import type { IpoListItem } from "@/features/ipos/types";
@@ -59,6 +61,8 @@ export const IpoCard = memo(function IpoCard({ ipo, onWatchlistLimit }: Props) {
   const state = (ipo as { state?: string | null }).state ?? lookedUp;
 
   const countdown = useIpoCountdown(ipo);
+  const canInvest = canInvestNow(ipo, useNowMinute());
+  const { label: investTitle, invest } = useInvestNow({ slug: ipo.slug, name: ipo.display_name ?? ipo.name });
   // An IPO with something coming up is a box: coloured header on top, and a border all round in the same colour.
   // The whole box is filled with that colour and the white body is laid inside it, so header and border are one
   // piece (a drawn border leaves a hairline gap beside the header at the rounded corners).
@@ -172,6 +176,17 @@ export const IpoCard = memo(function IpoCard({ ipo, onWatchlistLimit }: Props) {
           <GmpChip gmp={ipo.gmp} gmpPercent={ipo.gmp_percent} size="sm" />
         )}
       </View>
+
+      {/* While bids can be placed: one tap to the person's broker (or the list of brokers the first time) */}
+      {canInvest ? (
+        <PressableScale onPress={invest} scaleTo={0.97} accessibilityRole="button" accessibilityLabel={`${investTitle}, ${ipo.display_name ?? ipo.name}`} testID={`invest-${ipo.slug}`} style={[styles.invest, { backgroundColor: colors.gain }]}>
+          <Ionicons name="flash" size={14} color={colors.background} />
+          <Text variant="label" color={colors.background} weight="semibold" numberOfLines={1} style={{ flexShrink: 1 }}>
+            {investTitle}
+          </Text>
+          <Ionicons name="chevron-forward" size={14} color={colors.background} />
+        </PressableScale>
+      ) : null}
       </View>
     </PressableScale>
   );
@@ -196,4 +211,5 @@ const styles = StyleSheet.create({
   marker: { flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 5, height: 16, borderRadius: 4 },
   insightLine: { marginTop: 10, marginLeft: 54, paddingLeft: 8, borderLeftWidth: 2 },
   rating: { marginTop: 10, marginLeft: 54 },
+  invest: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, height: 40, borderRadius: 10, marginTop: 12 },
 });
