@@ -97,8 +97,11 @@ describe("on the row", () => {
 
   it("an IPO with a countdown is a box whose border has the colour of its header", () => {
     expect(card).toContain('const box = useToneColors(countdown?.tone ?? "neutral");');
-    expect(card).toContain("borderColor: box.fg");
-    expect(card).toContain('box: { marginVertical: 7, borderWidth: 1.5, borderRadius: 14, overflow: "hidden" }');
+    // the box itself is filled with the colour and the white body sits inside it: no drawn border, so no gap
+    expect(card).toContain("backgroundColor: box.fg");
+    expect(card).not.toContain("borderColor: box.fg");
+    expect(card).toContain('box: { marginVertical: 7, borderRadius: 14, overflow: "hidden" }');
+    expect(card).toContain("marginHorizontal: BORDER, marginBottom: BORDER, borderBottomLeftRadius: 14 - BORDER");
     const strip = readFileSync(join(SRC, "features", "ipos", "components", "CountdownStrip.tsx"), "utf8");
     expect(strip).toContain("backgroundColor: tone.fg"); // the same colour as the border
     expect(strip).not.toContain("borderRadius"); // the box clips it, so header and border meet cleanly

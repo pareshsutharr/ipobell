@@ -59,7 +59,9 @@ export const IpoCard = memo(function IpoCard({ ipo, onWatchlistLimit }: Props) {
   const state = (ipo as { state?: string | null }).state ?? lookedUp;
 
   const countdown = useIpoCountdown(ipo);
-  // an IPO with something coming up is a box: coloured header on top, and a border all round in the same colour
+  // An IPO with something coming up is a box: coloured header on top, and a border all round in the same colour.
+  // The whole box is filled with that colour and the white body is laid inside it, so header and border are one
+  // piece (a drawn border leaves a hairline gap beside the header at the rounded corners).
   const box = useToneColors(countdown?.tone ?? "neutral");
 
   const onStar = () => {
@@ -83,10 +85,10 @@ export const IpoCard = memo(function IpoCard({ ipo, onWatchlistLimit }: Props) {
       onPress={() => router.push({ pathname: "/ipo/[slug]", params: { slug: ipo.slug } })}
       accessibilityRole="button"
       accessibilityLabel={`${ipo.name} IPO`}
-      style={countdown ? [styles.box, { marginHorizontal: spacing.md, borderColor: box.fg, backgroundColor: colors.surface }] : [styles.row, { paddingHorizontal: spacing.lg, borderBottomColor: colors.border }]}
+      style={countdown ? [styles.box, { marginHorizontal: spacing.md, backgroundColor: box.fg }] : [styles.row, { paddingHorizontal: spacing.lg, borderBottomColor: colors.border }]}
     >
       {countdown ? <CountdownStrip countdown={countdown} /> : null}
-      <View style={countdown ? styles.boxBody : undefined}>
+      <View style={countdown ? [styles.boxBody, { backgroundColor: colors.surface }] : undefined}>
       <View style={styles.top}>
         <CompanyLogo uri={ipo.logo_url} name={ipo.name} size={42} />
         <View style={{ flex: 1, minWidth: 0 }}>
@@ -178,10 +180,13 @@ export const IpoCard = memo(function IpoCard({ ipo, onWatchlistLimit }: Props) {
 // With the countdown strip on the row, the small status line does not repeat "opens tomorrow".
 const PLAIN_STATUS = { open: "Open", upcoming: "Upcoming", closed: "Closed", listed: "Listed" } as const;
 
+/** Thickness of the coloured frame round a box. */
+const BORDER = 1.5;
+
 const styles = StyleSheet.create({
   row: { paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth },
-  box: { marginVertical: 7, borderWidth: 1.5, borderRadius: 14, overflow: "hidden" },
-  boxBody: { paddingHorizontal: 12, paddingTop: 12, paddingBottom: 12 },
+  box: { marginVertical: 7, borderRadius: 14, overflow: "hidden" },
+  boxBody: { marginHorizontal: BORDER, marginBottom: BORDER, borderBottomLeftRadius: 14 - BORDER, borderBottomRightRadius: 14 - BORDER, paddingHorizontal: 12, paddingTop: 12, paddingBottom: 12 },
   top: { flexDirection: "row", alignItems: "center", gap: 12 },
   sub: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 2 },
   star: { width: 32, height: 32, alignItems: "center", justifyContent: "center" },
