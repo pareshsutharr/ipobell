@@ -30,6 +30,7 @@ export default function PrivacyScreen() {
             "Sign-up questions: if you answer them, we keep your answers on your profile. For a business owner that is your role, company name, city, sector, revenue range and IPO plans, and a name and mobile number if you choose to give them. For an investor it is your IPO experience and what you follow. The questions can be skipped, and you can change the answers from Profile → Your details. Our team contacts you only if you tick the box asking for a call.",
             "Business enquiries: when you send a tool result to our team or book a call, we receive the name, phone number, e-mail, company name and message you enter, together with your answers and results from that tool.",
             "Balance sheet check: the statements file you choose is read on your phone and nothing is uploaded. Only if you tick the box and tap Save are the file and the figures you checked stored in a private folder for your account, where our advisory team can open them to prepare for a call with you.",
+            "Financial tracker: the quarterly revenue, profit and balance figures you enter are saved on your account so that you can see them again. Only you can see them. Our team receives a summary only if you choose to send one by booking a call from that screen.",
             "Invest through your broker: on Android the app checks whether the apps of the ten brokers listed on that page are on your phone, only to show their icon and open them. When you tap a broker, we record which broker you tapped and whether its app or its website was opened. The broker you pick is remembered on your phone only, so that Invest now can open it in one tap; you can forget it on that page. We never see your broker account, holdings or orders.",
             "Questions you ask about an offer document: the question, the answer and the time are stored with your account ID, to limit use per person and to improve the answers.",
             "Error reports: if the app fails, a technical report (error text, screen, app version) is sent so we can fix it. PANs, e-mail addresses and phone numbers are removed from the report before it leaves your phone.",
@@ -77,11 +78,12 @@ export default function PrivacyScreen() {
         {
           heading: "Your controls",
           bullets: [
-            "Delete your account at any time from Profile → Delete my data. This erases your account, watchlist, preferences, push tokens, saved PANs, tracked applications and saved balance sheet files immediately.",
+            "Delete your account at any time from Profile → Delete my data. This erases your account, watchlist, preferences, push tokens, saved PANs, tracked applications, financial tracker figures and saved balance sheet files immediately.",
             "After deletion, enquiries you sent stay with our advisory team, and past usage events, error reports and questions remain without any link to your account. To have an enquiry removed, contact us.",
             "Turn individual alerts on or off from the notification settings, or block notifications in system settings.",
             "Remove a family member and their PAN at any time from Family Members. Their tracked allotment results are deleted with them.",
             "Delete a saved balance sheet file and its figures at any time from Get Listed → Balance Sheet Check.",
+            "Delete any quarter you entered at any time from Get Listed → Financial Tracker.",
           ],
         },
         {

@@ -11,6 +11,7 @@ export const TOOL_LABEL: Record<string, string> = {
   valuation: "Valuation range",
   peers: "Compare my company",
   health_check: "Balance sheet check",
+  tracker: "Financial tracker",
   checklist: "SME IPO checklist",
   book_call: "Book a call",
 };
@@ -174,6 +175,10 @@ export function describeToolResult(tool: string | null | undefined, result: Reco
       const entered = num(pick(r, "entered"));
       const bits = [sector, peers !== null ? `${peers} peer${peers === 1 ? "" : "s"}` : null, entered !== null ? `${entered} figure${entered === 1 ? "" : "s"} entered` : null].filter(Boolean);
       return bits.length ? bits.join(" · ") : "Peer comparison shown";
+    }
+    case "tracker": {
+      const quarters = num(pick(r, "quarters"));
+      return quarters !== null ? `${quarters} quarter${quarters === 1 ? "" : "s"} entered` : "Quarter saved";
     }
     case "health_check": {
       const years = num(pick(r, "years"));

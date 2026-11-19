@@ -65,6 +65,7 @@ export default function BusinessScreen() {
           <ToolCard icon="stats-chart-outline" title="Valuation Range" subtitle="What the company could be worth, by our sector multiple and by what listed peers came at." meta="≈ 1 min" tone="gain" onPress={() => router.push("/business/valuation")} />
           <ToolCard icon="people-outline" title="Compare My Company" subtitle="Your revenue, margins and debt against listed IPOs in your sector." meta="≈ 2 min" tone="info" onPress={() => router.push("/business/peers")} />
           <ToolCard icon="document-text-outline" title="Balance Sheet Check" subtitle="Choose your statements file or type the figures. See eight ratios and how they compare with the SME listing limits." meta="≈ 3 min · read on your phone" tone="sme" onPress={() => router.push("/business/health-check")} />
+          <ToolCard icon="bar-chart-outline" title="Financial Tracker" subtitle="Enter your revenue and profit once a quarter. See your growth, your last twelve months and what is missing." meta="Every quarter · private to you" tone="primary" onPress={() => router.push("/business/tracker")} />
           <ToolCard icon="pie-chart-outline" title="IPOs by Sector" subtitle="How many companies in your sector have listed, how they were subscribed and how they listed." meta="Live from our IPO data" tone="mainboard" onPress={() => router.push("/sectors")} />
         </View>
 
