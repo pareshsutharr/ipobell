@@ -13,6 +13,7 @@ const NAV = [
   { href: "/leads", label: "Leads", icon: MessageSquareText },
   { href: "/signups", label: "Sign-ups", icon: UserPlus },
   { href: "/comments", label: "Comments", icon: MessageCircle },
+  { href: "/forum", label: "Forum", icon: MessageCircle },
   { href: "/news", label: "News", icon: Newspaper },
   { href: "/analytics", label: "Analytics", icon: BarChart3 },
   { href: "/rules", label: "Business rules", icon: SlidersHorizontal },
