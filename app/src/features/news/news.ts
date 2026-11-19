@@ -8,6 +8,8 @@ export interface NewsItem {
   /** The publisher's own picture, shown from the publisher's server. */
   imageUrl: string | null;
   kind: "article" | "video";
+  /** The publisher's own short summary, when its feed gives one. Never the article. */
+  summary: string | null;
 }
 
 const IST_OFFSET_MIN = 330;
@@ -25,7 +27,7 @@ export function sanitizeNews(input: unknown): NewsItem[] {
     const publishedAt = typeof r.published_at === "string" ? r.published_at : "";
     if (!title || !source || !/^https:\/\/[^\s]+$/i.test(url) || Number.isNaN(Date.parse(publishedAt))) continue;
     const image = typeof r.image_url === "string" && /^https:\/\/[^\s]+$/i.test(r.image_url) ? r.image_url : null;
-    out.push({ id: String(r.id ?? `${url}`), title, source, url, publishedAt, imageUrl: image, kind: r.kind === "video" ? "video" : "article" });
+    out.push({ id: String(r.id ?? `${url}`), title, source, url, publishedAt, imageUrl: image, kind: r.kind === "video" ? "video" : "article", summary: typeof r.summary === "string" && r.summary.trim().length >= 40 ? r.summary.trim().slice(0, 520) : null });
   }
   return out;
 }

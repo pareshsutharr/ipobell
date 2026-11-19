@@ -38,7 +38,9 @@ Deno.serve(async (req) => {
   let stored = 0;
 
   // One feed: fetch, read, store. A feed that fails is reported and the others carry on.
-  const run = async (name: string, url: string, read: (xml: string) => NewsRow[]) => {
+  // `refresh` rewrites a headline already stored (its picture and summary may have been added since); it never
+  // touches the hidden flag, so a headline the team hid stays hidden.
+  const run = async (name: string, url: string, read: (xml: string) => NewsRow[], refresh = false) => {
     let rows: NewsRow[] = [];
     try {
       const res = await fetch(url, { headers: { "user-agent": "feed-reader", accept: "application/rss+xml, application/atom+xml, application/xml" }, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
@@ -50,7 +52,7 @@ Deno.serve(async (req) => {
     }
     perTopic[name] = { read: rows.length, stored: 0 };
     if (rows.length && !body.dry) {
-      const { data, error: upErr } = await admin.from("news_items").upsert(rows, { onConflict: "guid,topic", ignoreDuplicates: true }).select("id");
+      const { data, error: upErr } = await admin.from("news_items").upsert(rows, { onConflict: "guid,topic", ignoreDuplicates: !refresh }).select("id");
       if (upErr) perTopic[name].error = upErr.message;
       else {
         perTopic[name].stored = data?.length ?? 0;
@@ -62,7 +64,7 @@ Deno.serve(async (req) => {
 
   // Publishers first: their items carry a picture, and a headline already stored is not replaced by a later copy.
   if (!wanted || wanted.has("ipo")) {
-    for (const feed of PUBLISHER_FEEDS) await run(`publisher:${feed.source}`, feed.url, (xml) => parseFeed(xml, "ipo", now, feed));
+    for (const feed of PUBLISHER_FEEDS) await run(`publisher:${feed.source}`, feed.url, (xml) => parseFeed(xml, "ipo", now, feed), true);
   }
   for (const topic of topics) await run(topic.key, feedUrl(topic), (xml) => parseFeed(xml, topic.key, now));
   if (!wanted || wanted.has("videos")) {

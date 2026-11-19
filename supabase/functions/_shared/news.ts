@@ -51,6 +51,23 @@ export interface NewsRow {
   image_url: string | null;
   kind: "article" | "video";
   video_id: string | null;
+  /** The short summary the publisher wrote for its own feed. Never the article itself. */
+  summary: string | null;
+}
+
+export const SUMMARY_MAX = 500;
+
+/** The publisher's own summary of an item, as plain text and cut at a word. Nothing if it only repeats the headline. */
+export function itemSummary(raw: string | null, title: string): string | null {
+  if (!raw) return null;
+  let text = clean(decodeEntities(raw.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")));
+  if (text.length > SUMMARY_MAX) {
+    const cut = text.slice(0, SUMMARY_MAX);
+    text = `${cut.slice(0, Math.max(cut.lastIndexOf(" "), SUMMARY_MAX - 80)).replace(/[\s,;:.]+$/, "")}…`;
+  }
+  const same = (a: string) => a.toLowerCase().replace(/[^a-z0-9]+/g, "");
+  if (text.length < 40 || same(text) === same(title) || /^https?:\/\//i.test(text)) return null;
+  return text;
 }
 
 /** Publishers' own feeds. Their items carry a picture and a direct link to the article. */
@@ -174,7 +191,7 @@ export function parseFeed(xml: string, topic: string, now: Date, publisher?: { s
     if (title.length < 12 || title.length > 300 || !source || source.length > 80 || !ABOUT_IPO.test(title)) continue;
 
     seen.add(guid);
-    rows.push({ guid, topic, title, source, source_url: publisher ? publisher.source_url : httpsUrl(sourceTag?.[1], 300), url, published_at: new Date(when).toISOString(), image_url: itemImage(item), kind: "article", video_id: null });
+    rows.push({ guid, topic, title, source, source_url: publisher ? publisher.source_url : httpsUrl(sourceTag?.[1], 300), url, published_at: new Date(when).toISOString(), image_url: itemImage(item), kind: "article", video_id: null, summary: publisher ? itemSummary(tag(item, "description"), title) : null });
   }
   return rows.sort((a, b) => (a.published_at < b.published_at ? 1 : -1)).slice(0, NEWS_MAX_PER_TOPIC);
 }
@@ -196,7 +213,7 @@ export function parseChannelFeed(xml: string, channel: VideoChannel, now: Date):
     if (!Number.isFinite(when) || when < oldest || when > newest) continue;
     if (title.length < 12 || title.length > 300) continue;
     if (!channel.all && !ABOUT_IPO.test(title)) continue;
-    rows.push({ guid: `yt:${id}`, topic: VIDEO_TOPIC, title, source: channel.name, source_url: `https://www.youtube.com/channel/${channel.id}`, url: `https://www.youtube.com/watch?v=${id}`, published_at: new Date(when).toISOString(), image_url: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`, kind: "video", video_id: id });
+    rows.push({ guid: `yt:${id}`, topic: VIDEO_TOPIC, title, source: channel.name, source_url: `https://www.youtube.com/channel/${channel.id}`, url: `https://www.youtube.com/watch?v=${id}`, published_at: new Date(when).toISOString(), image_url: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`, kind: "video", video_id: id, summary: null });
   }
   return rows.sort((a, b) => (a.published_at < b.published_at ? 1 : -1)).slice(0, NEWS_MAX_PER_TOPIC);
 }

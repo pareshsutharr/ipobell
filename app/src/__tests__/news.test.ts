@@ -12,11 +12,11 @@ jest.mock("@/lib/supabase", () => ({ supabase: {} }));
 jest.mock("@react-native-async-storage/async-storage", () => ({ getItem: jest.fn(), setItem: jest.fn() }));
 
 const NOW = new Date("2026-11-19T06:00:00Z"); // 11:30 IST
-const n = (id: string, title: string, publishedAt: string, source = "Mint", imageUrl: string | null = null): NewsItem => ({ id, title, source, url: `https://news.google.com/${id}`, publishedAt, imageUrl, kind: "article" });
+const n = (id: string, title: string, publishedAt: string, source = "Mint", imageUrl: string | null = null): NewsItem => ({ id, title, source, url: `https://news.google.com/${id}`, publishedAt, imageUrl, kind: "article", summary: null });
 
 describe("what is read from the server", () => {
   it("keeps a headline with an https link, a publisher and a time", () => {
-    expect(sanitizeNews([{ id: 7, title: " Acme IPO opens ", source: "Mint", url: "https://news.google.com/a", published_at: "2026-11-19T05:00:00Z" }])).toEqual([{ id: "7", title: "Acme IPO opens", source: "Mint", url: "https://news.google.com/a", publishedAt: "2026-11-19T05:00:00Z", imageUrl: null, kind: "article" }]);
+    expect(sanitizeNews([{ id: 7, title: " Acme IPO opens ", source: "Mint", url: "https://news.google.com/a", published_at: "2026-11-19T05:00:00Z" }])).toEqual([{ id: "7", title: "Acme IPO opens", source: "Mint", url: "https://news.google.com/a", publishedAt: "2026-11-19T05:00:00Z", imageUrl: null, kind: "article", summary: null }]);
   });
 
   it("drops anything it could not open safely or show properly", () => {
@@ -31,6 +31,13 @@ describe("what is read from the server", () => {
 
 describe("pictures and videos", () => {
   const base = { id: 1, title: "Acme IPO opens", source: "Mint", url: "https://x.test/a", published_at: "2026-11-19T05:00:00Z" };
+
+  it("keeps the publisher's summary when there is a real one", () => {
+    const long = "Acme Tools will open its Rs 500 crore public issue on Monday. The price band is Rs 95 to 100.";
+    expect(sanitizeNews([{ ...base, summary: `  ${long} ` }])[0].summary).toBe(long);
+    for (const bad of ["too short", "", null, 7]) expect(sanitizeNews([{ ...base, summary: bad }])[0].summary).toBeNull();
+    expect(sanitizeNews([{ ...base, summary: "x".repeat(900) }])[0].summary).toHaveLength(520);
+  });
 
   it("keeps a picture only if it is a plain https address", () => {
     expect(sanitizeNews([{ ...base, image_url: "https://img.x.test/a.jpg" }])[0].imageUrl).toBe("https://img.x.test/a.jpg");
@@ -133,9 +140,14 @@ describe("wiring and wording", () => {
     expect(read("app", "(tabs)", "(home)", "index.tsx")).not.toContain('router.push("/news")');
   });
 
-  it("opens the publisher's page inside the app and says where the headlines come from", () => {
-    expect(screen).toContain('openInApp(item.url, item.kind === "video" ? "news_video" : "news"');
+  it("a headline opens a story page inside the app; the publisher's page is one tap further, also inside the app", () => {
+    expect(screen).toContain('router.push({ pathname: asTab ? "/story" : "/news-story", params: { id: item.id } })');
     expect(screen).not.toContain("openExternal");
+    const story = read("features", "news", "NewsStory.tsx");
+    expect(story).toContain('openInApp(item.url, video ? "news_video" : "news"');
+    expect(story).toContain("belongs to its publisher");
+    expect(story).toContain("nothing here is a recommendation to apply for or avoid any IPO");
+    for (const f of [["app", "(tabs)", "(news)", "story.tsx"], ["app", "(tabs)", "(home,watchlist,allotment,profile,business)", "news-story.tsx"]]) expect(read(...f)).toContain("<NewsStory id=");
     expect(screen).toContain("collected automatically from publishers’ feeds, Google News and YouTube");
     expect(screen).toContain("does not write, check or endorse them");
     const browser = read("lib", "browser.ts");

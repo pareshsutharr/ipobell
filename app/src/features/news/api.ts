@@ -26,6 +26,23 @@ export async function fetchNews(topic: string): Promise<NewsItem[]> {
   return dedupeNews(sanitizeNews(data));
 }
 
+const STORY_COLUMNS = "id, title, source, url, published_at, image_url, kind, summary";
+
+/** One headline with its summary, for the story page. null if it is no longer there (too old, or taken down by the team). */
+export async function fetchNewsItem(id: string): Promise<NewsItem | null> {
+  if (!/^\d{1,18}$/.test(id)) return null;
+  const { data, error } = await supabase.from("news_items").select(STORY_COLUMNS).eq("id", id).maybeSingle();
+  if (error) {
+    if (isNotSetUp(error)) throw new NewsNotSetUp();
+    throw error;
+  }
+  return sanitizeNews(data ? [data] : [])[0] ?? null;
+}
+
+export function useNewsItem(id: string | undefined) {
+  return useQuery({ queryKey: ["news-item", id], queryFn: () => fetchNewsItem(id as string), enabled: Boolean(id), staleTime: 10 * 60 * 1000, retry: (count, e) => !(e instanceof NewsNotSetUp) && count < 1 });
+}
+
 export function useNews(topic: string) {
   return useQuery({ queryKey: ["news", topic], queryFn: () => fetchNews(topic), staleTime: 10 * 60 * 1000, retry: (count, e) => !(e instanceof NewsNotSetUp) && count < 1 });
 }

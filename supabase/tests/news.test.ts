@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { channelFeedUrl, decodeEntities, feedUrl, keepSince, NEWS_FEED_DAYS, NEWS_KEEP_DAYS, NEWS_MAX_PER_TOPIC, NEWS_TOPICS, parseChannelFeed, parseFeed, PUBLISHER_FEEDS, readChannels, VIDEO_TOPIC } from "../functions/_shared/news.ts";
+import { itemSummary, SUMMARY_MAX, channelFeedUrl, decodeEntities, feedUrl, keepSince, NEWS_FEED_DAYS, NEWS_KEEP_DAYS, NEWS_MAX_PER_TOPIC, NEWS_TOPICS, parseChannelFeed, parseFeed, PUBLISHER_FEEDS, readChannels, VIDEO_TOPIC } from "../functions/_shared/news.ts";
 
 const NOW = new Date("2026-11-19T06:00:00Z");
 const item = (o: { title?: string; guid?: string; link?: string; date?: string; source?: string | null; sourceUrl?: string }) =>
@@ -13,7 +13,7 @@ const feed = (...items: string[]) => `<?xml version="1.0"?><rss version="2.0"><c
 
 test("a headline becomes one row: title without the publisher, publisher, link and time", () => {
   assert.deepEqual(parseFeed(feed(item({})), "ipo", NOW), [
-    { guid: "g1", topic: "ipo", title: "Acme Tools IPO opens for subscription on Monday", source: "Mint", source_url: "https://www.livemint.com", url: "https://news.google.com/rss/articles/abc?oc=5", published_at: "2026-11-19T05:01:15.000Z", image_url: null, kind: "article", video_id: null },
+    { guid: "g1", topic: "ipo", title: "Acme Tools IPO opens for subscription on Monday", source: "Mint", source_url: "https://www.livemint.com", url: "https://news.google.com/rss/articles/abc?oc=5", published_at: "2026-11-19T05:01:15.000Z", image_url: null, kind: "article", video_id: null, summary: null },
   ]);
 });
 
@@ -105,7 +105,7 @@ const PAPER = { source: "Example Paper", source_url: "https://www.example-paper.
 
 test("a publisher's feed gives the article's own link, the publisher's name and its picture", () => {
   assert.deepEqual(parseFeed(feed(pubItem()), "ipo", NOW, PAPER), [
-    { guid: "article-1", topic: "ipo", title: "Acme Tools IPO opens for subscription on Monday", source: "Example Paper", source_url: "https://www.example-paper.test", url: "https://www.example-paper.test/markets/acme-ipo", published_at: "2026-11-19T05:01:15.000Z", image_url: "https://img.example-paper.test/a.jpg", kind: "article", video_id: null },
+    { guid: "article-1", topic: "ipo", title: "Acme Tools IPO opens for subscription on Monday", source: "Example Paper", source_url: "https://www.example-paper.test", url: "https://www.example-paper.test/markets/acme-ipo", published_at: "2026-11-19T05:01:15.000Z", image_url: "https://img.example-paper.test/a.jpg", kind: "article", video_id: null, summary: null },
   ]);
 });
 
@@ -134,6 +134,19 @@ test("the publisher feeds are https and each names its publisher", () => {
   }
 });
 
+test("a publisher's own summary is kept as plain text, cut at a word, and dropped when it says nothing new", () => {
+  const withDesc = (d: string) => parseFeed(feed(pubItem({ media: `<description><![CDATA[${d}]]></description>` })), "ipo", NOW, PAPER)[0].summary;
+  assert.equal(withDesc("Acme Tools will open its <b>Rs 500 crore</b> public issue on Monday. The price band is Rs 95-100 &amp; the lot is 150 shares."), "Acme Tools will open its Rs 500 crore public issue on Monday. The price band is Rs 95-100 & the lot is 150 shares.");
+  assert.equal(withDesc("Acme Tools IPO opens for subscription on Monday"), null); // only repeats the headline
+  assert.equal(withDesc("Too short"), null);
+  assert.equal(itemSummary(null, "x"), null);
+  const long = itemSummary(`${"word ".repeat(200)}`, "Headline")!;
+  assert.ok(long.length <= SUMMARY_MAX + 1);
+  assert.ok(long.endsWith("word…"));
+  // Google News items carry no summary of their own: their description is only a link
+  assert.equal(parseFeed(feed(item({})), "ipo", NOW)[0].summary, null);
+});
+
 // ---- videos: YouTube channel feeds ------------------------------------------------------------------------
 const CH = { id: "UCabcdefghijklmnopqrstuv", name: "Example Channel", all: false };
 const entry = (o: { id?: string; title?: string; date?: string } = {}) =>
@@ -142,7 +155,7 @@ const atom = (...entries: string[]) => `<?xml version="1.0"?><feed xmlns:yt="htt
 
 test("a video becomes a row under the videos topic, with its watch link and YouTube's thumbnail", () => {
   assert.deepEqual(parseChannelFeed(atom(entry()), CH, NOW), [
-    { guid: "yt:dQw4w9WgXcQ", topic: VIDEO_TOPIC, title: "Acme Tools IPO explained: business, financials and risks", source: "Example Channel", source_url: "https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv", url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", published_at: "2026-11-18T05:00:00.000Z", image_url: "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg", kind: "video", video_id: "dQw4w9WgXcQ" },
+    { guid: "yt:dQw4w9WgXcQ", topic: VIDEO_TOPIC, title: "Acme Tools IPO explained: business, financials and risks", source: "Example Channel", source_url: "https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv", url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", published_at: "2026-11-18T05:00:00.000Z", image_url: "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg", kind: "video", video_id: "dQw4w9WgXcQ", summary: null },
   ]);
 });
 
@@ -201,7 +214,8 @@ test("the function is for trusted callers, can be switched off, writes nothing o
   assert.match(fn, /if \(!isTrustedCaller\(req\)\) return error\("Unauthorized", 401\)/);
   assert.match(fn, /enabled === false && !body\.dry/);
   assert.match(fn, /rows\.length && !body\.dry/);
-  assert.match(fn, /onConflict: "guid,topic", ignoreDuplicates: true/); // a hidden headline is not brought back
+  assert.match(fn, /onConflict: "guid,topic", ignoreDuplicates: !refresh/);
+  assert.doesNotMatch(fn, /hidden\s*:/); // the function never writes the hidden flag, so a hidden headline stays hidden
   assert.match(fn, /\.delete\(\)\.lt\("published_at", keepSince\(now\)\)/);
   assert.match(fn, /AbortSignal\.timeout/);
 });

@@ -3,6 +3,7 @@
 // publisher's own, loaded from the publisher's server.
 import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
+import { router } from "expo-router";
 import React, { useMemo } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 
@@ -11,7 +12,6 @@ import { NewsNotSetUp, useNews, useNewsTopic } from "@/features/news/api";
 import { groupByDay, shortAgo } from "@/features/news/news";
 import { NEWS_CHIPS } from "@/features/news/topics";
 import { PageHeader } from "@/features/shell/components/PageHeader";
-import { openInApp } from "@/lib/browser";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
 /** `askedTopic` opens on that topic (a link from Get Listed). `asTab` is the bottom tab: no back button. */
@@ -51,8 +51,8 @@ export function NewsView({ askedTopic, asTab }: { askedTopic?: string; asTab?: b
                 {day.items.map((item, i) => (
                   <PressableScale
                     key={item.id}
-                    onPress={() => void openInApp(item.url, item.kind === "video" ? "news_video" : "news", colors.background)}
-                    accessibilityRole="link"
+                    onPress={() => router.push({ pathname: asTab ? "/story" : "/news-story", params: { id: item.id } })}
+                    accessibilityRole="button"
                     accessibilityLabel={`${item.kind === "video" ? "Video. " : ""}${item.title}. ${item.source}.`}
                     scaleTo={0.99}
                     style={[styles.row, i < day.items.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }]}
@@ -86,7 +86,7 @@ export function NewsView({ askedTopic, asTab }: { askedTopic?: string; asTab?: b
           ))
         )}
         <Text variant="caption" color="textFaint">
-          Headlines, pictures and videos are collected automatically from publishers’ feeds, Google News and YouTube, and each one opens on its publisher’s own page inside the app. Be IPO Ready does not write, check or endorse them, and nothing here is a recommendation to apply for or avoid any IPO.
+          Headlines, pictures and videos are collected automatically from publishers’ feeds, Google News and YouTube, with a link to each publisher’s own page. Be IPO Ready does not write, check or endorse them, and nothing here is a recommendation to apply for or avoid any IPO.
         </Text>
       </ScrollView>
     </Screen>
