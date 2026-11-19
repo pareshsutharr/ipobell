@@ -22,6 +22,7 @@ import { useIsWatched, useToggleWatchlist, WatchlistLimitError } from "@/feature
 import { dateRange, dateShort, inr, times } from "@/lib/format";
 import { useToneColors } from "@/components/ui/Chip";
 import { track } from "@/lib/analytics";
+import { useT } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
 interface Props {
@@ -46,6 +47,7 @@ function Meta({ label, value, color, align }: { label: string; value: string; co
 
 export const IpoCard = memo(function IpoCard({ ipo, onWatchlistLimit }: Props) {
   const { colors, spacing } = useTheme();
+  const t = useT();
   const watched = useIsWatched(ipo.id);
   const { toggle } = useToggleWatchlist();
   const status = useToneColors(statusTone(ipo.status));
@@ -62,7 +64,8 @@ export const IpoCard = memo(function IpoCard({ ipo, onWatchlistLimit }: Props) {
 
   const countdown = useIpoCountdown(ipo);
   const canInvest = canInvestNow(ipo, useNowMinute());
-  const { label: investTitle, invest } = useInvestNow({ slug: ipo.slug, name: ipo.display_name ?? ipo.name });
+  const { label: investEnglish, invest } = useInvestNow({ slug: ipo.slug, name: ipo.display_name ?? ipo.name });
+  const investTitle = investEnglish.replace("Invest now", t("card.investNow")); // the broker's name stays as it is
   // An IPO with something coming up is a box: coloured header on top, and a border all round in the same colour.
   // The whole box is filled with that colour and the white body is laid inside it, so header and border are one
   // piece (a drawn border leaves a hairline gap beside the header at the rounded corners).
@@ -77,11 +80,11 @@ export const IpoCard = memo(function IpoCard({ ipo, onWatchlistLimit }: Props) {
 
   const dates =
     ipo.status === "listed"
-      ? `Listed ${dateShort(ipo.listing_date)}`
+      ? t("card.listedOn", { date: dateShort(ipo.listing_date) })
       : ipo.status === "closed"
-        ? `Allotment ${dateShort(ipo.allotment_date)} · Listing ${dateShort(ipo.listing_date)}`
+        ? t("card.allotmentListing", { allotment: dateShort(ipo.allotment_date), listing: dateShort(ipo.listing_date) })
         : ipo.dates_tba
-          ? "Dates to be announced"
+          ? t("card.datesTba")
           : dateRange(ipo.open_date, ipo.close_date);
 
   return (
@@ -114,7 +117,7 @@ export const IpoCard = memo(function IpoCard({ ipo, onWatchlistLimit }: Props) {
             </Text>
           </View>
         </View>
-        <PressableScale onPress={onStar} hitSlop={12} scaleTo={0.85} accessibilityRole="button" accessibilityLabel={watched ? "Remove from watchlist" : "Add to watchlist"} style={styles.star}>
+        <PressableScale onPress={onStar} hitSlop={12} scaleTo={0.85} accessibilityRole="button" accessibilityLabel={watched ? t("card.removeWatch") : t("card.addWatch")} style={styles.star}>
           <Ionicons name={watched ? "bookmark" : "bookmark-outline"} size={20} color={watched ? colors.primary : colors.textFaint} />
         </PressableScale>
       </View>
@@ -122,20 +125,20 @@ export const IpoCard = memo(function IpoCard({ ipo, onWatchlistLimit }: Props) {
       <View style={styles.metrics}>
         {ipo.status === "listed" ? (
           <>
-            <Meta label="Issue price" value={inr(ipo.issue_price)} />
-            <Meta label="Listed at" value={inr(ipo.listing_price)} />
+            <Meta label={t("card.issuePrice")} value={inr(ipo.issue_price)} />
+            <Meta label={t("card.listedAt")} value={inr(ipo.listing_price)} />
             <View style={{ flex: 1, alignItems: "flex-end" }}>
               <Text variant="caption" color="textFaint">
-                Listing gain
+                {t("card.listingGain")}
               </Text>
               <GainText value={ipo.listing_gain_percent} variant="numSm" />
             </View>
           </>
         ) : (
           <>
-            <Meta label="Price band" value={ipo.price_band ? `₹${ipo.price_band}` : "—"} />
-            <Meta label="Min. invest" value={inr(retailMinimumAmount(ipo))} />
-            <Meta label="Lot" value={ipo.lot_size ? `${ipo.lot_size} sh` : "—"} align="right" />
+            <Meta label={t("card.priceBand")} value={ipo.price_band ? `₹${ipo.price_band}` : "—"} />
+            <Meta label={t("card.minInvest")} value={inr(retailMinimumAmount(ipo))} />
+            <Meta label={t("card.lot")} value={ipo.lot_size ? t("card.shares", { n: ipo.lot_size }) : "—"} align="right" />
           </>
         )}
       </View>
@@ -154,7 +157,7 @@ export const IpoCard = memo(function IpoCard({ ipo, onWatchlistLimit }: Props) {
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flex: 1, minWidth: 0 }}>
           <View style={[styles.dot, { backgroundColor: status.fg }]} />
           <Text variant="caption" color={status.fg} numberOfLines={1} style={{ flexShrink: 1 }}>
-            {countdown ? PLAIN_STATUS[ipo.status] : statusLabel(ipo)}
+            {countdown ? t(`status.${ipo.status}`) : statusLabel(ipo)}
             {ipo.status !== "upcoming" && ipo.status !== "listed" && ipo.sub_total !== null ? (
               <Text variant="caption" color="textMuted" numeric>
                 {"  ·  "}
@@ -191,9 +194,6 @@ export const IpoCard = memo(function IpoCard({ ipo, onWatchlistLimit }: Props) {
     </PressableScale>
   );
 });
-
-// With the countdown strip on the row, the small status line does not repeat "opens tomorrow".
-const PLAIN_STATUS = { open: "Open", upcoming: "Upcoming", closed: "Closed", listed: "Listed" } as const;
 
 /** Thickness of the coloured frame round a box. */
 const BORDER = 1.5;

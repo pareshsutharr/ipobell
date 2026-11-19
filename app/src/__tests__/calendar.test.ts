@@ -123,7 +123,7 @@ describe("the data and the screen", () => {
   });
 
   it("the home screen has a Calendar chip that opens it", () => {
-    expect(read("app", "(tabs)", "(home)", "index.tsx")).toContain('<FilterChip label="Calendar" icon="calendar-outline" onPress={() => router.push("/calendar")} />');
+    expect(read("app", "(tabs)", "(home)", "index.tsx")).toContain('<FilterChip label={t("home.calendar")} icon="calendar-outline" onPress={() => router.push("/calendar")} />');
   });
 
   it("the screen is kept simple: month arrows, one dot per day, a plain list of what is coming, and each line opens the IPO", () => {

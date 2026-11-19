@@ -84,7 +84,7 @@ describe("dashboard", () => {
   it("Allotment is a bottom tab with its dashboard, and the shared screens open inside it", () => {
     const tabs = read("app", "(tabs)", "_layout.tsx");
     expect(tabs).toContain('name="(allotment)"');
-    expect(tabs).toContain('title: "Allotment"');
+    expect(tabs).toContain('title: t("tabs.allotment")');
     expect([...tabs.matchAll(/<Tabs\.Screen/g)]).toHaveLength(5);
     const stack = read("app", "(tabs)", "(home,watchlist,allotment,profile,business)", "_layout.tsx");
     expect(stack).toContain('allotment: { anchor: "allotment" }');

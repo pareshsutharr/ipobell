@@ -17,6 +17,7 @@ import { ErrorScreen } from "@/lib/errors/ErrorScreen";
 import { usePushNotifications } from "@/lib/notifications/push";
 import { PERSIST_MAX_AGE, queryClient, queryPersister } from "@/lib/query";
 import { ThemeProvider, useTheme, useThemePreference } from "@/lib/theme/ThemeProvider";
+import { useLanguage } from "@/lib/i18n";
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 SplashScreen.setOptions({ fade: true, duration: 350 });
@@ -43,6 +44,7 @@ export default function RootLayout() {
 
   useEffect(() => {
     hydrateTheme();
+    void useLanguage.getState().hydrate();
     hydratePerspective();
     bootstrap();
     startAnalytics();

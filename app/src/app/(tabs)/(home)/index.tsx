@@ -20,18 +20,12 @@ import type { Board, IpoListItem, IpoStatus } from "@/features/ipos/types";
 import { openExternal } from "@/lib/analytics";
 import { env } from "@/lib/env";
 import { BrandLogo } from "@/features/shell/components/Brand";
+import { useT } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
 type Row = { kind: "ipo"; ipo: IpoListItem; index: number };
 
 const SEGMENTS: IpoStatus[] = ["open", "upcoming", "closed", "listed"];
-
-const EMPTY_COPY: Record<IpoStatus, { title: string; message: string }> = {
-  open: { title: "No IPOs open right now", message: "Check Upcoming for issues opening soon. We'll ring the bell when one opens." },
-  upcoming: { title: "Nothing on the calendar yet", message: "New IPOs appear here as soon as they're announced." },
-  closed: { title: "No IPOs awaiting listing", message: "Issues that have closed and are waiting to list show up here." },
-  listed: { title: "No listings found", message: "Try a different board filter." },
-};
 
 function isStatus(v: unknown): v is IpoStatus {
   return typeof v === "string" && (SEGMENTS as string[]).includes(v);
@@ -39,6 +33,7 @@ function isStatus(v: unknown): v is IpoStatus {
 
 export default function HomeScreen() {
   const { colors, spacing } = useTheme();
+  const t = useT();
   const params = useLocalSearchParams<{ segment?: string }>();
   // The tab the person picked (or a link asked for). null = not picked yet: the app chooses the first tab that has IPOs.
   const [chosen, setChosen] = useState<IpoStatus | null>(isStatus(params.segment) ? params.segment : null);
@@ -115,28 +110,28 @@ export default function HomeScreen() {
         value={segment}
         onChange={setSegment}
         options={[
-          { value: "open", label: "Open", count: open.data?.length },
-          { value: "upcoming", label: "Upcoming", count: upcoming.data?.length },
-          { value: "closed", label: "Closed", count: totalOf(closed.data?.pages) },
-          { value: "listed", label: "Listed" },
+          { value: "open", label: t("status.open"), count: open.data?.length },
+          { value: "upcoming", label: t("status.upcoming"), count: upcoming.data?.length },
+          { value: "closed", label: t("status.closed"), count: totalOf(closed.data?.pages) },
+          { value: "listed", label: t("status.listed") },
         ]}
       />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: spacing.xs }}>
-        <FilterChip label="All" selected={board === null} onPress={() => setBoard(null)} />
-        <FilterChip label="Mainboard" selected={board === "mainboard"} onPress={() => setBoard("mainboard")} />
-        <FilterChip label="SME" selected={board === "sme"} onPress={() => setBoard("sme")} />
-        <FilterChip label="Calendar" icon="calendar-outline" onPress={() => router.push("/calendar")} />
-        <FilterChip label="News" icon="newspaper-outline" onPress={() => router.push("/news")} />
-        <FilterChip label="Forum" icon="chatbubbles-outline" onPress={() => router.push("/forum")} />
-        <FilterChip label="By state" icon="location-outline" onPress={() => router.push("/states")} />
-        <FilterChip label="By sector" icon="pie-chart-outline" onPress={() => router.push("/sectors")} />
-        <FilterChip label="Compare" icon="git-compare-outline" onPress={() => router.push("/compare")} />
+        <FilterChip label={t("home.all")} selected={board === null} onPress={() => setBoard(null)} />
+        <FilterChip label={t("home.mainboard")} selected={board === "mainboard"} onPress={() => setBoard("mainboard")} />
+        <FilterChip label={t("home.sme")} selected={board === "sme"} onPress={() => setBoard("sme")} />
+        <FilterChip label={t("home.calendar")} icon="calendar-outline" onPress={() => router.push("/calendar")} />
+        <FilterChip label={t("home.news")} icon="newspaper-outline" onPress={() => router.push("/news")} />
+        <FilterChip label={t("home.forum")} icon="chatbubbles-outline" onPress={() => router.push("/forum")} />
+        <FilterChip label={t("home.byState")} icon="location-outline" onPress={() => router.push("/states")} />
+        <FilterChip label={t("home.bySector")} icon="pie-chart-outline" onPress={() => router.push("/sectors")} />
+        <FilterChip label={t("home.compare")} icon="git-compare-outline" onPress={() => router.push("/compare")} />
       </ScrollView>
       {segment === "listed" ? (
         <PressableScale onPress={() => router.push("/listing-stats")} accessibilityRole="button" accessibilityLabel="Open listing statistics" style={[styles.statsLink, { marginHorizontal: spacing.lg, borderColor: colors.border, backgroundColor: colors.surface }]}>
           <Ionicons name="stats-chart-outline" size={18} color={colors.primary} />
           <View style={{ flex: 1 }}>
-            <Text variant="title">Listing statistics</Text>
+            <Text variant="title">{t("home.listingStats")}</Text>
             <Text variant="caption" color="textMuted">
               Average listing gain and hit rate, SME against Mainboard
             </Text>
@@ -201,7 +196,7 @@ export default function HomeScreen() {
         keyExtractor={keyExtractor}
         ListHeaderComponent={Header}
         ListFooterComponent={Footer}
-        ListEmptyComponent={<EmptyState icon="pulse-outline" title={EMPTY_COPY[segment].title} message={EMPTY_COPY[segment].message} />}
+        ListEmptyComponent={<EmptyState icon="pulse-outline" title={t(`home.empty.${segment}.title`)} message={t(`home.empty.${segment}.message`)} />}
         refreshControl={<RefreshControl refreshing={active.isRefetching && !isFetchingNextPage} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} progressBackgroundColor={colors.surface} />}
         onEndReached={loadMore}
         onEndReachedThreshold={0.6}

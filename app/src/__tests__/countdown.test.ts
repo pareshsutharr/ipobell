@@ -34,7 +34,7 @@ describe("how long is left", () => {
 
 describe("before opening: green", () => {
   it("opens tomorrow at 10 am, seen at 9 am today: 1 day 1 hr", () => {
-    expect(ipoCountdown(ipo({ open_date: "2026-11-19", close_date: "2026-11-23" }), at("2026-11-18T09:00"))).toEqual({ kind: "opens", tone: "gain", text: "Opens in 1 day 1 hr", when: "Thu 19 Nov, 10:00 am", icon: "time-outline" });
+    expect(ipoCountdown(ipo({ open_date: "2026-11-19", close_date: "2026-11-23" }), at("2026-11-18T09:00"))).toMatchObject({ kind: "opens", tone: "gain", text: "Opens in 1 day 1 hr", when: "Thu 19 Nov, 10:00 am", icon: "time-outline" });
   });
 
   it("one hour before, then minutes, then 'Opening now' until the feed marks it open", () => {
@@ -57,7 +57,7 @@ describe("before opening: green", () => {
 describe("while open: amber, then red in the last hours", () => {
   const row = ipo({ status: "open", open_date: "2026-11-18", close_date: "2026-11-20" });
   it("counts to 5 pm on the closing day", () => {
-    expect(ipoCountdown(row, at("2026-11-18T11:00"))).toEqual({ kind: "closes", tone: "warning", text: "Closes in 2 days", when: "Fri 20 Nov, 5:00 pm", icon: "hourglass-outline" });
+    expect(ipoCountdown(row, at("2026-11-18T11:00"))).toMatchObject({ kind: "closes", tone: "warning", text: "Closes in 2 days", when: "Fri 20 Nov, 5:00 pm", icon: "hourglass-outline" });
     expect(ipoCountdown(row, at("2026-11-19T15:00"))).toMatchObject({ text: "Closes in 1 day 2 hr", tone: "warning" });
     expect(ipoCountdown(row, at("2026-11-20T10:59"))).toMatchObject({ text: "Closes in 6 hr 1 min", tone: "warning" });
   });
@@ -72,12 +72,12 @@ describe("while open: amber, then red in the last hours", () => {
 describe("after closing: blue, allotment first and then listing", () => {
   const row = ipo({ status: "closed", close_date: "2026-11-20", allotment_date: "2026-11-23", listing_date: "2026-11-25" });
   it("allotment is counted in days, because it has no fixed time", () => {
-    expect(ipoCountdown(row, at("2026-11-21T12:00"))).toEqual({ kind: "allotment", tone: "info", text: "Allotment in 2 days", when: "Mon 23 Nov", icon: "ribbon-outline" });
+    expect(ipoCountdown(row, at("2026-11-21T12:00"))).toMatchObject({ kind: "allotment", tone: "info", text: "Allotment in 2 days", when: "Mon 23 Nov", icon: "ribbon-outline" });
     expect(ipoCountdown(row, at("2026-11-22T12:00"))?.text).toBe("Allotment tomorrow");
     expect(ipoCountdown(row, at("2026-11-23T08:00"))?.text).toBe("Allotment today");
   });
   it("then the listing at 10 am", () => {
-    expect(ipoCountdown(row, at("2026-11-24T09:00"))).toEqual({ kind: "lists", tone: "info", text: "Lists in 1 day 1 hr", when: "Wed 25 Nov, 10:00 am", icon: "trending-up-outline" });
+    expect(ipoCountdown(row, at("2026-11-24T09:00"))).toMatchObject({ kind: "lists", tone: "info", text: "Lists in 1 day 1 hr", when: "Wed 25 Nov, 10:00 am", icon: "trending-up-outline" });
     expect(ipoCountdown(row, at("2026-11-25T09:15"))?.text).toBe("Lists in 45 min");
     expect(ipoCountdown(row, at("2026-11-25T10:30"))?.text).toBe("Listing today");
     expect(ipoCountdown(ipo({ status: "closed", listing_date: "2026-11-25" }), at("2026-11-24T09:00"))?.kind).toBe("lists");
@@ -92,7 +92,7 @@ describe("on the row", () => {
   it("the strip is the first thing in the row, across its full width, and the small status line does not repeat it", () => {
     expect(card.indexOf("<CountdownStrip countdown={countdown} />")).toBeGreaterThan(0);
     expect(card.indexOf("<CountdownStrip")).toBeLessThan(card.indexOf("<CompanyLogo"));
-    expect(card).toContain("{countdown ? PLAIN_STATUS[ipo.status] : statusLabel(ipo)}");
+    expect(card).toContain("{countdown ? t(`status.${ipo.status}`) : statusLabel(ipo)}");
   });
 
   it("an IPO with a countdown is a box whose border has the colour of its header", () => {

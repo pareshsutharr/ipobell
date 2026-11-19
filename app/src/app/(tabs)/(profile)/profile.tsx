@@ -18,6 +18,7 @@ import { useProfile } from "@/lib/auth/hooks";
 import { openExternal } from "@/lib/analytics";
 import { env } from "@/lib/env";
 import { useTheme, useThemePreference, type ThemePreference } from "@/lib/theme/ThemeProvider";
+import { LANGUAGES, useLanguage, useT } from "@/lib/i18n";
 
 const THEMES: { value: ThemePreference; label: string }[] = [
   { value: "system", label: "System" },
@@ -27,6 +28,8 @@ const THEMES: { value: ThemePreference; label: string }[] = [
 
 export default function ProfileScreen() {
   const { colors, spacing, radius } = useTheme();
+  const t = useT();
+  const lang = useLanguage((st) => st.lang);
   const { preference, setPreference } = useThemePreference();
   const pans = usePans();
   const watchlist = useWatchlist();
@@ -123,6 +126,7 @@ export default function ProfileScreen() {
             subtitle={role === "business" ? "Your role, company, sector and IPO plans" : "Your IPO experience and what you follow"}
             onPress={() => router.push({ pathname: "/onboarding", params: { role: role === "business" ? "business" : "investor", edit: "1" } })}
           />
+          <MenuRow icon="language-outline" title={t("lang.title")} subtitle={LANGUAGES.find((l) => l.code === lang)?.native} onPress={() => router.push("/language")} />
           <MenuRow icon="notifications-outline" title="Notifications" subtitle="Choose which IPO alerts you get · send a test" onPress={() => router.push("/notifications")} />
           <MenuRow icon="ribbon-outline" title="Check my IPO allotment" subtitle="Allotment status for you and your family, refunds and demat credit" onPress={() => router.navigate("/allotment")} />
           <MenuRow icon="people-outline" title="Family Members" subtitle={pans.data?.length ? `${pans.data.length} saved · check everyone's allotment together` : "Add family PANs to check allotment together"} onPress={() => router.push("/applications/pans")} />

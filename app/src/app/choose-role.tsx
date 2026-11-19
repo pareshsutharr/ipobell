@@ -8,21 +8,23 @@ import Animated, { FadeInDown } from "react-native-reanimated";
 import { PressableScale, Screen, Text } from "@/components/ui";
 import type { UserRole } from "@/features/ipos/types";
 import { readSaved } from "@/features/onboarding/store";
-import { ROLE_COPY, usePerspective } from "@/features/perspective/store";
+import { usePerspective } from "@/features/perspective/store";
 import { BrandLogo } from "@/features/shell/components/Brand";
 import { PageHeader } from "@/features/shell/components/PageHeader";
 import { track } from "@/lib/analytics";
 import { useProfile, useUserId } from "@/lib/auth/hooks";
 import { requestPushPermission } from "@/lib/notifications/push";
+import { useT, type TranslationKey } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
-const OPTIONS: { role: UserRole; icon: keyof typeof Ionicons.glyphMap; points: string[] }[] = [
-  { role: "investor", icon: "trending-up-outline", points: ["Open, upcoming and listed IPOs", "GMP and live subscription", "Allotment status for your PANs"] },
-  { role: "business", icon: "business-outline", points: ["Founder stories behind each IPO", "Free readiness and eligibility checks", "Issue size and cost estimators"] },
+const OPTIONS: { role: UserRole; icon: keyof typeof Ionicons.glyphMap; points: TranslationKey[] }[] = [
+  { role: "investor", icon: "trending-up-outline", points: ["role.investor.point1", "role.investor.point2", "role.investor.point3"] },
+  { role: "business", icon: "business-outline", points: ["role.business.point1", "role.business.point2", "role.business.point3"] },
 ];
 
 export default function ChooseRoleScreen() {
   const { colors, spacing, radius } = useTheme();
+  const t = useT();
   const params = useLocalSearchParams<{ change?: string }>();
   const changing = params.change === "1";
   const userId = useUserId();
@@ -66,16 +68,16 @@ export default function ChooseRoleScreen() {
 
   return (
     <Screen edges={["top", "bottom"]}>
-      {changing ? <PageHeader title="Change how you use the app" /> : null}
+      {changing ? <PageHeader title={t("role.change")} /> : null}
       <ScrollView contentContainerStyle={[styles.body, { paddingHorizontal: spacing.xl }]} showsVerticalScrollIndicator={false}>
         {!changing ? (
           <Animated.View entering={FadeInDown.duration(500)}>
             <BrandLogo height={28} />
             <Text variant="display" style={{ marginTop: 28 }}>
-              How will you use Be IPO Ready?
+              {t("role.title")}
             </Text>
             <Text variant="body" color="textMuted" style={{ marginTop: 10 }}>
-              This sets your home screen. You can switch between the two views any time from the header.
+              {t("role.sub")}
             </Text>
           </Animated.View>
         ) : null}
@@ -87,7 +89,7 @@ export default function ChooseRoleScreen() {
                 onPress={() => choose(o.role)}
                 disabled={busy !== null}
                 accessibilityRole="button"
-                accessibilityLabel={ROLE_COPY[o.role].title}
+                accessibilityLabel={t(`role.${o.role}.title`)}
                 style={[styles.card, { borderRadius: radius.lg, borderColor: colors.border, backgroundColor: colors.surface, opacity: busy && busy !== o.role ? 0.6 : 1 }]}
               >
                 <View style={[styles.icon, { backgroundColor: o.role === "business" ? colors.brand : colors.primarySoft, borderRadius: radius.md }]}>
@@ -95,9 +97,9 @@ export default function ChooseRoleScreen() {
                 </View>
                 <View style={{ flex: 1, gap: 8 }}>
                   <View>
-                    <Text variant="h2">{ROLE_COPY[o.role].title}</Text>
+                    <Text variant="h2">{t(`role.${o.role}.title`)}</Text>
                     <Text variant="bodySm" color="textMuted" style={{ marginTop: 4 }}>
-                      {ROLE_COPY[o.role].body}
+                      {t(`role.${o.role}.body`)}
                     </Text>
                   </View>
                   <View style={{ gap: 5 }}>
@@ -105,7 +107,7 @@ export default function ChooseRoleScreen() {
                       <View key={p} style={styles.point}>
                         <Ionicons name="checkmark" size={14} color={colors.gain} />
                         <Text variant="caption" color="textMuted">
-                          {p}
+                          {t(p)}
                         </Text>
                       </View>
                     ))}
@@ -119,7 +121,7 @@ export default function ChooseRoleScreen() {
 
         {!changing ? (
           <Text variant="caption" color="textFaint" style={{ marginTop: 20 }}>
-            Business owners also see everything investors see. Investors can open the business view any time.
+            {t("role.footer")}
           </Text>
         ) : null}
       </ScrollView>

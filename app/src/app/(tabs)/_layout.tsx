@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { usePerspective } from "@/features/perspective/store";
 import { useAuth } from "@/lib/auth/store";
+import { useT } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
 // Content height of the tab bar (icon + label). The system navigation bar inset is added on top, so the bar
@@ -14,6 +15,7 @@ const TAB_BAR_CONTENT_HEIGHT = Platform.OS === "android" ? 58 : 50;
 
 export default function TabsLayout() {
   const { colors, fonts } = useTheme();
+  const t = useT();
   const insets = useSafeAreaInsets();
   const authStatus = useAuth((s) => s.status);
   const session = useAuth((s) => s.session);
@@ -43,23 +45,23 @@ export default function TabsLayout() {
     >
       <Tabs.Screen
         name="(home)"
-        options={{ title: "IPOs", tabBarIcon: ({ color, focused }) => <Ionicons name={focused ? "pulse" : "pulse-outline"} size={23} color={String(color)} /> }}
+        options={{ title: t("tabs.ipos"), tabBarIcon: ({ color, focused }) => <Ionicons name={focused ? "pulse" : "pulse-outline"} size={23} color={String(color)} /> }}
       />
       <Tabs.Screen
         name="(watchlist)"
-        options={{ title: "Watchlist", tabBarIcon: ({ color, focused }) => <Ionicons name={focused ? "bookmark" : "bookmark-outline"} size={23} color={String(color)} /> }}
+        options={{ title: t("tabs.watchlist"), tabBarIcon: ({ color, focused }) => <Ionicons name={focused ? "bookmark" : "bookmark-outline"} size={23} color={String(color)} /> }}
       />
       <Tabs.Screen
         name="(allotment)"
-        options={{ title: "Allotment", tabBarIcon: ({ color, focused }) => <Ionicons name={focused ? "ribbon" : "ribbon-outline"} size={23} color={String(color)} /> }}
+        options={{ title: t("tabs.allotment"), tabBarIcon: ({ color, focused }) => <Ionicons name={focused ? "ribbon" : "ribbon-outline"} size={23} color={String(color)} /> }}
       />
       <Tabs.Screen
         name="(business)"
-        options={{ title: "Get Listed", tabBarIcon: ({ color, focused }) => <Ionicons name={focused ? "business" : "business-outline"} size={23} color={String(color)} /> }}
+        options={{ title: t("tabs.getListed"), tabBarIcon: ({ color, focused }) => <Ionicons name={focused ? "business" : "business-outline"} size={23} color={String(color)} /> }}
       />
       <Tabs.Screen
         name="(profile)"
-        options={{ title: "Profile", tabBarIcon: ({ color, focused }) => <Ionicons name={focused ? "person" : "person-outline"} size={23} color={String(color)} /> }}
+        options={{ title: t("tabs.profile"), tabBarIcon: ({ color, focused }) => <Ionicons name={focused ? "person" : "person-outline"} size={23} color={String(color)} /> }}
       />
     </Tabs>
   );

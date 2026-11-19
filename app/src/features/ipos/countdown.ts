@@ -5,6 +5,7 @@ import type { IpoListItem } from "@/features/ipos/types";
 
 export type CountdownKind = "opens" | "closes" | "allotment" | "lists";
 /** Colour of the strip: green before opening, amber while closing, red in the last hours, blue for allotment and listing. */
+export type CountdownCode = "opensIn" | "openingNow" | "closesIn" | "biddingClosed" | "allotmentToday" | "allotmentTomorrow" | "allotmentIn" | "listsIn" | "listingToday";
 export type CountdownTone = "gain" | "warning" | "loss" | "info";
 
 export interface Countdown {
@@ -15,6 +16,12 @@ export interface Countdown {
   /** "Wed 18 Nov, 10:00 am" (or just the day for allotment, which has no fixed time). */
   when: string;
   icon: "time-outline" | "hourglass-outline" | "ribbon-outline" | "trending-up-outline";
+  /** Which sentence `text` is, so it can be written in another language. */
+  code: CountdownCode;
+  /** Time left in milliseconds, for the sentences that count down to a time of day. */
+  leftMs?: number;
+  /** Days left, for "Allotment in 3 days". */
+  days?: number;
 }
 
 export const OPEN_TIME = "10:00";
@@ -37,6 +44,19 @@ export function istInstant(day: string, time: string): number {
 /** Today's date in India, yyyy-mm-dd. */
 export function istDay(nowMs: number): string {
   return new Date(nowMs + 5.5 * HOUR).toISOString().slice(0, 10);
+}
+
+export type DurationPart = { unit: "underMinute" } | { unit: "day" | "days" | "hr" | "min"; n: number };
+
+/** The same rounding as durationText, as parts that can be written in any language. */
+export function durationParts(ms: number): DurationPart[] {
+  if (ms < MIN) return [{ unit: "underMinute" }];
+  const days = Math.floor(ms / DAY), hours = Math.floor((ms % DAY) / HOUR), mins = Math.floor((ms % HOUR) / MIN);
+  const d: DurationPart = { unit: days === 1 ? "day" : "days", n: days };
+  if (days >= 2) return hours >= 12 ? [{ unit: "days", n: days + 1 }] : [d];
+  if (days === 1) return hours > 0 ? [d, { unit: "hr", n: hours }] : [d];
+  if (hours > 0) return mins > 0 ? [{ unit: "hr", n: hours }, { unit: "min", n: mins }] : [{ unit: "hr", n: hours }];
+  return [{ unit: "min", n: mins }];
 }
 
 /** "1 day 1 hr", "3 hr 20 min", "12 min", "under a minute". Hours are dropped after two days, minutes after a day. */
@@ -71,29 +91,29 @@ export function ipoCountdown(ipo: Row, nowMs: number): Countdown | null {
     if (ipo.dates_tba || !isDay(ipo.open_date) || !soon(ipo.open_date)) return null;
     const left = istInstant(ipo.open_date, OPEN_TIME) - nowMs;
     const when = `${dayLabel(ipo.open_date)}, ${clock(OPEN_TIME)}`;
-    if (left <= 0) return daysBetween(today, ipo.open_date) === 0 ? { kind: "opens", tone: "gain", text: "Opening now", when, icon: "time-outline" } : null;
-    return { kind: "opens", tone: "gain", text: `Opens in ${durationText(left)}`, when, icon: "time-outline" };
+    if (left <= 0) return daysBetween(today, ipo.open_date) === 0 ? { kind: "opens", tone: "gain", text: "Opening now", when, icon: "time-outline", code: "openingNow" } : null;
+    return { kind: "opens", tone: "gain", text: `Opens in ${durationText(left)}`, when, icon: "time-outline", code: "opensIn", leftMs: left };
   }
 
   if (ipo.status === "open") {
     if (!isDay(ipo.close_date) || !soon(ipo.close_date)) return null;
     const left = istInstant(ipo.close_date, CLOSE_TIME) - nowMs;
     const when = `${dayLabel(ipo.close_date)}, ${clock(CLOSE_TIME)}`;
-    if (left <= 0) return daysBetween(today, ipo.close_date) === 0 ? { kind: "closes", tone: "loss", text: "Bidding has closed", when, icon: "hourglass-outline" } : null;
-    return { kind: "closes", tone: left <= URGENT_HOURS * HOUR ? "loss" : "warning", text: `Closes in ${durationText(left)}`, when, icon: "hourglass-outline" };
+    if (left <= 0) return daysBetween(today, ipo.close_date) === 0 ? { kind: "closes", tone: "loss", text: "Bidding has closed", when, icon: "hourglass-outline", code: "biddingClosed" } : null;
+    return { kind: "closes", tone: left <= URGENT_HOURS * HOUR ? "loss" : "warning", text: `Closes in ${durationText(left)}`, when, icon: "hourglass-outline", code: "closesIn", leftMs: left };
   }
 
   if (ipo.status === "closed") {
     // allotment has no fixed time of day, so it is counted in days
     if (isDay(ipo.allotment_date)) {
       const d = daysBetween(today, ipo.allotment_date);
-      if (d >= 0 && d <= SHOW_WITHIN_DAYS) return { kind: "allotment", tone: "info", text: d === 0 ? "Allotment today" : d === 1 ? "Allotment tomorrow" : `Allotment in ${d} days`, when: dayLabel(ipo.allotment_date), icon: "ribbon-outline" };
+      if (d >= 0 && d <= SHOW_WITHIN_DAYS) return { kind: "allotment", tone: "info", text: d === 0 ? "Allotment today" : d === 1 ? "Allotment tomorrow" : `Allotment in ${d} days`, when: dayLabel(ipo.allotment_date), icon: "ribbon-outline", code: d === 0 ? "allotmentToday" : d === 1 ? "allotmentTomorrow" : "allotmentIn", days: d };
     }
     if (!isDay(ipo.listing_date) || !soon(ipo.listing_date)) return null;
     const left = istInstant(ipo.listing_date, LISTING_TIME) - nowMs;
     const when = `${dayLabel(ipo.listing_date)}, ${clock(LISTING_TIME)}`;
-    if (left <= 0) return daysBetween(today, ipo.listing_date) === 0 ? { kind: "lists", tone: "info", text: "Listing today", when, icon: "trending-up-outline" } : null;
-    return { kind: "lists", tone: "info", text: `Lists in ${durationText(left)}`, when, icon: "trending-up-outline" };
+    if (left <= 0) return daysBetween(today, ipo.listing_date) === 0 ? { kind: "lists", tone: "info", text: "Listing today", when, icon: "trending-up-outline", code: "listingToday" } : null;
+    return { kind: "lists", tone: "info", text: `Lists in ${durationText(left)}`, when, icon: "trending-up-outline", code: "listsIn", leftMs: left };
   }
   return null;
 }
