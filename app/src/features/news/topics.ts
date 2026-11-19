@@ -1,0 +1,37 @@
+// The topics of the News screen. The server reads one feed per topic (supabase/functions/_shared/news.ts keeps
+// the same keys and labels; a test keeps the two lists in step).
+export interface NewsTopic {
+  key: string;
+  label: string;
+  /** Short name for the filter chips. */
+  short: string;
+}
+
+export const NEWS_TOPICS: NewsTopic[] = [
+  { key: "ipo", label: "All IPO news", short: "All" },
+  { key: "sme", label: "SME IPOs", short: "SME" },
+  { key: "manufacturing", label: "Manufacturing / Engineering", short: "Manufacturing" },
+  { key: "infrastructure", label: "Infrastructure / EPC", short: "Infrastructure" },
+  { key: "pharma", label: "Pharma / Healthcare", short: "Pharma" },
+  { key: "financial", label: "Financial Services / NBFC", short: "Financial" },
+  { key: "it", label: "IT / Software Services", short: "IT" },
+  { key: "retail", label: "Retail / E-commerce", short: "Retail" },
+  { key: "textile", label: "Textile / Apparel", short: "Textile" },
+  { key: "chemicals", label: "Chemicals / Specialty", short: "Chemicals" },
+  { key: "agro", label: "Agro / Food Processing", short: "Agro" },
+  { key: "energy", label: "Renewable Energy", short: "Energy" },
+  { key: "fmcg", label: "FMCG / Consumer Goods", short: "FMCG" },
+];
+
+export const DEFAULT_TOPIC = "ipo";
+
+export function isTopic(key: unknown): key is string {
+  return typeof key === "string" && NEWS_TOPICS.some((t) => t.key === key);
+}
+
+/** The news topic for a sector name as the rest of the app writes it ("Pharma / Healthcare"). Null for "Other" or anything unknown. */
+export function topicForSector(sector: string | null | undefined): string | null {
+  if (!sector) return null;
+  const want = sector.trim().toLowerCase();
+  return NEWS_TOPICS.find((t) => t.label.toLowerCase() === want)?.key ?? null;
+}

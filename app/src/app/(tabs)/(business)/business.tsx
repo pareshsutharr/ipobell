@@ -11,9 +11,12 @@ import { ToolCard } from "@/features/business/components/Fields";
 import { CaseStudies } from "@/features/business/components/CaseStudies";
 import { InterestCard } from "@/features/business/components/InterestCard";
 import { LeadForm } from "@/features/business/components/LeadForm";
+import { topicForSector } from "@/features/news/topics";
 import { BusinessProfilePrompt } from "@/features/onboarding/ProfilePrompt";
 import { PageHeader } from "@/features/shell/components/PageHeader";
+import { useOnboardingStatus } from "@/features/onboarding/useOnboarding";
 import { openExternal } from "@/lib/analytics";
+import { useUserId } from "@/lib/auth/hooks";
 import { env } from "@/lib/env";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 import { palette } from "@/lib/theme/tokens";
@@ -28,6 +31,7 @@ const SERVICES: { icon: keyof typeof Ionicons.glyphMap; title: string; body: str
 export default function BusinessScreen() {
   const { colors, spacing, radius } = useTheme();
   const open = (url: string, label?: string) => openExternal(url, label);
+  const sectorTopic = topicForSector(useOnboardingStatus(useUserId(), "business").saved?.answers.sector);
 
   return (
     <Screen>
@@ -66,6 +70,7 @@ export default function BusinessScreen() {
           <ToolCard icon="people-outline" title="Compare My Company" subtitle="Your revenue, margins and debt against listed IPOs in your sector." meta="≈ 2 min" tone="info" onPress={() => router.push("/business/peers")} />
           <ToolCard icon="document-text-outline" title="Balance Sheet Check" subtitle="Choose your statements file or type the figures. See eight ratios and how they compare with the SME listing limits." meta="≈ 3 min · read on your phone" tone="sme" onPress={() => router.push("/business/health-check")} />
           <ToolCard icon="bar-chart-outline" title="Financial Tracker" subtitle="Enter your revenue and profit once a quarter. See your growth, your last twelve months and what is missing." meta="Every quarter · private to you" tone="primary" onPress={() => router.push("/business/tracker")} />
+          <ToolCard icon="newspaper-outline" title="News for Your Sector" subtitle="IPO headlines from your industry: who is filing, who is listing and how they were received." meta="Updated through the day" tone="info" onPress={() => router.push(sectorTopic ? { pathname: "/news", params: { topic: sectorTopic } } : "/news")} />
           <ToolCard icon="pie-chart-outline" title="IPOs by Sector" subtitle="How many companies in your sector have listed, how they were subscribed and how they listed." meta="Live from our IPO data" tone="mainboard" onPress={() => router.push("/sectors")} />
         </View>
 
