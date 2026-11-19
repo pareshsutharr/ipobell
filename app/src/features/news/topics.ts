@@ -25,8 +25,14 @@ export const NEWS_TOPICS: NewsTopic[] = [
 
 export const DEFAULT_TOPIC = "ipo";
 
+/** Videos from the YouTube channels our team has chosen. Not a search topic, so it is not in the list above. */
+export const VIDEO_TOPIC: NewsTopic = { key: "videos", label: "IPO videos", short: "Videos" };
+
+/** The filter chips, in the order shown: all news, videos, then SME and the sectors. */
+export const NEWS_CHIPS: NewsTopic[] = [NEWS_TOPICS[0], VIDEO_TOPIC, ...NEWS_TOPICS.slice(1)];
+
 export function isTopic(key: unknown): key is string {
-  return typeof key === "string" && NEWS_TOPICS.some((t) => t.key === key);
+  return typeof key === "string" && (key === "videos" || NEWS_TOPICS.some((t) => t.key === key));
 }
 
 /** The news topic for a sector name as the rest of the app writes it ("Pharma / Healthcare"). Null for "Other" or anything unknown. */

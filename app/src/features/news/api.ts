@@ -18,7 +18,7 @@ export function isNotSetUp(e: unknown): boolean {
 }
 
 export async function fetchNews(topic: string): Promise<NewsItem[]> {
-  const { data, error } = await supabase.from("news_items").select("id, title, source, url, published_at").eq("topic", topic).order("published_at", { ascending: false }).limit(NEWS_PAGE);
+  const { data, error } = await supabase.from("news_items").select("id, title, source, url, published_at, image_url, kind").eq("topic", topic).order("published_at", { ascending: false }).limit(NEWS_PAGE);
   if (error) {
     if (isNotSetUp(error)) throw new NewsNotSetUp();
     throw error;

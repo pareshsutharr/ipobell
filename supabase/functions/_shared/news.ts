@@ -1,7 +1,11 @@
 // News headlines for the app's News screen. Pure helpers: which feeds to read, and how a feed becomes rows.
 //
-// We store a headline, the publisher's name, the time and the link, and nothing else: no article text and no
-// images. Tapping a headline in the app opens the publisher's page. The feed is Google News search (RSS).
+// We store a headline, the publisher's name, the time, the link and the address of the picture the publisher
+// put in its own feed. No article text is stored and no picture is copied: the app shows the publisher's picture
+// from the publisher's server, and tapping a headline opens the publisher's page inside the app.
+//
+// Three kinds of feed: Google News search (one per topic, no pictures), publishers' own RSS feeds (with pictures),
+// and YouTube channel feeds for videos (the channels are listed in app_settings['news'].youtube_channels).
 
 export interface NewsTopic {
   /** Stored in news_items.topic and used by the app to filter. */
@@ -44,6 +48,50 @@ export interface NewsRow {
   source_url: string | null;
   url: string;
   published_at: string;
+  image_url: string | null;
+  kind: "article" | "video";
+  video_id: string | null;
+}
+
+/** Publishers' own feeds. Their items carry a picture and a direct link to the article. */
+export interface PublisherFeed {
+  source: string;
+  source_url: string;
+  url: string;
+}
+export const PUBLISHER_FEEDS: PublisherFeed[] = [
+  { source: "The Economic Times", source_url: "https://economictimes.indiatimes.com", url: "https://economictimes.indiatimes.com/markets/ipos/fpos/rssfeeds/14655708.cms" },
+  { source: "Mint", source_url: "https://www.livemint.com", url: "https://www.livemint.com/rss/markets" },
+  { source: "Business Standard", source_url: "https://www.business-standard.com", url: "https://www.business-standard.com/rss/markets-106.rss" },
+  { source: "BusinessLine", source_url: "https://www.thehindubusinessline.com", url: "https://www.thehindubusinessline.com/markets/feeder/default.rss" },
+];
+
+export const VIDEO_TOPIC = "videos";
+export const VIDEO_FEED_DAYS = 14;
+
+/** A YouTube channel whose videos are shown. `all` shows every video; otherwise only those about a public issue. */
+export interface VideoChannel {
+  id: string;
+  name: string;
+  all: boolean;
+}
+
+/** The channels saved in app_settings['news'].youtube_channels. Anything that is not a real channel id is dropped. */
+export function readChannels(setting: unknown): VideoChannel[] {
+  const list = (setting as { youtube_channels?: unknown } | null | undefined)?.youtube_channels;
+  if (!Array.isArray(list)) return [];
+  const out: VideoChannel[] = [];
+  for (const raw of list) {
+    const c = (raw ?? {}) as Record<string, unknown>;
+    const id = typeof c.id === "string" ? c.id.trim() : "";
+    const name = typeof c.name === "string" ? c.name.trim().slice(0, 80) : "";
+    if (/^UC[A-Za-z0-9_-]{22}$/.test(id) && name && !out.some((o) => o.id === id)) out.push({ id, name, all: c.all === true });
+  }
+  return out.slice(0, 10);
+}
+
+export function channelFeedUrl(channel: VideoChannel): string {
+  return `https://www.youtube.com/feeds/videos.xml?channel_id=${channel.id}`;
 }
 
 const NAMED: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
@@ -81,16 +129,26 @@ const ABOUT_IPO = /\bIPOs?\b|\bDRHP\b|\bRHP\b|\blisting\b|\blists?\b|public (off
 
 function httpsUrl(raw: string | null | undefined, max: number): string | null {
   if (!raw) return null;
-  const s = decodeEntities(raw.trim());
+  const s = decodeEntities(raw.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").trim());
   if (s.length > max || !/^https:\/\/[^\s<>"']+$/i.test(s)) return null;
   return s;
+}
+
+/** The picture a publisher put on an item of its feed, if it is a plain https address. */
+function itemImage(item: string): string | null {
+  const m = /<(?:media:content|media:thumbnail|enclosure)\b[^>]*\burl="([^"]+)"[^>]*>/i.exec(item);
+  if (!m) return null;
+  const whole = m[0];
+  if (/\b(?:medium|type)="(?!image)[^"]*"/i.test(whole)) return null; // an audio or video enclosure is not a picture
+  return httpsUrl(m[1], 600);
 }
 
 /**
  * Read one feed. Returns the newest headlines first, at most NEWS_MAX_PER_TOPIC, each one:
  * about an IPO, with a real https link, a publisher, and a time that is neither in the future nor too old.
+ * `publisher` is given for a publisher's own feed, whose items do not name their source.
  */
-export function parseFeed(xml: string, topic: string, now: Date): NewsRow[] {
+export function parseFeed(xml: string, topic: string, now: Date, publisher?: { source: string; source_url: string }): NewsRow[] {
   const rows: NewsRow[] = [];
   const seen = new Set<string>();
   const oldest = now.getTime() - (NEWS_FEED_DAYS + 1) * 86_400_000;
@@ -103,9 +161,9 @@ export function parseFeed(xml: string, topic: string, now: Date): NewsRow[] {
     const when = Date.parse(clean(tag(item, "pubDate") ?? ""));
     if (!guid || guid.length > 600 || seen.has(guid) || !url || !Number.isFinite(when) || when < oldest || when > newest) continue;
 
-    const sourceTag = /<source(?:\s+url="([^"]*)")?[^>]*>([\s\S]*?)<\/source>/i.exec(item);
+    const sourceTag = publisher ? null : /<source(?:\s+url="([^"]*)")?[^>]*>([\s\S]*?)<\/source>/i.exec(item);
     let title = clean(tag(item, "title") ?? "");
-    let source = sourceTag ? clean(sourceTag[2]) : "";
+    let source = publisher ? publisher.source : sourceTag ? clean(sourceTag[2]) : "";
     // Google News titles end with " - Publisher". Take the publisher from there when the feed gives no <source>.
     const cut = title.lastIndexOf(" - ");
     if (source && title.toLowerCase().endsWith(` - ${source.toLowerCase()}`)) title = title.slice(0, title.length - source.length - 3).trim();
@@ -116,7 +174,29 @@ export function parseFeed(xml: string, topic: string, now: Date): NewsRow[] {
     if (title.length < 12 || title.length > 300 || !source || source.length > 80 || !ABOUT_IPO.test(title)) continue;
 
     seen.add(guid);
-    rows.push({ guid, topic, title, source, source_url: httpsUrl(sourceTag?.[1], 300), url, published_at: new Date(when).toISOString() });
+    rows.push({ guid, topic, title, source, source_url: publisher ? publisher.source_url : httpsUrl(sourceTag?.[1], 300), url, published_at: new Date(when).toISOString(), image_url: itemImage(item), kind: "article", video_id: null });
+  }
+  return rows.sort((a, b) => (a.published_at < b.published_at ? 1 : -1)).slice(0, NEWS_MAX_PER_TOPIC);
+}
+
+/**
+ * Read one YouTube channel feed (Atom). Each video becomes a row under the "videos" topic: its title, the channel's
+ * name, the watch link and YouTube's own thumbnail address. Nothing of the video itself is stored.
+ */
+export function parseChannelFeed(xml: string, channel: VideoChannel, now: Date): NewsRow[] {
+  const rows: NewsRow[] = [];
+  const oldest = now.getTime() - VIDEO_FEED_DAYS * 86_400_000;
+  const newest = now.getTime() + 3_600_000;
+  for (const m of xml.matchAll(/<entry\b[^>]*>([\s\S]*?)<\/entry>/gi)) {
+    const entry = m[1];
+    const id = clean(tag(entry, "yt:videoId") ?? "");
+    const title = clean(tag(entry, "title") ?? "");
+    const when = Date.parse(clean(tag(entry, "published") ?? ""));
+    if (!/^[A-Za-z0-9_-]{11}$/.test(id) || rows.some((r) => r.video_id === id)) continue;
+    if (!Number.isFinite(when) || when < oldest || when > newest) continue;
+    if (title.length < 12 || title.length > 300) continue;
+    if (!channel.all && !ABOUT_IPO.test(title)) continue;
+    rows.push({ guid: `yt:${id}`, topic: VIDEO_TOPIC, title, source: channel.name, source_url: `https://www.youtube.com/channel/${channel.id}`, url: `https://www.youtube.com/watch?v=${id}`, published_at: new Date(when).toISOString(), image_url: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`, kind: "video", video_id: id });
   }
   return rows.sort((a, b) => (a.published_at < b.published_at ? 1 : -1)).slice(0, NEWS_MAX_PER_TOPIC);
 }

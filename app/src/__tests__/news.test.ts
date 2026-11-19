@@ -5,18 +5,18 @@ import * as path from "path";
 
 import { isNotSetUp } from "@/features/news/api";
 import { dedupeNews, groupByDay, sanitizeNews, shortAgo, type NewsItem } from "@/features/news/news";
-import { DEFAULT_TOPIC, isTopic, NEWS_TOPICS, topicForSector } from "@/features/news/topics";
+import { DEFAULT_TOPIC, isTopic, NEWS_CHIPS, NEWS_TOPICS, topicForSector } from "@/features/news/topics";
 import { SECTOR_PE } from "@/features/business/tools";
 
 jest.mock("@/lib/supabase", () => ({ supabase: {} }));
 jest.mock("@react-native-async-storage/async-storage", () => ({ getItem: jest.fn(), setItem: jest.fn() }));
 
 const NOW = new Date("2026-11-19T06:00:00Z"); // 11:30 IST
-const n = (id: string, title: string, publishedAt: string, source = "Mint"): NewsItem => ({ id, title, source, url: `https://news.google.com/${id}`, publishedAt });
+const n = (id: string, title: string, publishedAt: string, source = "Mint", imageUrl: string | null = null): NewsItem => ({ id, title, source, url: `https://news.google.com/${id}`, publishedAt, imageUrl, kind: "article" });
 
 describe("what is read from the server", () => {
   it("keeps a headline with an https link, a publisher and a time", () => {
-    expect(sanitizeNews([{ id: 7, title: " Acme IPO opens ", source: "Mint", url: "https://news.google.com/a", published_at: "2026-11-19T05:00:00Z" }])).toEqual([{ id: "7", title: "Acme IPO opens", source: "Mint", url: "https://news.google.com/a", publishedAt: "2026-11-19T05:00:00Z" }]);
+    expect(sanitizeNews([{ id: 7, title: " Acme IPO opens ", source: "Mint", url: "https://news.google.com/a", published_at: "2026-11-19T05:00:00Z" }])).toEqual([{ id: "7", title: "Acme IPO opens", source: "Mint", url: "https://news.google.com/a", publishedAt: "2026-11-19T05:00:00Z", imageUrl: null, kind: "article" }]);
   });
 
   it("drops anything it could not open safely or show properly", () => {
@@ -26,6 +26,37 @@ describe("what is read from the server", () => {
     }
     expect(sanitizeNews(null)).toEqual([]);
     expect(sanitizeNews({})).toEqual([]);
+  });
+});
+
+describe("pictures and videos", () => {
+  const base = { id: 1, title: "Acme IPO opens", source: "Mint", url: "https://x.test/a", published_at: "2026-11-19T05:00:00Z" };
+
+  it("keeps a picture only if it is a plain https address", () => {
+    expect(sanitizeNews([{ ...base, image_url: "https://img.x.test/a.jpg" }])[0].imageUrl).toBe("https://img.x.test/a.jpg");
+    for (const bad of ["http://img.x.test/a.jpg", "javascript:alert(1)", "https://img.x.test/a b.jpg", "", null, 5]) expect(sanitizeNews([{ ...base, image_url: bad }])[0].imageUrl).toBeNull();
+  });
+
+  it("knows a video from an article, and treats anything unknown as an article", () => {
+    expect(sanitizeNews([{ ...base, kind: "video" }])[0].kind).toBe("video");
+    expect(sanitizeNews([{ ...base, kind: "podcast" }])[0].kind).toBe("article");
+    expect(sanitizeNews([base])[0].kind).toBe("article");
+  });
+
+  it("when the same story appears twice, shows the copy that has a picture, in the newest one's place", () => {
+    const items = [n("google", "Acme IPO opens on Monday", "2026-11-19T05:00:00Z", "Mint"), n("other", "Beta files DRHP", "2026-11-19T04:30:00Z"), n("paper", "Acme IPO opens on Monday", "2026-11-19T04:00:00Z", "Mint", "https://img.x.test/a.jpg")];
+    const out = dedupeNews(items);
+    expect(out.map((i) => i.id)).toEqual(["paper", "other"]);
+    expect(out[0]).toMatchObject({ imageUrl: "https://img.x.test/a.jpg", publishedAt: "2026-11-19T05:00:00Z" });
+    const both = dedupeNews([n("a", "Same story here", "2026-11-19T05:00:00Z", "A", "https://img.x.test/1.jpg"), n("b", "Same story here", "2026-11-19T04:00:00Z", "B", "https://img.x.test/2.jpg")]);
+    expect(both.map((i) => i.id)).toEqual(["a"]); // the first is kept when it already has a picture
+  });
+
+  it("offers Videos as the second chip, and it is not one of the search topics the server reads", () => {
+    expect(NEWS_CHIPS.map((t) => t.key).slice(0, 3)).toEqual(["ipo", "videos", "sme"]);
+    expect(NEWS_CHIPS).toHaveLength(NEWS_TOPICS.length + 1);
+    expect(NEWS_TOPICS.some((t) => t.key === "videos")).toBe(false);
+    expect(isTopic("videos")).toBe(true);
   });
 });
 
@@ -102,16 +133,20 @@ describe("wiring and wording", () => {
     expect(read("app", "(tabs)", "(home)", "index.tsx")).not.toContain('router.push("/news")');
   });
 
-  it("opens the publisher's page and says where the headlines come from", () => {
-    expect(screen).toContain('openExternal(item.url, "news")');
-    expect(screen).toContain("collected automatically from Google News");
-    expect(screen).toContain("does not write, check or endorse these articles");
+  it("opens the publisher's page inside the app and says where the headlines come from", () => {
+    expect(screen).toContain('openInApp(item.url, item.kind === "video" ? "news_video" : "news"');
+    expect(screen).not.toContain("openExternal");
+    expect(screen).toContain("collected automatically from publishers’ feeds, Google News and YouTube");
+    expect(screen).toContain("does not write, check or endorse them");
+    const browser = read("lib", "browser.ts");
+    expect(browser).toContain("WebBrowser.openBrowserAsync(url");
+    expect(browser).toContain('if (!/^https:\\/\\//i.test(url)) return;'); // only https pages are opened
     expect(screen).toContain("nothing here is a recommendation to apply for or avoid any IPO");
   });
 
   it("asks the server only for the columns it shows, never hidden rows by another route", () => {
     const api = read("features", "news", "api.ts");
-    expect(api).toContain('.select("id, title, source, url, published_at")');
+    expect(api).toContain('.select("id, title, source, url, published_at, image_url, kind")');
     expect(api).not.toContain("hidden");
   });
 

@@ -4,13 +4,16 @@
 // POST { "dry": true }       → reads the feeds and returns what it would store; writes nothing
 // POST { "topics": ["ipo"] } → only these topics
 //
-// Stored per headline: title, publisher, link, time and topic. No article text. Headlines older than
+// Reads three kinds of feed: Google News search per topic, publishers' own feeds (these carry a picture), and
+// the YouTube channels listed in app_settings['news'].youtube_channels = [{ "id": "UC…", "name": "…", "all": true }].
+// Stored per headline: title, publisher, link, time, topic and the address of the publisher's picture. No article
+// text is stored and no picture or video is copied. Headlines older than
 // NEWS_KEEP_DAYS are deleted on each run. Switch off without a deploy: app_settings['news'] = { "enabled": false }.
 // Trusted callers only (x-cron-secret or service-role bearer).
 
 import { adminClient, isTrustedCaller } from "../_shared/auth.ts";
 import { error, handleOptions, json, readJson, sleep } from "../_shared/http.ts";
-import { feedUrl, keepSince, NEWS_TOPICS, parseFeed, type NewsRow } from "../_shared/news.ts";
+import { channelFeedUrl, feedUrl, keepSince, NEWS_TOPICS, parseChannelFeed, parseFeed, PUBLISHER_FEEDS, readChannels, type NewsRow } from "../_shared/news.ts";
 
 const FETCH_TIMEOUT_MS = 15_000;
 const PAUSE_BETWEEN_FEEDS_MS = 400;
@@ -33,26 +36,37 @@ Deno.serve(async (req) => {
 
   const perTopic: Record<string, { read: number; stored: number; error?: string }> = {};
   let stored = 0;
-  for (const topic of topics) {
+
+  // One feed: fetch, read, store. A feed that fails is reported and the others carry on.
+  const run = async (name: string, url: string, read: (xml: string) => NewsRow[]) => {
     let rows: NewsRow[] = [];
     try {
-      const res = await fetch(feedUrl(topic), { headers: { "user-agent": "feed-reader", accept: "application/rss+xml, application/xml" }, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+      const res = await fetch(url, { headers: { "user-agent": "feed-reader", accept: "application/rss+xml, application/atom+xml, application/xml" }, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
       if (!res.ok) throw new Error(`feed answered ${res.status}`);
-      rows = parseFeed(await res.text(), topic.key, now);
+      rows = read(await res.text());
     } catch (e) {
-      perTopic[topic.key] = { read: 0, stored: 0, error: e instanceof Error ? e.message : String(e) };
-      continue;
+      perTopic[name] = { read: 0, stored: 0, error: e instanceof Error ? e.message : String(e) };
+      return;
     }
-    perTopic[topic.key] = { read: rows.length, stored: 0 };
+    perTopic[name] = { read: rows.length, stored: 0 };
     if (rows.length && !body.dry) {
       const { data, error: upErr } = await admin.from("news_items").upsert(rows, { onConflict: "guid,topic", ignoreDuplicates: true }).select("id");
-      if (upErr) perTopic[topic.key].error = upErr.message;
+      if (upErr) perTopic[name].error = upErr.message;
       else {
-        perTopic[topic.key].stored = data?.length ?? 0;
+        perTopic[name].stored = data?.length ?? 0;
         stored += data?.length ?? 0;
       }
     }
     await sleep(PAUSE_BETWEEN_FEEDS_MS);
+  };
+
+  // Publishers first: their items carry a picture, and a headline already stored is not replaced by a later copy.
+  if (!wanted || wanted.has("ipo")) {
+    for (const feed of PUBLISHER_FEEDS) await run(`publisher:${feed.source}`, feed.url, (xml) => parseFeed(xml, "ipo", now, feed));
+  }
+  for (const topic of topics) await run(topic.key, feedUrl(topic), (xml) => parseFeed(xml, topic.key, now));
+  if (!wanted || wanted.has("videos")) {
+    for (const channel of readChannels(setting?.value)) await run(`video:${channel.name}`, channelFeedUrl(channel), (xml) => parseChannelFeed(xml, channel, now));
   }
 
   let removed = 0;
@@ -60,6 +74,7 @@ Deno.serve(async (req) => {
     const { data } = await admin.from("news_items").delete().lt("published_at", keepSince(now)).select("id");
     removed = data?.length ?? 0;
   }
+  const feeds = Object.keys(perTopic).length;
   const failed = Object.values(perTopic).filter((t) => t.error).length;
-  return json({ ok: failed < topics.length, dry: Boolean(body.dry), stored, removed, failed, topics: perTopic }, failed === topics.length && topics.length > 0 ? 502 : 200);
+  return json({ ok: failed < feeds, dry: Boolean(body.dry), stored, removed, failed, topics: perTopic }, failed === feeds && feeds > 0 ? 502 : 200);
 });

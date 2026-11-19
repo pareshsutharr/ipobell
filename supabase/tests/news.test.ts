@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { decodeEntities, feedUrl, keepSince, NEWS_FEED_DAYS, NEWS_KEEP_DAYS, NEWS_MAX_PER_TOPIC, NEWS_TOPICS, parseFeed } from "../functions/_shared/news.ts";
+import { channelFeedUrl, decodeEntities, feedUrl, keepSince, NEWS_FEED_DAYS, NEWS_KEEP_DAYS, NEWS_MAX_PER_TOPIC, NEWS_TOPICS, parseChannelFeed, parseFeed, PUBLISHER_FEEDS, readChannels, VIDEO_TOPIC } from "../functions/_shared/news.ts";
 
 const NOW = new Date("2026-11-19T06:00:00Z");
 const item = (o: { title?: string; guid?: string; link?: string; date?: string; source?: string | null; sourceUrl?: string }) =>
@@ -13,7 +13,7 @@ const feed = (...items: string[]) => `<?xml version="1.0"?><rss version="2.0"><c
 
 test("a headline becomes one row: title without the publisher, publisher, link and time", () => {
   assert.deepEqual(parseFeed(feed(item({})), "ipo", NOW), [
-    { guid: "g1", topic: "ipo", title: "Acme Tools IPO opens for subscription on Monday", source: "Mint", source_url: "https://www.livemint.com", url: "https://news.google.com/rss/articles/abc?oc=5", published_at: "2026-11-19T05:01:15.000Z" },
+    { guid: "g1", topic: "ipo", title: "Acme Tools IPO opens for subscription on Monday", source: "Mint", source_url: "https://www.livemint.com", url: "https://news.google.com/rss/articles/abc?oc=5", published_at: "2026-11-19T05:01:15.000Z", image_url: null, kind: "article", video_id: null },
   ]);
 });
 
@@ -96,6 +96,78 @@ test("every topic has a unique key the table accepts, and asks only for recent I
 test("headlines are kept for three weeks", () => {
   assert.equal(NEWS_KEEP_DAYS, 21);
   assert.equal(keepSince(NOW), "2026-10-29T06:00:00.000Z");
+});
+
+// ---- pictures: publishers' own feeds ----------------------------------------------------------------------
+const pubItem = (o: { media?: string; title?: string; link?: string; guid?: string } = {}) =>
+  `<item><title><![CDATA[${o.title ?? "Acme Tools IPO opens for subscription on Monday"}]]></title><link><![CDATA[${o.link ?? "https://www.example-paper.test/markets/acme-ipo"}]]></link><guid>${o.guid ?? "article-1"}</guid><pubDate><![CDATA[Thu, 19 Nov 2026 10:31:15 +0530]]></pubDate>${o.media ?? '<media:content height="675" medium="image" url="https://img.example-paper.test/a.jpg" width="1200"/>'}</item>`;
+const PAPER = { source: "Example Paper", source_url: "https://www.example-paper.test" };
+
+test("a publisher's feed gives the article's own link, the publisher's name and its picture", () => {
+  assert.deepEqual(parseFeed(feed(pubItem()), "ipo", NOW, PAPER), [
+    { guid: "article-1", topic: "ipo", title: "Acme Tools IPO opens for subscription on Monday", source: "Example Paper", source_url: "https://www.example-paper.test", url: "https://www.example-paper.test/markets/acme-ipo", published_at: "2026-11-19T05:01:15.000Z", image_url: "https://img.example-paper.test/a.jpg", kind: "article", video_id: null },
+  ]);
+});
+
+test("a picture is read from media:content, media:thumbnail or an image enclosure, and only if it is https", () => {
+  const img = (media: string) => parseFeed(feed(pubItem({ media })), "ipo", NOW, PAPER)[0].image_url;
+  assert.equal(img('<enclosure type="image/jpeg" url="https://img.example-paper.test/b.jpg" length="0"/>'), "https://img.example-paper.test/b.jpg");
+  assert.equal(img('<media:thumbnail url="https://img.example-paper.test/c.jpg"/>'), "https://img.example-paper.test/c.jpg");
+  assert.equal(img('<media:content url="https://img.example-paper.test/d.jpg?w=1&amp;h=2"></media:content>'), "https://img.example-paper.test/d.jpg?w=1&h=2");
+  assert.equal(img('<media:content medium="image" url="http://img.example-paper.test/plain.jpg"/>'), null);
+  assert.equal(img('<enclosure type="audio/mpeg" url="https://img.example-paper.test/podcast.mp3"/>'), null);
+  assert.equal(img('<media:content medium="video" url="https://img.example-paper.test/clip.mp4"/>'), null);
+  assert.equal(img(""), null); // a headline without a picture is still a headline
+});
+
+test("a publisher's general feed is filtered to IPO headlines like any other", () => {
+  const rows = parseFeed(feed(pubItem({ guid: "a", title: "Sensex ends 300 points higher on bank stocks" }), pubItem({ guid: "b", title: "Acme Pharma files DRHP with SEBI" })), "ipo", NOW, PAPER);
+  assert.deepEqual(rows.map((r) => r.guid), ["b"]);
+});
+
+test("the publisher feeds are https and each names its publisher", () => {
+  assert.ok(PUBLISHER_FEEDS.length >= 3);
+  for (const f of PUBLISHER_FEEDS) {
+    assert.match(f.url, /^https:\/\//);
+    assert.match(f.source_url, /^https:\/\//);
+    assert.ok(f.source.length > 2);
+  }
+});
+
+// ---- videos: YouTube channel feeds ------------------------------------------------------------------------
+const CH = { id: "UCabcdefghijklmnopqrstuv", name: "Example Channel", all: false };
+const entry = (o: { id?: string; title?: string; date?: string } = {}) =>
+  `<entry><id>yt:video:${o.id ?? "dQw4w9WgXcQ"}</id><yt:videoId>${o.id ?? "dQw4w9WgXcQ"}</yt:videoId><yt:channelId>${CH.id}</yt:channelId><title>${o.title ?? "Acme Tools IPO explained: business, financials and risks"}</title><published>${o.date ?? "2026-11-18T05:00:00+00:00"}</published><media:group><media:thumbnail url="https://i1.ytimg.com/vi/x/hqdefault.jpg"/></media:group></entry>`;
+const atom = (...entries: string[]) => `<?xml version="1.0"?><feed xmlns:yt="http://www.youtube.com/xml/schemas/2015"><title>x</title>${entries.join("")}</feed>`;
+
+test("a video becomes a row under the videos topic, with its watch link and YouTube's thumbnail", () => {
+  assert.deepEqual(parseChannelFeed(atom(entry()), CH, NOW), [
+    { guid: "yt:dQw4w9WgXcQ", topic: VIDEO_TOPIC, title: "Acme Tools IPO explained: business, financials and risks", source: "Example Channel", source_url: "https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv", url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", published_at: "2026-11-18T05:00:00.000Z", image_url: "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg", kind: "video", video_id: "dQw4w9WgXcQ" },
+  ]);
+});
+
+test("a channel shows only its IPO videos unless it is marked to show all; old, future and broken entries are left out", () => {
+  const xml = atom(entry({ id: "aaaaaaaaaaa", title: "Budget 2027: what changed for salaried taxpayers" }), entry({ id: "bbbbbbbbbbb" }), entry({ id: "bbbbbbbbbbb" }), entry({ id: "ccccccccccc", date: "2026-10-01T05:00:00+00:00" }), entry({ id: "ddddddddddd", date: "2026-11-25T05:00:00+00:00" }), entry({ id: "bad id!" }), entry({ id: "eeeeeeeeeee", title: "IPO" }));
+  assert.deepEqual(parseChannelFeed(xml, CH, NOW).map((r) => r.video_id), ["bbbbbbbbbbb"]);
+  assert.deepEqual(parseChannelFeed(xml, { ...CH, all: true }, NOW).map((r) => r.video_id).sort(), ["aaaaaaaaaaa", "bbbbbbbbbbb"]);
+  assert.deepEqual(parseChannelFeed("<html>blocked</html>", CH, NOW), []);
+});
+
+test("the channel list is read from the setting, and anything that is not a channel id is dropped", () => {
+  assert.deepEqual(readChannels({ enabled: true, youtube_channels: [{ id: CH.id, name: " Example Channel ", all: true }, { id: CH.id, name: "again" }, { id: "not-a-channel", name: "x" }, { id: "UCabcdefghijklmnopqrstuw" }, null, "x"] }), [{ id: CH.id, name: "Example Channel", all: true }]);
+  for (const junk of [null, undefined, {}, { youtube_channels: "UC" }, { youtube_channels: {} }]) assert.deepEqual(readChannels(junk), []);
+  assert.equal(channelFeedUrl(CH), "https://www.youtube.com/feeds/videos.xml?channel_id=UCabcdefghijklmnopqrstuv");
+});
+
+const media = readFileSync(new URL("../migrations/20261119000400_news_media.sql", import.meta.url), "utf8").split("\n").filter((l) => !l.trim().startsWith("--")).join("\n");
+
+test("the picture and video columns are added without touching existing headlines, and the channel list starts empty", () => {
+  assert.match(media, /add column if not exists image_url text check \(image_url ~ '\^https:\/\/' and char_length\(image_url\) <= 600\)/);
+  assert.match(media, /add column if not exists kind text not null default 'article' check \(kind in \('article', 'video'\)\)/);
+  assert.match(media, /add column if not exists video_id text check \(video_id ~ '\^\[A-Za-z0-9_-\]\{11\}\$'\)/);
+  assert.match(media, /check \(\(kind = 'video'\) = \(video_id is not null\)\)/);
+  assert.match(media, /set value = value \|\| '\{"youtube_channels": \[\]\}'::jsonb\s+where key = 'news' and not \(value \? 'youtube_channels'\)/);
+  assert.doesNotMatch(media, /drop (table|column)|delete from|grant |create policy/i);
 });
 
 const sql = readFileSync(new URL("../migrations/20261119000200_news_items.sql", import.meta.url), "utf8");

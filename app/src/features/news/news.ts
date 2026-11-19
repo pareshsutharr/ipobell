@@ -5,6 +5,9 @@ export interface NewsItem {
   source: string;
   url: string;
   publishedAt: string;
+  /** The publisher's own picture, shown from the publisher's server. */
+  imageUrl: string | null;
+  kind: "article" | "video";
 }
 
 const IST_OFFSET_MIN = 330;
@@ -21,22 +24,32 @@ export function sanitizeNews(input: unknown): NewsItem[] {
     const url = typeof r.url === "string" ? r.url.trim() : "";
     const publishedAt = typeof r.published_at === "string" ? r.published_at : "";
     if (!title || !source || !/^https:\/\/[^\s]+$/i.test(url) || Number.isNaN(Date.parse(publishedAt))) continue;
-    out.push({ id: String(r.id ?? `${url}`), title, source, url, publishedAt });
+    const image = typeof r.image_url === "string" && /^https:\/\/[^\s]+$/i.test(r.image_url) ? r.image_url : null;
+    out.push({ id: String(r.id ?? `${url}`), title, source, url, publishedAt, imageUrl: image, kind: r.kind === "video" ? "video" : "article" });
   }
   return out;
 }
 
 const titleKey = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 
-/** The same story is often carried by several publishers word for word. Keep the first (newest) of each. */
+/**
+ * The same story is often carried by several publishers word for word. Keep one of each, in the place of the
+ * first (newest); if a later copy has a picture and the first does not, the copy with the picture is shown there.
+ */
 export function dedupeNews(items: NewsItem[]): NewsItem[] {
-  const seen = new Set<string>();
-  return items.filter((i) => {
+  const at = new Map<string, number>();
+  const out: NewsItem[] = [];
+  for (const i of items) {
     const k = titleKey(i.title);
-    if (seen.has(k)) return false;
-    seen.add(k);
-    return true;
-  });
+    const seen = at.get(k);
+    if (seen === undefined) {
+      at.set(k, out.length);
+      out.push(i);
+    } else if (!out[seen].imageUrl && i.imageUrl) {
+      out[seen] = { ...i, publishedAt: out[seen].publishedAt };
+    }
+  }
+  return out;
 }
 
 export interface NewsDay {
