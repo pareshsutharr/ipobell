@@ -203,6 +203,17 @@ describe("in the News tab", () => {
     expect(view).toContain('router.push("/my-news")');
     expect(read("app", "(tabs)", "(news)", "_layout.tsx")).toContain('<Stack.Screen name="my-news" />');
   });
+  it("saves by changing the row or creating it, never with an upsert the database refuses", () => {
+    const prefs = read("features", "news", "prefs.ts");
+    expect(prefs).not.toContain(".upsert(");
+    expect(prefs).toContain('.update({ topics: clean.topics, notify: clean.notify }).eq("user_id", userId).select("user_id")');
+    expect(prefs).toContain('.insert({ user_id: userId, topics: clean.topics, notify: clean.notify })');
+    // the database lets a user write only these columns
+    const sql = fs.readFileSync(path.join(__dirname, "..", "..", "..", "supabase", "migrations", "20261119000700_news_preferences.sql"), "utf8");
+    expect(sql).toContain("grant update (topics, notify) on public.news_preferences to authenticated");
+    expect(sql).toContain("grant insert (user_id, topics, notify) on public.news_preferences to authenticated");
+  });
+
   it("reads several topics in one request for My news, and nothing when none is chosen", () => {
     const api = read("features", "news", "api.ts");
     expect(api).toContain('if (topic === "mine" && mine.length === 0) return [];');

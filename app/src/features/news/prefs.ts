@@ -91,8 +91,14 @@ export function useSaveNewsPrefs() {
     mutationFn: async (next: NewsPrefs): Promise<NewsPrefs> => {
       if (!userId) throw new PrefsError("failed");
       const clean: NewsPrefs = { topics: cleanTopics(next.topics), notify: next.notify && cleanTopics(next.topics).length > 0 };
-      const { error } = await supabase.from("news_preferences").upsert({ user_id: userId, topics: clean.topics, notify: clean.notify }, { onConflict: "user_id" });
-      if (error) throw new PrefsError(classifyPrefsError(error));
+      // Change the row if there is one, otherwise create it. A single "upsert" is refused by the database,
+      // because it also rewrites the user id column, which a user is not allowed to change.
+      const changed = await supabase.from("news_preferences").update({ topics: clean.topics, notify: clean.notify }).eq("user_id", userId).select("user_id");
+      if (changed.error) throw new PrefsError(classifyPrefsError(changed.error));
+      if (!changed.data?.length) {
+        const made = await supabase.from("news_preferences").insert({ user_id: userId, topics: clean.topics, notify: clean.notify });
+        if (made.error) throw new PrefsError(classifyPrefsError(made.error));
+      }
       return clean;
     },
     onSuccess: (saved) => qc.setQueryData<NewsPrefs>(key(userId), saved),
