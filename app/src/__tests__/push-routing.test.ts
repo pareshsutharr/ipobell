@@ -32,6 +32,10 @@ describe("routeForNotificationData", () => {
     expect(routeForNotificationData({ type: "allotment" })).toBe("/allotment");
     expect(routeForNotificationData({ type: "refund" })).toBe("/allotment");
   });
+  it("a news alert opens the News tab", () => {
+    expect(routeForNotificationData({ type: "news", slug: "", url: "beipoready://headlines" })).toBe("/headlines");
+  });
+
   it("falls back to home", () => {
     expect(routeForNotificationData({ type: "something_else" })).toBe("/");
     expect(routeForNotificationData({ slug: "" })).toBe("/");

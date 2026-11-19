@@ -7,9 +7,10 @@ import { router } from "expo-router";
 import React, { useMemo } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 
-import { Card, EmptyState, ErrorState, FilterChip, ListSkeleton, PressableScale, Screen, Text } from "@/components/ui";
+import { Card, EmptyState, ErrorState, FilterChip, IconButton, ListSkeleton, PressableScale, Screen, Text } from "@/components/ui";
 import { NewsNotSetUp, useNews, useNewsTopic } from "@/features/news/api";
 import { groupByDay, shortAgo } from "@/features/news/news";
+import { MY_NEWS, followingText, useNewsPrefs } from "@/features/news/prefs";
 import { NEWS_CHIPS } from "@/features/news/topics";
 import { PageHeader } from "@/features/shell/components/PageHeader";
 import { useTheme } from "@/lib/theme/ThemeProvider";
@@ -18,15 +19,18 @@ import { useTheme } from "@/lib/theme/ThemeProvider";
 export function NewsView({ askedTopic, asTab }: { askedTopic?: string; asTab?: boolean }) {
   const { colors, spacing, radius } = useTheme();
   const [topic, setTopic] = useNewsTopic(askedTopic);
-  const query = useNews(topic);
+  const prefs = useNewsPrefs();
+  const mine = useMemo(() => prefs.data?.topics ?? [], [prefs.data]);
+  const query = useNews(topic, mine);
   const days = useMemo(() => groupByDay(query.data ?? []), [query.data]);
-  const label = NEWS_CHIPS.find((t) => t.key === topic)?.label ?? "All IPO news";
+  const label = topic === MY_NEWS ? `My news: ${followingText(mine)}` : (NEWS_CHIPS.find((t) => t.key === topic)?.label ?? "All IPO news");
 
   return (
     <Screen>
-      <PageHeader title="IPO news" subtitle={label} noBack={asTab} />
+      <PageHeader title="IPO news" subtitle={label} noBack={asTab} right={asTab ? <IconButton icon="options-outline" accessibilityLabel="Choose my news and alerts" onPress={() => router.push("/my-news")} /> : undefined} />
       <View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: spacing.sm }}>
+          {asTab ? <FilterChip label="My news" icon="star-outline" selected={topic === MY_NEWS} onPress={() => (mine.length ? setTopic(MY_NEWS) : router.push("/my-news"))} /> : null}
           {NEWS_CHIPS.map((t) => (
             <FilterChip key={t.key} label={t.short} selected={t.key === topic} onPress={() => setTopic(t.key)} />
           ))}
@@ -39,6 +43,8 @@ export function NewsView({ askedTopic, asTab }: { askedTopic?: string; asTab?: b
           <EmptyState icon="newspaper-outline" title="News is being set up" message="Headlines will appear here soon." />
         ) : query.error ? (
           <ErrorState onRetry={() => query.refetch()} />
+        ) : topic === MY_NEWS && mine.length === 0 ? (
+          <EmptyState icon="star-outline" title="Choose your news" message="Tick the topics you care about and they appear here together. You can also get an alert when new stories arrive." actionLabel="Choose my topics" onAction={() => router.push("/my-news")} />
         ) : days.length === 0 ? (
           <EmptyState icon={topic === "videos" ? "videocam-outline" : "newspaper-outline"} title={topic === "videos" ? "No videos yet" : "No headlines yet"} message={topic === "ipo" ? "New IPO headlines appear here through the day." : topic === "videos" ? "IPO videos appear here when they are published." : "Nothing on this topic in the last few days. Try All."} actionLabel={topic === "ipo" ? undefined : "Show all IPO news"} onAction={topic === "ipo" ? undefined : () => setTopic("ipo")} />
         ) : (

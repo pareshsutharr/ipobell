@@ -17,6 +17,7 @@ export default function NewsTabLayout() {
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background }, animation: "slide_from_right" }}>
       <Stack.Screen name="headlines" />
       <Stack.Screen name="story" />
+      <Stack.Screen name="my-news" />
     </Stack>
   );
 }

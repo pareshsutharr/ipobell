@@ -118,6 +118,8 @@ export function routeForNotificationData(data: Record<string, unknown> | undefin
       return { pathname: "/", params: { segment: "open" } } as Href;
     case "new_ipo":
       return { pathname: "/", params: { segment: "upcoming" } } as Href;
+    case "news":
+      return "/headlines" as Href;
     case "allotment":
     case "allotment_tomorrow":
     case "refund":

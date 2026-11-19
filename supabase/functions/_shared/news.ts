@@ -257,3 +257,76 @@ export function parseChannelFeed(xml: string, channel: VideoChannel, now: Date):
 export function keepSince(now: Date): string {
   return new Date(now.getTime() - NEWS_KEEP_DAYS * 86_400_000).toISOString();
 }
+
+// ---------------------------------------------------------------------------------------------------------
+// News alerts ("My news"): a person follows some topics and is told when new stories arrive on them.
+// ---------------------------------------------------------------------------------------------------------
+
+/** No alert is sent at night (India time), and one person gets at most one alert in this many hours. */
+export const NEWS_QUIET_FROM_HOUR = 22;
+export const NEWS_QUIET_UNTIL_HOUR = 8;
+export const NEWS_ALERT_GAP_HOURS = 3;
+
+export function isQuietHour(now: Date): boolean {
+  const hour = new Date(now.getTime() + 330 * 60_000).getUTCHours(); // India time
+  return hour >= NEWS_QUIET_FROM_HOUR || hour < NEWS_QUIET_UNTIL_HOUR;
+}
+
+export interface NewsPreference {
+  user_id: string;
+  topics: string[];
+  last_notified_at: string | null;
+}
+
+export interface StoredStory {
+  topic: string;
+  title: string;
+  kind: string;
+  created_at: string;
+}
+
+export interface NewsAlert {
+  title: string;
+  body: string;
+  count: number;
+  /** Changes at most once per gap, so the same alert cannot be sent twice. */
+  dedupeKey: string;
+}
+
+const LABEL: Record<string, string> = { ...Object.fromEntries(NEWS_TOPICS.map((t) => [t.key, t.label])), ipo: "IPO news", videos: "IPO videos" };
+const storyKey = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+/**
+ * The alert one person should get now, or null: no alert at night, none within the gap since their last one,
+ * and none unless a story on one of their topics was stored since then. A story carried under several topics
+ * (or by several publishers with the same headline) is counted once.
+ */
+export function newsAlertFor(pref: NewsPreference, stories: StoredStory[], now: Date): NewsAlert | null {
+  if (isQuietHour(now) || !pref.topics.length) return null;
+  const gap = NEWS_ALERT_GAP_HOURS * 3_600_000;
+  const last = pref.last_notified_at ? Date.parse(pref.last_notified_at) : NaN;
+  if (Number.isFinite(last) && now.getTime() - last < gap) return null;
+  const since = Math.max(Number.isFinite(last) ? last : 0, now.getTime() - gap);
+  const follows = new Set(pref.topics);
+
+  const seen = new Map<string, StoredStory>();
+  const topics: string[] = [];
+  for (const s of [...stories].sort((a, b) => (a.created_at < b.created_at ? 1 : -1))) {
+    if (!follows.has(s.topic) || Date.parse(s.created_at) <= since) continue;
+    if (!topics.includes(s.topic)) topics.push(s.topic);
+    const k = storyKey(s.title);
+    if (!seen.has(k)) seen.set(k, s);
+  }
+  const count = seen.size;
+  if (count === 0) return null;
+
+  const first = [...seen.values()][0];
+  const named = topics.slice(0, 2).map((t) => LABEL[t] ?? t).join(", ") + (topics.length > 2 ? ` +${topics.length - 2}` : "");
+  const headline = first.title.length > 140 ? `${first.title.slice(0, 137).trimEnd()}…` : first.title;
+  return {
+    title: count === 1 ? `New in ${named}` : `${count} new stories: ${named}`,
+    body: count === 1 ? headline : `${headline}  ·  and ${count - 1} more`,
+    count,
+    dedupeKey: `news:${pref.user_id}:${Math.floor(now.getTime() / gap)}`,
+  };
+}

@@ -17,6 +17,7 @@ export type NotificationType =
   | "subscription_milestone"
   | "gmp_change"
   | "allotment_result"
+  | "news"
   | "generic";
 
 /** Android notification channels (must match app/src/lib/notifications/channels.ts). */
@@ -35,6 +36,7 @@ export const CHANNEL_FOR_TYPE: Record<NotificationType, string> = {
   listed: "listing",
   subscription_milestone: "subscription",
   gmp_change: "gmp",
+  news: "default",
   generic: "default",
 };
 
@@ -228,7 +230,7 @@ async function markLogs(admin: SupabaseClient, keys: string[], patch: Record<str
  * Targeted push to ONE user (their own allotment result etc.). Respects the matching preference
  * column, dedupes via notification_log, removes dead tokens.
  */
-export async function dispatchToUser(admin: SupabaseClient, userId: string, item: NotificationItem, prefColumn: keyof Omit<PrefRow, "user_id"> = "allotment"): Promise<{ sent: boolean; reason?: string }> {
+export async function dispatchToUser(admin: SupabaseClient, userId: string, item: NotificationItem, prefColumn: keyof Omit<PrefRow, "user_id"> | null = "allotment"): Promise<{ sent: boolean; reason?: string }> {
   const { data: claimed, error: claimErr } = await admin
     .from("notification_log")
     .upsert({ ipo_id: item.ipoId, type: item.type, dedupe_key: item.dedupeKey, title: item.title, body: item.body, data: { ...(item.data ?? {}), user_id: userId }, status: "pending" }, { onConflict: "dedupe_key", ignoreDuplicates: true })
@@ -236,8 +238,9 @@ export async function dispatchToUser(admin: SupabaseClient, userId: string, item
   if (claimErr) throw new Error(claimErr.message);
   if (!claimed?.length) return { sent: false, reason: "duplicate" };
 
-  const { data: pref } = await admin.from("notification_preferences").select("*").eq("user_id", userId).maybeSingle();
-  if (pref && pref[prefColumn] === false) {
+  // null = the alert has its own switch elsewhere (news alerts are switched in news_preferences)
+  const { data: pref } = prefColumn ? await admin.from("notification_preferences").select("*").eq("user_id", userId).maybeSingle() : { data: null };
+  if (prefColumn && pref && pref[prefColumn] === false) {
     await markLogs(admin, [item.dedupeKey], { status: "skipped", error: `preference ${String(prefColumn)} off` });
     return { sent: false, reason: "preference off" };
   }

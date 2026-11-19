@@ -17,8 +17,11 @@ export function isNotSetUp(e: unknown): boolean {
   return err.code === "PGRST205" || err.code === "42P01" || /news_items.*schema cache|schema cache.*news_items/i.test(String(err.message ?? ""));
 }
 
-export async function fetchNews(topic: string): Promise<NewsItem[]> {
-  const { data, error } = await supabase.from("news_items").select("id, title, source, url, published_at, image_url, kind").eq("topic", topic).order("published_at", { ascending: false }).limit(NEWS_PAGE);
+/** Headlines of one topic, or of several together (the person's "My news"), newest first. */
+export async function fetchNews(topic: string, mine: string[] = []): Promise<NewsItem[]> {
+  if (topic === "mine" && mine.length === 0) return [];
+  const base = supabase.from("news_items").select("id, title, source, url, published_at, image_url, kind");
+  const { data, error } = await (topic === "mine" ? base.in("topic", mine) : base.eq("topic", topic)).order("published_at", { ascending: false }).limit(topic === "mine" ? NEWS_PAGE * 2 : NEWS_PAGE);
   if (error) {
     if (isNotSetUp(error)) throw new NewsNotSetUp();
     throw error;
@@ -43,8 +46,8 @@ export function useNewsItem(id: string | undefined) {
   return useQuery({ queryKey: ["news-item", id], queryFn: () => fetchNewsItem(id as string), enabled: Boolean(id), staleTime: 10 * 60 * 1000, retry: (count, e) => !(e instanceof NewsNotSetUp) && count < 1 });
 }
 
-export function useNews(topic: string) {
-  return useQuery({ queryKey: ["news", topic], queryFn: () => fetchNews(topic), staleTime: 10 * 60 * 1000, retry: (count, e) => !(e instanceof NewsNotSetUp) && count < 1 });
+export function useNews(topic: string, mine: string[] = []) {
+  return useQuery({ queryKey: ["news", topic, topic === "mine" ? mine.join(",") : ""], queryFn: () => fetchNews(topic, mine), staleTime: 10 * 60 * 1000, retry: (count, e) => !(e instanceof NewsNotSetUp) && count < 1 });
 }
 
 /** The topic shown: the one asked for by the link that opened the screen, else the one chosen last time, else all IPO news. */

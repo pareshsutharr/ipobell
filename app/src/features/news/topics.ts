@@ -32,7 +32,7 @@ export const VIDEO_TOPIC: NewsTopic = { key: "videos", label: "IPO videos", shor
 export const NEWS_CHIPS: NewsTopic[] = [NEWS_TOPICS[0], VIDEO_TOPIC, ...NEWS_TOPICS.slice(1)];
 
 export function isTopic(key: unknown): key is string {
-  return typeof key === "string" && (key === "videos" || NEWS_TOPICS.some((t) => t.key === key));
+  return typeof key === "string" && (key === "videos" || key === "mine" || NEWS_TOPICS.some((t) => t.key === key));
 }
 
 /** The news topic for a sector name as the rest of the app writes it ("Pharma / Healthcare"). Null for "Other" or anything unknown. */

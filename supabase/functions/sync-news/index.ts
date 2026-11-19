@@ -13,7 +13,8 @@
 
 import { adminClient, isTrustedCaller } from "../_shared/auth.ts";
 import { error, handleOptions, json, readJson, sleep } from "../_shared/http.ts";
-import { channelFeedUrl, feedUrl, keepSince, NEWS_TOPICS, parseChannelFeed, parseFeed, PUBLISHER_FEEDS, readChannels, withSectorCopies, type NewsRow } from "../_shared/news.ts";
+import { dispatchToUser } from "../_shared/notify.ts";
+import { channelFeedUrl, feedUrl, keepSince, NEWS_TOPICS, parseChannelFeed, NEWS_ALERT_GAP_HOURS, isQuietHour, newsAlertFor, parseFeed, PUBLISHER_FEEDS, readChannels, withSectorCopies, type NewsPreference, type NewsRow, type StoredStory } from "../_shared/news.ts";
 
 const FETCH_TIMEOUT_MS = 15_000;
 const PAUSE_BETWEEN_FEEDS_MS = 400;
@@ -76,7 +77,36 @@ Deno.serve(async (req) => {
     const { data } = await admin.from("news_items").delete().lt("published_at", keepSince(now)).select("id");
     removed = data?.length ?? 0;
   }
+  // Tell the people who asked: one alert per person at most every few hours, never at night, and only when a
+  // story on a topic they follow has arrived since their last alert. A failure here never fails the run.
+  const alerts = { sent: 0, skipped: 0, error: null as string | null };
+  if (!body.dry && !wanted && !isQuietHour(now)) {
+    try {
+      const since = new Date(now.getTime() - NEWS_ALERT_GAP_HOURS * 3_600_000).toISOString();
+      const [{ data: fresh }, { data: prefs }] = await Promise.all([
+        admin.from("news_items").select("topic, title, kind, created_at").eq("hidden", false).gt("created_at", since).order("created_at", { ascending: false }).limit(1000),
+        admin.from("news_preferences").select("user_id, topics, last_notified_at").eq("notify", true).limit(5000),
+      ]);
+      const stories = (fresh ?? []) as StoredStory[];
+      if (stories.length) {
+        for (const pref of (prefs ?? []) as NewsPreference[]) {
+          const alert = newsAlertFor(pref, stories, now);
+          if (!alert) {
+            alerts.skipped++;
+            continue;
+          }
+          const out = await dispatchToUser(admin, pref.user_id, { type: "news", ipoId: null, slug: null, dedupeKey: alert.dedupeKey, title: alert.title, body: alert.body, data: { url: "beipoready://headlines" } }, null);
+          await admin.from("news_preferences").update({ last_notified_at: now.toISOString() }).eq("user_id", pref.user_id);
+          if (out.sent) alerts.sent++;
+          else alerts.skipped++;
+        }
+      }
+    } catch (e) {
+      alerts.error = e instanceof Error ? e.message : String(e);
+    }
+  }
+
   const feeds = Object.keys(perTopic).length;
   const failed = Object.values(perTopic).filter((t) => t.error).length;
-  return json({ ok: failed < feeds, dry: Boolean(body.dry), stored, removed, failed, topics: perTopic }, failed === feeds && feeds > 0 ? 502 : 200);
+  return json({ ok: failed < feeds, dry: Boolean(body.dry), stored, removed, failed, alerts, topics: perTopic }, failed === feeds && feeds > 0 ? 502 : 200);
 });
