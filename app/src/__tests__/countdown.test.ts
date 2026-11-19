@@ -108,7 +108,7 @@ describe("on the row", () => {
   });
 
   it("the watchlist uses a bookmark everywhere; a star now only ever means a rating", () => {
-    const files = ["features/ipos/components/IpoCard.tsx", "features/ipos/components/detail/DetailHeader.tsx", "app/(tabs)/_layout.tsx", "app/(tabs)/(profile)/profile.tsx", "app/(tabs)/(watchlist)/watchlist.tsx"];
+    const files = ["features/ipos/components/IpoCard.tsx", "features/ipos/components/detail/DetailHeader.tsx", "app/(tabs)/_layout.tsx", "app/(tabs)/(profile)/profile.tsx", "app/(tabs)/(home,watchlist,allotment,profile,business)/watchlist.tsx"];
     for (const f of files) {
       const text = readFileSync(join(SRC, f), "utf8");
       expect(text).toContain("bookmark");

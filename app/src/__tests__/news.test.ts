@@ -127,7 +127,7 @@ describe("wiring and wording", () => {
     const order = [...tabs.matchAll(/name="\(([a-z]+)\)"/g)].map((m) => m[1]);
     expect(order).toEqual(["home", "news", "watchlist", "allotment", "business", "profile"]);
     // the watchlist is still a screen but has no button in the bar, so five buttons show
-    expect(tabs).toMatch(/name="\(watchlist\)"[\s\S]{0,260}href: null/);
+    expect(tabs).toMatch(/name="\(watchlist\)"[\s\S]{0,500}href: null/);
     expect([...tabs.matchAll(/tabBarIcon:/g)]).toHaveLength(5);
     expect(tabs).toContain('title: t("tabs.news")');
     expect(read("app", "(tabs)", "(news)", "headlines.tsx")).toContain("<NewsView asTab />");
@@ -148,10 +148,12 @@ describe("wiring and wording", () => {
 
   it("the watchlist opens from an icon at the top of the IPO list and has its own back button", () => {
     const home = read("app", "(tabs)", "(home)", "index.tsx");
-    expect(home).toContain('<IconButton icon="bookmark-outline" accessibilityLabel="Open my watchlist" onPress={() => router.navigate("/watchlist")} />');
+    expect(home).toContain('<IconButton icon="bookmark-outline" accessibilityLabel="Open my watchlist" onPress={() => router.push("/watchlist")} />');
     expect(home.indexOf('accessibilityLabel="Search IPOs"')).toBeLessThan(home.indexOf('accessibilityLabel="Open my watchlist"'));
     expect(home.indexOf('accessibilityLabel="Open my watchlist"')).toBeLessThan(home.indexOf('accessibilityLabel="Notification settings"'));
-    const list = read("app", "(tabs)", "(watchlist)", "watchlist.tsx");
+    // a page in the shared screens, so it opens on top of the tab the person is in
+    const list = read("app", "(tabs)", "(home,watchlist,allotment,profile,business)", "watchlist.tsx");
+    expect(fs.existsSync(path.join(__dirname, "..", "app", "(tabs)", "(watchlist)"))).toBe(false);
     expect(list).toContain('accessibilityLabel="Go back"');
     expect(read("app", "(tabs)", "_layout.tsx")).toContain('backBehavior="history"'); // back returns to where the person came from
     expect(read("app", "(tabs)", "(profile)", "profile.tsx")).toContain('router.navigate("/watchlist")');

@@ -79,7 +79,7 @@ export default function WatchlistScreen() {
   return (
     <Screen>
       <View style={[styles.header, { paddingHorizontal: spacing.lg }]}>
-        {/* The watchlist is no longer a bottom tab, so it needs its own way back. */}
+        {/* The watchlist is a page opened on top of the current tab (from the IPO list or Profile), so it has a way back. */}
         <IconButton icon="arrow-back" accessibilityLabel="Go back" onPress={() => (router.canGoBack() ? router.back() : router.navigate("/"))} />
         <View style={{ flex: 1 }}>
           <Text variant="h1">Watchlist</Text>

@@ -54,7 +54,8 @@ export default function TabsLayout() {
       />
       <Tabs.Screen
         name="(watchlist)"
-        // Not in the bottom bar: the watchlist opens from the bookmark icon at the top of the IPO list (and from Profile).
+        // Not in the bottom bar. The watchlist is a page inside the other tabs now, opened from the bookmark icon at the
+        // top of the IPO list and from Profile; this entry only keeps the old group from showing a button.
         options={{ title: t("tabs.watchlist"), href: null }}
       />
       <Tabs.Screen
