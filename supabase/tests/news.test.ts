@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { itemSummary, SUMMARY_MAX, channelFeedUrl, decodeEntities, feedUrl, keepSince, NEWS_FEED_DAYS, NEWS_KEEP_DAYS, NEWS_MAX_PER_TOPIC, NEWS_TOPICS, parseChannelFeed, parseFeed, PUBLISHER_FEEDS, readChannels, VIDEO_TOPIC } from "../functions/_shared/news.ts";
+import { topicsFor, withSectorCopies, itemSummary, SUMMARY_MAX, channelFeedUrl, decodeEntities, feedUrl, keepSince, NEWS_FEED_DAYS, NEWS_KEEP_DAYS, NEWS_MAX_PER_TOPIC, NEWS_TOPICS, parseChannelFeed, parseFeed, PUBLISHER_FEEDS, readChannels, VIDEO_TOPIC } from "../functions/_shared/news.ts";
 
 const NOW = new Date("2026-11-19T06:00:00Z");
 const item = (o: { title?: string; guid?: string; link?: string; date?: string; source?: string | null; sourceUrl?: string }) =>
@@ -147,6 +147,39 @@ test("a publisher's own summary is kept as plain text, cut at a word, and droppe
   assert.equal(parseFeed(feed(item({})), "ipo", NOW)[0].summary, null);
 });
 
+test("a story is also placed under every sector its headline or summary names", () => {
+  const cases: [string, string | null, string[]][] = [
+    ["Acme Pharma files DRHP with SEBI for Rs 500 crore IPO", null, ["pharma"]],
+    ["Solar module maker Beta Energy sets IPO price band", "The renewable energy firm also makes batteries.", ["energy"]],
+    ["NBFC Gamma Finance IPO subscribed 4 times on day 2", null, ["financial"]],
+    ["Delta Infra IPO: EPC firm to list on NSE Emerge", null, ["sme", "infrastructure"]],
+    ["SaaS firm Epsilon gets SEBI nod for IPO", "The software company serves banks.", ["financial", "it"]],
+    ["Zeta Textiles SME IPO opens Monday", null, ["sme", "textile"]],
+    ["Eta Foods IPO allotment today", "The FMCG company sells packaged snacks.", ["agro", "fmcg"]],
+    ["Theta Chemicals lists at 12% premium", null, ["chemicals"]],
+    ["Iota Steel Forgings IPO opens", "The manufacturer supplies auto components.", ["manufacturing"]],
+    ["Kappa Retail IPO: jewellery chain raises Rs 300 crore", null, ["retail"]],
+    ["Mahanadi IPO Day 1: retail investors lead demand as issue subscribed 4%", null, []], // "retail investors" is not the retail sector
+    ["Sensex IPO calendar for the week", null, []],
+  ];
+  for (const [title, summary, want] of cases) assert.deepEqual(topicsFor(title, summary), want, title);
+});
+
+test("every sector topic the app has can be reached by a keyword, and no unknown topic is produced", () => {
+  const known = new Set(NEWS_TOPICS.map((t) => t.key));
+  const produced = new Set(topicsFor("SME NSE Emerge manufacturing infrastructure pharma NBFC software retailer textile chemical agro solar FMCG", null));
+  for (const key of produced) assert.ok(known.has(key), key);
+  assert.deepEqual([...produced].sort(), [...known].filter((k) => k !== "ipo").sort());
+});
+
+test("sector copies keep the story as it is and only change the topic; the original stays first", () => {
+  const [row] = parseFeed(feed(pubItem({ title: "Acme Pharma SME IPO opens for subscription on Monday" })), "ipo", NOW, PAPER);
+  const all = withSectorCopies([row]);
+  assert.deepEqual(all.map((r) => r.topic), ["ipo", "sme", "pharma"]);
+  for (const r of all) assert.deepEqual({ ...r, topic: "ipo" }, row);
+  assert.deepEqual(withSectorCopies([]), []);
+});
+
 // ---- videos: YouTube channel feeds ------------------------------------------------------------------------
 const CH = { id: "UCabcdefghijklmnopqrstuv", name: "Example Channel", all: false };
 const entry = (o: { id?: string; title?: string; date?: string } = {}) =>
@@ -207,6 +240,10 @@ test("adds a table, a setting and a job: nothing existing is altered", () => {
   assert.doesNotMatch(code, /drop table|alter table public\.(?!news_items)|create or replace (function|view)|^\s*(update|delete from) /im);
   assert.match(code, /on conflict \(key\) do nothing/);
   assert.match(code, /cron\.schedule\(\s*'ipobell-sync-news',\s*'35 \*\/3 \* \* \*'/);
+  const hourly = readFileSync(new URL("../migrations/20261119000600_news_hourly.sql", import.meta.url), "utf8");
+  assert.match(hourly, /cron\.unschedule\('ipobell-sync-news'\)/);
+  assert.match(hourly, /cron\.schedule\(\s*'ipobell-sync-news',\s*'35 \* \* \* \*'/); // later made hourly
+  assert.doesNotMatch(hourly.split("\n").filter((l) => !l.trim().startsWith("--")).join("\n"), /alter table|create table|drop table|delete from/i);
   assert.match(code, /private\.invoke_edge_function\('sync-news'/);
 });
 

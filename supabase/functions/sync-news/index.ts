@@ -1,6 +1,6 @@
 // sync-news — reads IPO headlines from Google News and stores them for the app's News screen.
 //
-// POST {}                    → called by pg_cron every 3 hours (x-cron-secret)
+// POST {}                    → called by pg_cron every hour (x-cron-secret)
 // POST { "dry": true }       → reads the feeds and returns what it would store; writes nothing
 // POST { "topics": ["ipo"] } → only these topics
 //
@@ -13,7 +13,7 @@
 
 import { adminClient, isTrustedCaller } from "../_shared/auth.ts";
 import { error, handleOptions, json, readJson, sleep } from "../_shared/http.ts";
-import { channelFeedUrl, feedUrl, keepSince, NEWS_TOPICS, parseChannelFeed, parseFeed, PUBLISHER_FEEDS, readChannels, type NewsRow } from "../_shared/news.ts";
+import { channelFeedUrl, feedUrl, keepSince, NEWS_TOPICS, parseChannelFeed, parseFeed, PUBLISHER_FEEDS, readChannels, withSectorCopies, type NewsRow } from "../_shared/news.ts";
 
 const FETCH_TIMEOUT_MS = 15_000;
 const PAUSE_BETWEEN_FEEDS_MS = 400;
@@ -64,7 +64,7 @@ Deno.serve(async (req) => {
 
   // Publishers first: their items carry a picture, and a headline already stored is not replaced by a later copy.
   if (!wanted || wanted.has("ipo")) {
-    for (const feed of PUBLISHER_FEEDS) await run(`publisher:${feed.source}`, feed.url, (xml) => parseFeed(xml, "ipo", now, feed), true);
+    for (const feed of PUBLISHER_FEEDS) await run(`publisher:${feed.source}`, feed.url, (xml) => withSectorCopies(parseFeed(xml, "ipo", now, feed)), true);
   }
   for (const topic of topics) await run(topic.key, feedUrl(topic), (xml) => parseFeed(xml, topic.key, now));
   if (!wanted || wanted.has("videos")) {

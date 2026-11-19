@@ -81,7 +81,42 @@ export const PUBLISHER_FEEDS: PublisherFeed[] = [
   { source: "Mint", source_url: "https://www.livemint.com", url: "https://www.livemint.com/rss/markets" },
   { source: "Business Standard", source_url: "https://www.business-standard.com", url: "https://www.business-standard.com/rss/markets-106.rss" },
   { source: "BusinessLine", source_url: "https://www.thehindubusinessline.com", url: "https://www.thehindubusinessline.com/markets/feeder/default.rss" },
+  { source: "CNBC-TV18", source_url: "https://www.cnbctv18.com", url: "https://www.cnbctv18.com/commonfeeds/v1/cne/rss/market.xml" },
+  { source: "News18", source_url: "https://www.news18.com", url: "https://www.news18.com/commonfeeds/v1/eng/rss/business.xml" },
+  { source: "Mint", source_url: "https://www.livemint.com", url: "https://www.livemint.com/rss/companies" },
 ];
+
+/**
+ * Words that place a story under a sector or under SME IPOs. A publisher's IPO story is shown under "All IPO news"
+ * and also under every topic whose words appear in its headline or summary, so those topics get pictures too.
+ */
+const TOPIC_WORDS: Record<string, RegExp> = {
+  sme: /\bSME\b|NSE Emerge|BSE SME/i,
+  manufacturing: /manufactur|engineering|industrial|machinery|auto (?:parts|components?)|\bsteel\b|forging|castings?\b|\bcables?\b|\bpipes?\b|precision/i,
+  infrastructure: /infrastructure|\bEPC\b|construction|highways?|\broads?\b|real estate|realty|\bcement\b|\bports?\b/i,
+  pharma: /pharma|healthcare|hospitals?\b|diagnostic|medical|biotech|\bdrugs?\b|life ?sciences?/i,
+  financial: /\bNBFCs?\b|\bbanks?\b|fintech|insurance|\blenders?\b|housing finance|microfinance|broking|brokerage|asset management|\bAMC\b|payments? (?:bank|firm|company)/i,
+  it: /software|\bIT (?:firm|company|services|major)\b|technology|\bSaaS\b|\bAI\b|data cent(?:er|re)s?|\bcloud\b|cyber ?security/i,
+  retail: /\bretail(?:er|ers)?\b(?! investors?| category| portion| quota| subscription| applicants?| bidders?| demand| participation)|e-?commerce|quick commerce|marketplace|jewell?ery|\bstores\b/i,
+  textile: /textiles?\b|apparel|garments?\b|\bfabrics?\b|\byarn\b/i,
+  chemicals: /chemicals?\b|agrochem|fertili[sz]ers?|\bpaints?\b|polymers?/i,
+  agro: /\bagro|agri(?:culture|tech|business)?\b|food processing|\bfoods?\b|dairy|edible oil|\bsugar\b|\bseeds?\b/i,
+  energy: /renewables?\b|\bsolar\b|wind (?:energy|power)|green (?:energy|hydrogen|power)|clean energy|\bEVs?\b|batter(?:y|ies)/i,
+  fmcg: /\bFMCG\b|consumer (?:goods|products|brands?)|personal care|beverages?\b|\bsnacks?\b|packaged/i,
+};
+
+/** The extra topics a story belongs under, from the words in its headline and summary. */
+export function topicsFor(title: string, summary: string | null): string[] {
+  const text = `${title} ${summary ?? ""}`;
+  return Object.keys(TOPIC_WORDS).filter((key) => TOPIC_WORDS[key].test(text));
+}
+
+/** Each story once more under every sector (or SME) it belongs to. The originals are returned first. */
+export function withSectorCopies(rows: NewsRow[]): NewsRow[] {
+  const copies: NewsRow[] = [];
+  for (const r of rows) for (const topic of topicsFor(r.title, r.summary)) if (topic !== r.topic) copies.push({ ...r, topic });
+  return [...rows, ...copies];
+}
 
 export const VIDEO_TOPIC = "videos";
 export const VIDEO_FEED_DAYS = 14;
