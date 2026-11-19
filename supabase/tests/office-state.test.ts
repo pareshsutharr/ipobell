@@ -73,3 +73,12 @@ test("sector: the team's sector wins, earlier view columns keep their order, and
   assert.doesNotMatch(sec, /for (insert|update|delete|all) to/);
   assert.match(sec, /on conflict \(ipo_id\) do nothing/);
 });
+
+test("the server role that writes IPOs may call the function the state column is filled in by", () => {
+  // Without this every write to public.ipos by the sync fails with "permission denied for function
+  // state_from_address", which stopped the IPO data sync from 17 to 19 Nov 2026.
+  const fix = readFileSync(new URL("20261119000800_fix_sync_office_state.sql", dir), "utf8").split("\n").filter((l) => !l.trim().startsWith("--")).join("\n");
+  assert.match(fix, /grant execute on function private\.state_from_address\(text\) to service_role;/);
+  assert.doesNotMatch(fix, /to (anon|authenticated|public)/);
+  assert.equal(fix.trim().split(";").filter((s) => s.trim()).length, 1); // one statement, nothing else changed
+});
