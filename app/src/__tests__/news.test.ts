@@ -138,7 +138,6 @@ describe("wiring and wording", () => {
   it("the tab starts on the headlines, never on a story page with no story chosen", () => {
     const layout = read("app", "(tabs)", "(news)", "_layout.tsx");
     expect(layout).toContain('anchor: "headlines"');
-    expect(layout).toContain('initialRouteName: "headlines"');
     expect(layout.indexOf('<Stack.Screen name="headlines" />')).toBeLessThan(layout.indexOf('<Stack.Screen name="story" />'));
   });
 

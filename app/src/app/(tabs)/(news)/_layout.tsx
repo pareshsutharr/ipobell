@@ -7,7 +7,6 @@ import { useTheme } from "@/lib/theme/ThemeProvider";
 // chosen, which shows "This story is no longer here" instead of the news.
 export const unstable_settings = {
   anchor: "headlines",
-  initialRouteName: "headlines",
 };
 
 /** The News tab: the list of headlines, and a story page pushed on top of it. */
