@@ -28,6 +28,7 @@ export default function TabsLayout() {
 
   return (
     <Tabs
+      backBehavior="history"
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: colors.brandDeep,
@@ -39,7 +40,7 @@ export default function TabsLayout() {
           height: TAB_BAR_CONTENT_HEIGHT + insets.bottom,
           paddingTop: 6,
         },
-        tabBarLabelStyle: { fontFamily: fonts.semibold, fontSize: 10, marginBottom: Platform.OS === "android" ? 4 : 0 },
+        tabBarLabelStyle: { fontFamily: fonts.semibold, fontSize: 10.5, marginBottom: Platform.OS === "android" ? 4 : 0 },
         sceneStyle: { backgroundColor: colors.background },
       }}
     >
@@ -53,7 +54,8 @@ export default function TabsLayout() {
       />
       <Tabs.Screen
         name="(watchlist)"
-        options={{ title: t("tabs.watchlist"), tabBarIcon: ({ color, focused }) => <Ionicons name={focused ? "bookmark" : "bookmark-outline"} size={23} color={String(color)} /> }}
+        // Not in the bottom bar: the watchlist opens from the bookmark icon at the top of the IPO list (and from Profile).
+        options={{ title: t("tabs.watchlist"), href: null }}
       />
       <Tabs.Screen
         name="(allotment)"

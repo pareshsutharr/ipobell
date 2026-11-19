@@ -126,6 +126,9 @@ describe("wiring and wording", () => {
     const tabs = read("app", "(tabs)", "_layout.tsx");
     const order = [...tabs.matchAll(/name="\(([a-z]+)\)"/g)].map((m) => m[1]);
     expect(order).toEqual(["home", "news", "watchlist", "allotment", "business", "profile"]);
+    // the watchlist is still a screen but has no button in the bar, so five buttons show
+    expect(tabs).toMatch(/name="\(watchlist\)"[\s\S]{0,260}href: null/);
+    expect([...tabs.matchAll(/tabBarIcon:/g)]).toHaveLength(5);
     expect(tabs).toContain('title: t("tabs.news")');
     expect(read("app", "(tabs)", "(news)", "headlines.tsx")).toContain("<NewsView asTab />");
     expect(read("app", "(tabs)", "(business)", "business.tsx")).toContain('pathname: "/news"');
@@ -141,6 +144,17 @@ describe("wiring and wording", () => {
 
   it("has no back button as a tab, and has one as a page", () => {
     expect(screen).toContain("noBack={asTab}");
+  });
+
+  it("the watchlist opens from an icon at the top of the IPO list and has its own back button", () => {
+    const home = read("app", "(tabs)", "(home)", "index.tsx");
+    expect(home).toContain('<IconButton icon="bookmark-outline" accessibilityLabel="Open my watchlist" onPress={() => router.navigate("/watchlist")} />');
+    expect(home.indexOf('accessibilityLabel="Search IPOs"')).toBeLessThan(home.indexOf('accessibilityLabel="Open my watchlist"'));
+    expect(home.indexOf('accessibilityLabel="Open my watchlist"')).toBeLessThan(home.indexOf('accessibilityLabel="Notification settings"'));
+    const list = read("app", "(tabs)", "(watchlist)", "watchlist.tsx");
+    expect(list).toContain('accessibilityLabel="Go back"');
+    expect(read("app", "(tabs)", "_layout.tsx")).toContain('backBehavior="history"'); // back returns to where the person came from
+    expect(read("app", "(tabs)", "(profile)", "profile.tsx")).toContain('router.navigate("/watchlist")');
   });
 
   it("is not offered twice on the IPO list now that it is a tab", () => {

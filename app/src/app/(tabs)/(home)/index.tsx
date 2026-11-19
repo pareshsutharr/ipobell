@@ -217,6 +217,7 @@ export default function HomeScreen() {
         </View>
         <View style={styles.actions}>
           <IconButton icon="search-outline" accessibilityLabel="Search IPOs" onPress={() => router.push("/search")} />
+          <IconButton icon="bookmark-outline" accessibilityLabel="Open my watchlist" onPress={() => router.navigate("/watchlist")} />
           <IconButton icon="notifications-outline" accessibilityLabel="Notification settings" onPress={() => router.push("/notifications")} />
         </View>
       </View>

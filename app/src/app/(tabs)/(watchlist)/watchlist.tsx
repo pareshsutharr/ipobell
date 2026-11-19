@@ -4,7 +4,7 @@ import React, { useCallback, useMemo } from "react";
 import { RefreshControl, SectionList, StyleSheet, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 
-import { EmptyState, ErrorState, ListSkeleton, Screen, Text } from "@/components/ui";
+import { EmptyState, ErrorState, IconButton, ListSkeleton, Screen, Text } from "@/components/ui";
 import { IpoCard } from "@/features/ipos/components/IpoCard";
 import type { IpoListItem, IpoStatus } from "@/features/ipos/types";
 import { useWatchlist, useWatchlistIpos } from "@/features/watchlist/hooks";
@@ -79,6 +79,8 @@ export default function WatchlistScreen() {
   return (
     <Screen>
       <View style={[styles.header, { paddingHorizontal: spacing.lg }]}>
+        {/* The watchlist is no longer a bottom tab, so it needs its own way back. */}
+        <IconButton icon="arrow-back" accessibilityLabel="Go back" onPress={() => (router.canGoBack() ? router.back() : router.navigate("/"))} />
         <View style={{ flex: 1 }}>
           <Text variant="h1">Watchlist</Text>
           <View style={styles.subRow}>
