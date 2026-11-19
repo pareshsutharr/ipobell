@@ -121,7 +121,6 @@ export default function HomeScreen() {
         <FilterChip label={t("home.mainboard")} selected={board === "mainboard"} onPress={() => setBoard("mainboard")} />
         <FilterChip label={t("home.sme")} selected={board === "sme"} onPress={() => setBoard("sme")} />
         <FilterChip label={t("home.calendar")} icon="calendar-outline" onPress={() => router.push("/calendar")} />
-        <FilterChip label={t("home.news")} icon="newspaper-outline" onPress={() => router.push("/news")} />
         <FilterChip label={t("home.forum")} icon="chatbubbles-outline" onPress={() => router.push("/forum")} />
         <FilterChip label={t("home.byState")} icon="location-outline" onPress={() => router.push("/states")} />
         <FilterChip label={t("home.bySector")} icon="pie-chart-outline" onPress={() => router.push("/sectors")} />

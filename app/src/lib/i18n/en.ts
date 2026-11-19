@@ -2,6 +2,7 @@
 // Words in {braces} are filled in by the app and must be kept as they are in every translation.
 export const en = {
   "tabs.ipos": "IPOs",
+  "tabs.news": "News",
   "tabs.watchlist": "Watchlist",
   "tabs.allotment": "Allotment",
   "tabs.getListed": "Get Listed",

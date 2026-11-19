@@ -82,11 +82,24 @@ describe("topics", () => {
 
 describe("wiring and wording", () => {
   const read = (...p: string[]) => fs.readFileSync(path.join(__dirname, "..", ...p), "utf8");
-  const screen = read("app", "(tabs)", "(home,watchlist,allotment,profile,business)", "news.tsx");
+  const screen = read("features", "news", "NewsView.tsx");
 
-  it("is reachable from the IPO list and from Get Listed", () => {
-    expect(read("app", "(tabs)", "(home)", "index.tsx")).toContain('router.push("/news")');
+  it("is a bottom tab, second after IPOs, and also opens from Get Listed on the owner's sector", () => {
+    const tabs = read("app", "(tabs)", "_layout.tsx");
+    const order = [...tabs.matchAll(/name="\(([a-z]+)\)"/g)].map((m) => m[1]);
+    expect(order).toEqual(["home", "news", "watchlist", "allotment", "business", "profile"]);
+    expect(tabs).toContain('title: t("tabs.news")');
+    expect(read("app", "(tabs)", "(news)", "headlines.tsx")).toContain("<NewsView asTab />");
     expect(read("app", "(tabs)", "(business)", "business.tsx")).toContain('pathname: "/news"');
+    expect(read("app", "(tabs)", "(home,watchlist,allotment,profile,business)", "news.tsx")).toContain("<NewsView askedTopic=");
+  });
+
+  it("has no back button as a tab, and has one as a page", () => {
+    expect(screen).toContain("noBack={asTab}");
+  });
+
+  it("is not offered twice on the IPO list now that it is a tab", () => {
+    expect(read("app", "(tabs)", "(home)", "index.tsx")).not.toContain('router.push("/news")');
   });
 
   it("opens the publisher's page and says where the headlines come from", () => {

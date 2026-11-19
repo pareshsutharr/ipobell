@@ -39,13 +39,17 @@ export default function TabsLayout() {
           height: TAB_BAR_CONTENT_HEIGHT + insets.bottom,
           paddingTop: 6,
         },
-        tabBarLabelStyle: { fontFamily: fonts.semibold, fontSize: 10.5, marginBottom: Platform.OS === "android" ? 4 : 0 },
+        tabBarLabelStyle: { fontFamily: fonts.semibold, fontSize: 10, marginBottom: Platform.OS === "android" ? 4 : 0 },
         sceneStyle: { backgroundColor: colors.background },
       }}
     >
       <Tabs.Screen
         name="(home)"
         options={{ title: t("tabs.ipos"), tabBarIcon: ({ color, focused }) => <Ionicons name={focused ? "pulse" : "pulse-outline"} size={23} color={String(color)} /> }}
+      />
+      <Tabs.Screen
+        name="(news)"
+        options={{ title: t("tabs.news"), tabBarIcon: ({ color, focused }) => <Ionicons name={focused ? "newspaper" : "newspaper-outline"} size={23} color={String(color)} /> }}
       />
       <Tabs.Screen
         name="(watchlist)"
