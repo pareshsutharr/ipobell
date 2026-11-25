@@ -88,7 +88,7 @@ export function InsightSection({ insight, ipo }: { insight: IpoInsight; ipo: Ipo
     <View style={{ borderBottomWidth: 6, borderBottomColor: colors.surfaceAlt }}>
       <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.lg }}>
         <View style={styles.byline}>
-          <View style={[styles.mark, { backgroundColor: palette.navy900 }]}>
+          <View style={[styles.mark, { backgroundColor: colors.hero }]}>
             <Text style={{ fontSize: 11, color: palette.gold }}>B</Text>
           </View>
           <Text variant="overline" color="brand">
@@ -194,7 +194,7 @@ export function InsightSection({ insight, ipo }: { insight: IpoInsight; ipo: Ipo
           <Text variant="overline" color="primary">
             Watch
           </Text>
-          <PressableScale onPress={() => openExternal(insight.video_url!, "insight_video")} accessibilityRole="link" accessibilityLabel="Watch the video on YouTube" style={[styles.video, { borderRadius: radius.md, backgroundColor: palette.navy900 }]}>
+          <PressableScale onPress={() => openExternal(insight.video_url!, "insight_video")} accessibilityRole="link" accessibilityLabel="Watch the video on YouTube" style={[styles.video, { borderRadius: radius.md, backgroundColor: colors.hero }]}>
             {youtubeId(insight.video_url) ? (
               <YouTubeThumb id={youtubeId(insight.video_url)!} width={heroW} height={Math.round(heroW * 0.5625)} radius={radius.md} />
             ) : (
@@ -202,7 +202,7 @@ export function InsightSection({ insight, ipo }: { insight: IpoInsight; ipo: Ipo
             )}
             <View style={styles.playWrap} pointerEvents="none">
               <View style={styles.play}>
-                <Ionicons name="play" size={22} color={palette.navy900} style={{ marginLeft: 3 }} />
+                <Ionicons name="play" size={22} color={colors.hero} style={{ marginLeft: 3 }} />
               </View>
             </View>
             <View style={styles.videoCaption}>
@@ -215,7 +215,7 @@ export function InsightSection({ insight, ipo }: { insight: IpoInsight; ipo: Ipo
         </View>
       ) : null}
 
-      <View style={[styles.takeaways, { marginHorizontal: spacing.lg, borderRadius: radius.lg, backgroundColor: palette.navy900 }]}>
+      <View style={[styles.takeaways, { marginHorizontal: spacing.lg, borderRadius: radius.lg, backgroundColor: colors.hero }]}>
         <Text variant="overline" color={palette.gold}>
           What this means for your company
         </Text>

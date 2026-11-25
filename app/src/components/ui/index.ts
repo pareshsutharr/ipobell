@@ -1,5 +1,6 @@
 export { Text } from "./Text";
 export { Screen } from "./Screen";
+export { GradientFill } from "./GradientFill";
 export { Card, PressableScale, Divider } from "./Card";
 export { Button, IconButton } from "./Button";
 export { Chip, FilterChip, useToneColors } from "./Chip";

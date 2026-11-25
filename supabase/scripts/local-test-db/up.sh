@@ -1,3 +1,5 @@
+cd supabase && node --test tests/*.test.ts
+supabase/scripts/local-test-db/up.sh
 #!/bin/bash
 # Throwaway local Postgres for testing migrations. It never touches the hosted Supabase project.
 #

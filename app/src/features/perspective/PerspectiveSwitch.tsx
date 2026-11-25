@@ -1,55 +1,51 @@
-// The two "main menus" in the home header: Investor | Business. A sliding pill. The Business side is
-// the premium one: gold thumb with navy type when active, gold type with a small diamond when idle.
+// The two "main menus" in the home header: Investor | Business. A sliding pill on the dark header band.
+// The selected side is a glossy pill in that side's colour: blue for Investor, gold for Business.
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import React, { useEffect, useState } from "react";
 import { Pressable, StyleSheet, View, type LayoutChangeEvent } from "react-native";
-import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
 
+import { GradientFill } from "@/components/ui/GradientFill";
 import { Text } from "@/components/ui/Text";
 import { usePerspective, type Perspective } from "@/features/perspective/store";
 import { track } from "@/lib/analytics";
 import { useTheme } from "@/lib/theme/ThemeProvider";
-import { palette } from "@/lib/theme/tokens";
 
 const OPTIONS: { value: Perspective; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
-  { value: "investor", label: "Investor", icon: "trending-up-outline" },
-  { value: "business", label: "Business", icon: "diamond-outline" },
+  { value: "investor", label: "Investor", icon: "trending-up" },
+  { value: "business", label: "Business", icon: "briefcase" },
 ];
 
 export function PerspectiveSwitch({ compact }: { compact?: boolean }) {
-  const { colors, radius, mode } = useTheme();
+  const { colors, radius } = useTheme();
   const perspective = usePerspective((s) => s.perspective);
   const setPerspective = usePerspective((s) => s.setPerspective);
   const [width, setWidth] = useState(0);
-  const business = perspective === "business";
-  const index = business ? 1 : 0;
+  const index = perspective === "business" ? 1 : 0;
   const x = useSharedValue(0);
-  const gold = useSharedValue(business ? 1 : 0);
   const segW = width / 2;
 
   useEffect(() => {
     x.set(withSpring(index * segW, { damping: 20, stiffness: 240 }));
-    gold.set(withTiming(business ? 1 : 0, { duration: 220 }));
-  }, [index, segW, x, business, gold]);
+  }, [index, segW, x]);
 
-  const investorThumb = mode === "dark" ? colors.surfaceElevated : colors.brand;
-  const thumb = useAnimatedStyle(() => ({
-    transform: [{ translateX: x.get() }],
-    backgroundColor: gold.get() > 0.5 ? palette.gold : investorThumb,
-  }));
+  const thumb = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }] }));
 
   return (
     <View
-      style={[styles.track, { borderRadius: radius.pill, backgroundColor: colors.surfaceAlt, height: compact ? 36 : 40, borderColor: business ? "rgba(212,164,64,0.45)" : "transparent" }]}
-      onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width - 6)}
+      style={[styles.track, { borderRadius: radius.pill, backgroundColor: colors.switchTrack, height: compact ? 38 : 46, borderColor: colors.switchTrack }]}
+      onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width - 8)}
       accessibilityRole="tablist"
     >
-      {width > 0 ? <Animated.View style={[styles.thumb, { width: segW, borderRadius: radius.pill }, thumb]} /> : null}
+      {width > 0 ? (
+        <Animated.View style={[styles.thumb, { width: segW, borderRadius: radius.pill }, thumb]}>
+          <GradientFill from={colors.switchFrom} to={colors.switchTo} />
+        </Animated.View>
+      ) : null}
       {OPTIONS.map((o) => {
         const selected = o.value === perspective;
-        const isBiz = o.value === "business";
-        const fg = selected ? (isBiz ? palette.navy950 : mode === "dark" ? colors.text : colors.textOnBrand) : isBiz ? (mode === "dark" ? palette.gold : palette.goldInk) : colors.textMuted;
+        const fg = selected ? colors.switchText : colors.headerMuted;
         return (
           <Pressable
             key={o.value}
@@ -64,8 +60,8 @@ export function PerspectiveSwitch({ compact }: { compact?: boolean }) {
             accessibilityRole="tab"
             accessibilityState={{ selected }}
           >
-            <Ionicons name={selected && isBiz ? "diamond" : o.icon} size={14} color={fg} />
-            <Text variant="label" color={fg} weight={selected || isBiz ? "bold" : "semibold"} style={isBiz ? { letterSpacing: 0.2 } : undefined}>
+            <Ionicons name={o.icon} size={16} color={fg} />
+            <Text variant="title" color={fg} weight={selected ? "bold" : "medium"}>
               {o.label}
             </Text>
           </Pressable>
@@ -77,6 +73,6 @@ export function PerspectiveSwitch({ compact }: { compact?: boolean }) {
 
 const styles = StyleSheet.create({
   track: { flexDirection: "row", padding: 3, position: "relative", borderWidth: 1 },
-  thumb: { position: "absolute", top: 3, bottom: 3, left: 3 },
-  segment: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
+  thumb: { position: "absolute", top: 3, bottom: 3, left: 3, overflow: "hidden" },
+  segment: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
 });

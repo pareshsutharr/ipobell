@@ -71,6 +71,26 @@ export interface ThemeColors {
   overlay: string;
   tabBar: string;
   chartGrid: string;
+  /** The main call-to-action button (Button variant "dark"). */
+  cta: string;
+  ctaText: string;
+  /** Dark brand panels (hero cards, strips) that carry gold text, and their deeper shade. */
+  hero: string;
+  heroDeep: string;
+  /** Gradient of the main call-to-action (top to bottom); `cta` is its flat fallback. */
+  ctaFrom: string;
+  ctaTo: string;
+  /** The band behind the home header (top to bottom), what is written on it, and the accent used on it. */
+  headerFrom: string;
+  headerTo: string;
+  headerText: string;
+  headerMuted: string;
+  headerAccent: string;
+  /** The Investor | Business switch: track, selected thumb (gradient) and its text. */
+  switchTrack: string;
+  switchFrom: string;
+  switchTo: string;
+  switchText: string;
 }
 
 export const lightColors: ThemeColors = {
@@ -109,6 +129,21 @@ export const lightColors: ThemeColors = {
   overlay: "rgba(17,24,39,0.45)",
   tabBar: palette.white,
   chartGrid: palette.line,
+  cta: palette.ink,
+  ctaText: palette.paper,
+  hero: palette.navy900,
+  heroDeep: palette.navy950,
+  ctaFrom: palette.ink,
+  ctaTo: palette.ink,
+  headerFrom: palette.paper,
+  headerTo: palette.paper,
+  headerText: palette.ink,
+  headerMuted: palette.grey,
+  headerAccent: palette.goldInk,
+  switchTrack: palette.fill,
+  switchFrom: palette.navy900,
+  switchTo: palette.navy900,
+  switchText: palette.white,
 };
 
 export const darkColors: ThemeColors = {
@@ -147,6 +182,214 @@ export const darkColors: ThemeColors = {
   overlay: "rgba(0,0,0,0.6)",
   tabBar: "#0A1120",
   chartGrid: "rgba(255,255,255,0.06)",
+  cta: "#F4F3EE",
+  ctaText: "#0A1120",
+  hero: palette.navy900,
+  heroDeep: palette.navy950,
+  ctaFrom: "#F4F3EE",
+  ctaTo: "#F4F3EE",
+  headerFrom: "#0A1120",
+  headerTo: "#0A1120",
+  headerText: "#F4F3EE",
+  headerMuted: "#A6ACB8",
+  headerAccent: palette.gold,
+  switchTrack: "#131B2C",
+  switchFrom: "#1A2437",
+  switchTo: "#1A2437",
+  switchText: "#F4F3EE",
+};
+
+// ---------------------------------------------------------------------------------------------------------
+// TRIAL (23 Nov 2026): the two sides of the app look different, after the owner's two reference screens.
+//   Investor: blue. A deep navy header band, cool white page, navy/blue buttons, blue active tab.
+//   Business: white and gold under a black header (the owner's pick). A white page, thin sand lines, gold
+//             buttons and gold active tab; the header is black with the gold Business pill on it. On a phone set to dark mode it is the black-and-gold set instead.
+// Green/red for numbers and the SME/Mainboard colours are the same on both sides.
+// To switch the trial off, set ROLE_LOOK_TRIAL to false: everyone gets the earlier look (the two sets above).
+// ---------------------------------------------------------------------------------------------------------
+export const ROLE_LOOK_TRIAL = true;
+
+export type ThemeLook = "investor" | "business";
+
+const blue = "#1E5BD8";
+const blueBright = "#6AA5FF";
+
+export const investorLightColors: ThemeColors = {
+  ...lightColors,
+  background: "#F3F6FC",
+  surface: "#FFFFFF",
+  surfaceAlt: "#EAF0FA",
+  surfaceElevated: "#FFFFFF",
+  border: "#E0E7F3",
+  borderStrong: "#C9D5EA",
+  text: "#0E1B33",
+  textMuted: "#5B6780",
+  textFaint: "#93A0B8",
+  primary: blue,
+  primarySoft: "rgba(30,91,216,0.10)",
+  brand: palette.navy900,
+  brandSoft: "rgba(15,45,82,0.07)",
+  brandDeep: blue,
+  neutral: "#5B6780",
+  neutralSoft: "#EAF0FA",
+  skeleton: "#E3EAF6",
+  skeletonHighlight: "#F0F4FB",
+  overlay: "rgba(6,20,51,0.5)",
+  tabBar: "#FFFFFF",
+  chartGrid: "#E0E7F3",
+  cta: "#123A7A",
+  ctaText: "#FFFFFF",
+  ctaFrom: "#1D4F9E",
+  ctaTo: "#0B2A5C",
+  hero: "#0B2452",
+  heroDeep: "#061433",
+  headerFrom: "#040E24",
+  headerTo: "#0F3272",
+  headerText: "#FFFFFF",
+  headerMuted: "rgba(255,255,255,0.72)",
+  headerAccent: blueBright,
+  switchTrack: "rgba(255,255,255,0.10)",
+  switchFrom: "#4C93FF",
+  switchTo: "#1E5BD8",
+  switchText: "#FFFFFF",
+};
+
+export const investorDarkColors: ThemeColors = {
+  ...darkColors,
+  background: "#060D1C",
+  surface: "#0B1528",
+  surfaceAlt: "#101D36",
+  surfaceElevated: "#162544",
+  border: "rgba(122,165,255,0.14)",
+  borderStrong: "rgba(122,165,255,0.28)",
+  text: "#EEF3FF",
+  textMuted: "#A3B0C8",
+  textFaint: "#6B7994",
+  textOnPrimary: "#061433",
+  textOnBrand: "#061433",
+  primary: blueBright,
+  primarySoft: "rgba(106,165,255,0.16)",
+  brand: "#8DB8FF",
+  brandSoft: "rgba(141,184,255,0.12)",
+  brandDeep: blueBright,
+  neutral: "#A3B0C8",
+  neutralSoft: "#101D36",
+  skeleton: "#101D36",
+  skeletonHighlight: "#162544",
+  tabBar: "#070F20",
+  chartGrid: "rgba(122,165,255,0.08)",
+  cta: blue,
+  ctaText: "#FFFFFF",
+  ctaFrom: "#3B82F6",
+  ctaTo: "#1A4FC0",
+  hero: "#0E2452",
+  heroDeep: "#061433",
+  headerFrom: "#030916",
+  headerTo: "#0C2A63",
+  headerText: "#FFFFFF",
+  headerMuted: "rgba(255,255,255,0.72)",
+  headerAccent: blueBright,
+  switchTrack: "rgba(255,255,255,0.08)",
+  switchFrom: "#4C93FF",
+  switchTo: "#1E5BD8",
+  switchText: "#FFFFFF",
+};
+
+const goldLight = "#F3D488";
+const goldMid = "#E0B354";
+const goldDark = "#C2912B";
+const blackGold = "#0A0906";
+
+export const businessLightColors: ThemeColors = {
+  ...lightColors,
+  background: "#FFFFFF",
+  surface: "#FCFAF6",
+  surfaceAlt: "#F6F1E6",
+  surfaceElevated: "#FFFFFF",
+  border: "#EEE8DA",
+  borderStrong: "#DDD2BA",
+  text: "#1E1A12",
+  textMuted: "#6E6657",
+  textFaint: "#A39B8A",
+  textOnPrimary: "#FFFFFF",
+  textOnBrand: "#FFFFFF",
+  primary: "#9A7118",
+  primarySoft: "rgba(154,113,24,0.10)",
+  brand: "#8A6410",
+  brandSoft: "rgba(138,100,16,0.09)",
+  brandDeep: "#9A7118",
+  neutral: "#6E6657",
+  neutralSoft: "#F6F1E6",
+  info: "#9A7118",
+  infoSoft: "rgba(154,113,24,0.10)",
+  skeleton: "#F1EBDD",
+  skeletonHighlight: "#F9F5EC",
+  overlay: "rgba(30,26,18,0.5)",
+  tabBar: "#FCFAF6",
+  chartGrid: "#EEE8DA",
+  cta: "#D9AE4A",
+  ctaText: "#1E1A12",
+  ctaFrom: "#E9C56C",
+  ctaTo: "#CFA03A",
+  hero: "#2A241A",
+  heroDeep: "#1B1710",
+  // a black header with white writing; the selected side of the switch is the gold Business pill
+  headerFrom: "#0B0A08",
+  headerTo: "#1C1810",
+  headerText: "#FFFFFF",
+  headerMuted: "rgba(255,255,255,0.72)",
+  headerAccent: goldMid,
+  switchTrack: "rgba(255,255,255,0.10)",
+  switchFrom: "#F3D488",
+  switchTo: "#CFA03A",
+  switchText: "#1E1A12",
+};
+
+/** Business on a phone set to dark mode. */
+export const businessColors: ThemeColors = {
+  ...darkColors,
+  background: blackGold,
+  surface: "#13100A",
+  surfaceAlt: "#1B160D",
+  surfaceElevated: "#241D11",
+  border: "rgba(224,179,84,0.20)",
+  borderStrong: "rgba(224,179,84,0.38)",
+  text: "#F8F2E2",
+  textMuted: "#B9AE94",
+  textFaint: "#7E7560",
+  textOnPrimary: "#120E05",
+  textOnBrand: "#120E05",
+  primary: goldMid,
+  primarySoft: "rgba(224,179,84,0.16)",
+  brand: goldMid,
+  brandSoft: "rgba(224,179,84,0.13)",
+  brandDeep: goldMid,
+  neutral: "#B9AE94",
+  neutralSoft: "#1B160D",
+  info: goldLight,
+  infoSoft: "rgba(243,212,136,0.13)",
+  warning: goldLight,
+  warningSoft: "rgba(243,212,136,0.14)",
+  skeleton: "#1B160D",
+  skeletonHighlight: "#241D11",
+  overlay: "rgba(0,0,0,0.65)",
+  tabBar: "#0C0A06",
+  chartGrid: "rgba(224,179,84,0.09)",
+  cta: goldMid,
+  ctaText: "#120E05",
+  ctaFrom: goldLight,
+  ctaTo: goldDark,
+  hero: "#17120A",
+  heroDeep: "#0A0906",
+  headerFrom: "#000000",
+  headerTo: "#1C150A",
+  headerText: "#FFFFFF",
+  headerMuted: "rgba(255,255,255,0.72)",
+  headerAccent: goldMid,
+  switchTrack: "rgba(255,255,255,0.07)",
+  switchFrom: goldLight,
+  switchTo: goldDark,
+  switchText: "#120E05",
 };
 
 export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24, xxxl: 32 } as const;
@@ -183,6 +426,10 @@ export type TypographyVariant = keyof typeof typography;
 
 export interface Theme {
   mode: ThemeMode;
+  /** Which side's look this is (always "investor" when the trial is off). */
+  look: ThemeLook;
+  /** The home header is dark, so the light logo and a light status bar go on it (always, while the trial is on). */
+  headerDark: boolean;
   colors: ThemeColors;
   spacing: typeof spacing;
   radius: typeof radius;
@@ -191,10 +438,15 @@ export interface Theme {
   shadow: { card: object; float: object };
 }
 
-export function buildTheme(mode: ThemeMode): Theme {
-  const colors = mode === "dark" ? darkColors : lightColors;
+export function buildTheme(systemMode: ThemeMode, look: ThemeLook = "investor"): Theme {
+  const business = ROLE_LOOK_TRIAL && look === "business";
+  const mode = systemMode;
+  const dark = mode === "dark";
+  const colors = !ROLE_LOOK_TRIAL ? (dark ? darkColors : lightColors) : business ? (dark ? businessColors : businessLightColors) : dark ? investorDarkColors : investorLightColors;
   return {
     mode,
+    look: business ? "business" : "investor",
+    headerDark: dark || ROLE_LOOK_TRIAL,
     colors,
     spacing,
     radius,

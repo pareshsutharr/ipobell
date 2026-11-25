@@ -10,7 +10,9 @@ import { RatingStrip } from "@/features/insights/components/RatingBox";
 import { useInsightMarker } from "@/features/insights/hooks";
 import { ratingVisible } from "@/features/insights/rating";
 import { verdictMeta } from "@/features/insights/verdict";
+import { allotmentStage } from "@/features/applications/family";
 import { canInvestNow } from "@/features/ipos/brokers";
+import { AlertBell } from "@/features/ipos/components/AlertBell";
 import { CountdownStrip, useIpoCountdown, useNowMinute } from "@/features/ipos/components/CountdownStrip";
 import { boardLabel, CompanyLogo, GainText, GmpChip, statusLabel, statusTone } from "@/features/ipos/components/IpoBits";
 import { useIpoState } from "@/features/ipos/hooks";
@@ -64,12 +66,13 @@ export const IpoCard = memo(function IpoCard({ ipo, onWatchlistLimit }: Props) {
 
   const countdown = useIpoCountdown(ipo);
   const canInvest = canInvestNow(ipo, useNowMinute());
+  // Bidding over, not listed yet, and the allotment is out or due today: offer the in-app allotment check.
+  const stage = allotmentStage(ipo);
+  const canCheckAllotment = !canInvest && ipo.status === "closed" && (stage === "out" || stage === "today");
   const { label: investEnglish, invest } = useInvestNow({ slug: ipo.slug, name: ipo.display_name ?? ipo.name });
   const investTitle = investEnglish.replace("Invest now", t("card.investNow")); // the broker's name stays as it is
-  // An IPO with something coming up is a box: coloured header on top, and a border all round in the same colour.
-  // The whole box is filled with that colour and the white body is laid inside it, so header and border are one
-  // piece (a drawn border leaves a hairline gap beside the header at the rounded corners).
-  const box = useToneColors(countdown?.tone ?? "neutral");
+  // An IPO with something coming up is a box: a white card with a thin grey outline, and a pale strip in the
+  // stage's colour across its top. IPOs with nothing coming up stay plain rows.
 
   const onStar = () => {
     track("watchlist", { action: watched ? "remove" : "add", slug: ipo.slug, name: ipo.display_name ?? ipo.name });
@@ -92,10 +95,10 @@ export const IpoCard = memo(function IpoCard({ ipo, onWatchlistLimit }: Props) {
       onPress={() => router.push({ pathname: "/ipo/[slug]", params: { slug: ipo.slug } })}
       accessibilityRole="button"
       accessibilityLabel={`${ipo.name} IPO`}
-      style={countdown ? [styles.box, { marginHorizontal: spacing.md, backgroundColor: box.fg }] : [styles.row, { paddingHorizontal: spacing.lg, borderBottomColor: colors.border }]}
+      style={countdown ? [styles.box, { marginHorizontal: spacing.lg, backgroundColor: colors.surface, borderColor: colors.border }] : [styles.row, { paddingHorizontal: spacing.lg, borderBottomColor: colors.border }]}
     >
       {countdown ? <CountdownStrip countdown={countdown} /> : null}
-      <View style={countdown ? [styles.boxBody, { backgroundColor: colors.surface }] : undefined}>
+      <View style={countdown ? styles.boxBody : undefined}>
       <View style={styles.top}>
         <CompanyLogo uri={ipo.logo_url} name={ipo.name} size={42} />
         <View style={{ flex: 1, minWidth: 0 }}>
@@ -180,14 +183,37 @@ export const IpoCard = memo(function IpoCard({ ipo, onWatchlistLimit }: Props) {
         )}
       </View>
 
-      {/* While bids can be placed: one tap to the person's broker (or the list of brokers the first time) */}
+      {/* While bids can be placed: one tap to the person's broker (or the list of brokers the first time), and a bell
+          beside it that turns alerts for this IPO on or off (it is the IPO's place in the watchlist). */}
       {canInvest ? (
-        <PressableScale onPress={invest} scaleTo={0.97} accessibilityRole="button" accessibilityLabel={`${investTitle}, ${ipo.display_name ?? ipo.name}`} testID={`invest-${ipo.slug}`} style={[styles.invest, { backgroundColor: colors.gain }]}>
-          <Ionicons name="flash" size={14} color={colors.background} />
-          <Text variant="label" color={colors.background} weight="semibold" numberOfLines={1} style={{ flexShrink: 1 }}>
-            {investTitle}
+        <View style={styles.actions}>
+          <PressableScale onPress={invest} scaleTo={0.97} accessibilityRole="button" accessibilityLabel={`${investTitle}, ${ipo.display_name ?? ipo.name}`} testID={`invest-${ipo.slug}`} style={[styles.invest, { flex: 1, backgroundColor: INVEST_GREEN.to }]}>
+            <Ionicons name="flash" size={15} color={INVEST_GREEN.ink} />
+            <Text variant="title" color={INVEST_GREEN.ink} weight="semibold" numberOfLines={1} style={{ flexShrink: 1 }}>
+              {investTitle}
+            </Text>
+            <Ionicons name="chevron-forward" size={15} color={INVEST_GREEN.ink} />
+          </PressableScale>
+          <AlertBell on={watched} onPress={onStar} accessibilityLabel={`${watched ? t("card.alertsOff") : t("card.alertsOn")}, ${ipo.display_name ?? ipo.name}`} testID={`alerts-${ipo.slug}`} />
+        </View>
+      ) : canCheckAllotment ? (
+        // Bidding is over and the allotment is out (or due today): the same place now checks the allotment in the app.
+        <PressableScale
+          onPress={() => {
+            track("allotment_check", { slug: ipo.slug, name: ipo.display_name ?? ipo.name, where: "card" });
+            router.push({ pathname: "/applications/add", params: { slug: ipo.slug } });
+          }}
+          scaleTo={0.97}
+          accessibilityRole="button"
+          accessibilityLabel={`${t("card.checkAllotment")}, ${ipo.display_name ?? ipo.name}`}
+          testID={`allotment-${ipo.slug}`}
+          style={[styles.invest, { marginTop: 12, backgroundColor: colors.cta }]}
+        >
+          <Ionicons name="ribbon" size={15} color={colors.ctaText} />
+          <Text variant="title" color={colors.ctaText} weight="semibold" numberOfLines={1} style={{ flexShrink: 1 }}>
+            {t("card.checkAllotment")}
           </Text>
-          <Ionicons name="chevron-forward" size={14} color={colors.background} />
+          <Ionicons name="chevron-forward" size={15} color={colors.ctaText} />
         </PressableScale>
       ) : null}
       </View>
@@ -195,13 +221,13 @@ export const IpoCard = memo(function IpoCard({ ipo, onWatchlistLimit }: Props) {
   );
 });
 
-/** Thickness of the coloured frame round a box. */
-const BORDER = 1.5;
+/** "Invest now" is green on both sides of the app and in light and dark mode: white letters on a deep green. */
+export const INVEST_GREEN = { to: "#16A34A", ink: "#FFFFFF" } as const;
 
 const styles = StyleSheet.create({
   row: { paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth },
-  box: { marginVertical: 7, borderRadius: 14, overflow: "hidden" },
-  boxBody: { marginHorizontal: BORDER, marginBottom: BORDER, borderBottomLeftRadius: 14 - BORDER, borderBottomRightRadius: 14 - BORDER, paddingHorizontal: 12, paddingTop: 12, paddingBottom: 12 },
+  box: { marginVertical: 6, borderRadius: 16, borderWidth: 1, overflow: "hidden" },
+  boxBody: { paddingHorizontal: 14, paddingTop: 12, paddingBottom: 14 },
   top: { flexDirection: "row", alignItems: "center", gap: 12 },
   sub: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 2 },
   star: { width: 32, height: 32, alignItems: "center", justifyContent: "center" },
@@ -211,5 +237,6 @@ const styles = StyleSheet.create({
   marker: { flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 5, height: 16, borderRadius: 4 },
   insightLine: { marginTop: 10, marginLeft: 54, paddingLeft: 8, borderLeftWidth: 2 },
   rating: { marginTop: 10, marginLeft: 54 },
-  invest: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, height: 40, borderRadius: 10, marginTop: 12 },
+  actions: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 12 },
+  invest: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, height: 44, borderRadius: 12, overflow: "hidden" },
 });

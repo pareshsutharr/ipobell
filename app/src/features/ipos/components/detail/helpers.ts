@@ -5,6 +5,7 @@ import { Alert, Linking, Share } from "react-native";
 import { retailMinimum } from "@/features/ipos/lots";
 import type { Ipo } from "@/features/ipos/types";
 import { track } from "@/lib/analytics";
+import { env } from "@/lib/env";
 import { dateLong, dateRange, inr, pct } from "@/lib/format";
 
 export async function openUrl(url: string | null | undefined) {
@@ -22,6 +23,11 @@ export async function openUrl(url: string | null | undefined) {
   }
 }
 
+/** The IPO's page on our own website (same slugs as the app). Shared links always point here, never at the data source. */
+export function ipoPageUrl(slug: string): string {
+  return `${env.links.website}/ipo/${encodeURIComponent(slug)}`;
+}
+
 export function shareIpo(ipo: Ipo) {
   track("share", { slug: ipo.slug, name: ipo.display_name ?? ipo.name });
   const lines = [
@@ -33,7 +39,7 @@ export function shareIpo(ipo: Ipo) {
     ipo.listing_price !== null ? `Listed at ${inr(ipo.listing_price)} (${pct(ipo.listing_gain_percent)})` : null,
     "",
     "Track it on Be IPO Ready",
-    ipo.web_url ?? "",
+    ipoPageUrl(ipo.slug),
   ].filter((l): l is string => l !== null);
   return Share.share({ message: lines.join("\n"), title: `${ipo.name} IPO` }).catch(() => undefined);
 }

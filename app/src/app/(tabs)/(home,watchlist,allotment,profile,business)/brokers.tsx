@@ -1,4 +1,4 @@
-// "Invest through your broker": the person's saved broker first, then brokers A to Z. Tapping one remembers it on
+// "Invest through your broker": the preferred broker first, then the person's saved broker, then brokers A to Z. Tapping one remembers it on
 // this phone and opens its app if installed, otherwise its website.
 // Every broker is shown with its logo. Whether its app is on the phone (read from the phone) decides the small
 // "Opens the app" / "Opens the website" line.
@@ -13,7 +13,7 @@ import { Button, Card, PressableScale, Screen, Text } from "@/components/ui";
 import { useBrokerChoice, useSavedBroker } from "@/features/ipos/brokerChoice";
 import { brokerLogo } from "@/features/ipos/brokerLogos";
 import { installedIcon } from "@/features/ipos/brokerOpen";
-import { BROKERS, BROKERS_NOTE, BROKERS_TITLE, monogram, orderBrokers, type Broker } from "@/features/ipos/brokers";
+import { BROKERS, BROKERS_NOTE, BROKERS_TITLE, monogram, orderBrokers, PREFERRED_LABEL, type Broker } from "@/features/ipos/brokers";
 import { openAndTrack } from "@/features/ipos/useInvestNow";
 import { PageHeader } from "@/features/shell/components/PageHeader";
 import { useTheme } from "@/lib/theme/ThemeProvider";
@@ -97,26 +97,52 @@ export default function BrokersScreen() {
           {orderBrokers(saved?.id).map((b) => {
             const icon = icons?.[b.id];
             const mine = saved?.id === b.id;
-            return (
-              <PressableScale key={b.id} onPress={() => void open(b)} accessibilityRole="link" accessibilityLabel={mine ? `Open ${b.name}, your broker` : `Open ${b.name}`} testID={`broker-${b.id}`} style={[styles.tile, { borderColor: mine ? colors.gain : colors.border, borderWidth: mine ? 1.5 : StyleSheet.hairlineWidth, borderRadius: radius.md, backgroundColor: colors.surface }]}>
-                {brokerLogo(b.id) ? (
-                  <Image source={brokerLogo(b.id)} style={[styles.logo, { borderRadius: radius.md }]} contentFit="cover" accessibilityLabel={`${b.name} logo`} accessibilityIgnoresInvertColors />
-                ) : (
-                  <View style={[styles.logo, { borderRadius: radius.md, backgroundColor: colors.surfaceAlt, alignItems: "center", justifyContent: "center" }]}>
-                    <Text variant="title" color="textMuted">
-                      {monogram(b.name)}
+            const how = (
+              <View style={styles.how}>
+                <Ionicons name={icon ? "phone-portrait-outline" : "globe-outline"} size={12} color={colors.textFaint} />
+                <Text variant="caption" color="textFaint">
+                  {icon ? "Opens the app" : "Opens the website"}
+                </Text>
+              </View>
+            );
+            const logo = brokerLogo(b.id) ? (
+              <Image source={brokerLogo(b.id)} style={[styles.logo, { borderRadius: radius.md }]} contentFit="cover" accessibilityLabel={`${b.name} logo`} accessibilityIgnoresInvertColors />
+            ) : (
+              <View style={[styles.logo, { borderRadius: radius.md, backgroundColor: colors.surfaceAlt, alignItems: "center", justifyContent: "center" }]}>
+                <Text variant="title" color="textMuted">
+                  {monogram(b.name)}
+                </Text>
+              </View>
+            );
+            const label = `Open ${b.name}${b.preferred ? `, ${PREFERRED_LABEL.toLowerCase()}` : ""}${mine ? ", your broker" : ""}`;
+            // The preferred broker: one full-width row, logo on the left, name on the right, no border.
+            if (b.preferred) {
+              return (
+                <PressableScale key={b.id} onPress={() => void open(b)} accessibilityRole="link" accessibilityLabel={label} testID={`broker-${b.id}`} style={[styles.wide, { borderRadius: radius.md, backgroundColor: colors.surface }]}>
+                  {logo}
+                  <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+                    <Text variant="title" numberOfLines={1}>
+                      {b.name}
                     </Text>
+                    <View style={[styles.badge, { backgroundColor: colors.brandSoft, borderRadius: radius.md }]} testID="broker-preferred">
+                      <Ionicons name="star" size={10} color={colors.brand} />
+                      <Text variant="caption" style={{ fontSize: 10, lineHeight: 14 }}>
+                        {PREFERRED_LABEL}
+                      </Text>
+                    </View>
+                    {how}
                   </View>
-                )}
+                  <Ionicons name="chevron-forward" size={18} color={colors.textFaint} />
+                </PressableScale>
+              );
+            }
+            return (
+              <PressableScale key={b.id} onPress={() => void open(b)} accessibilityRole="link" accessibilityLabel={label} testID={`broker-${b.id}`} style={[styles.tile, { borderColor: mine ? colors.gain : colors.border, borderWidth: mine ? 1.5 : StyleSheet.hairlineWidth, borderRadius: radius.md, backgroundColor: colors.surface }]}>
+                {logo}
                 <Text variant="label" align="center" numberOfLines={2}>
                   {b.name}
                 </Text>
-                <View style={styles.how}>
-                  <Ionicons name={icon ? "phone-portrait-outline" : "globe-outline"} size={12} color={colors.textFaint} />
-                  <Text variant="caption" color="textFaint">
-                    {icon ? "Opens the app" : "Opens the website"}
-                  </Text>
-                </View>
+                {how}
               </PressableScale>
             );
           })}
@@ -134,5 +160,7 @@ const styles = StyleSheet.create({
   tile: { width: "31%", flexGrow: 1, minWidth: 100, alignItems: "center", gap: 8, paddingVertical: 14, paddingHorizontal: 8, borderWidth: StyleSheet.hairlineWidth },
   logo: { width: 52, height: 52 },
   yours: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 8, marginBottom: 12 },
+  wide: { width: "100%", flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, paddingHorizontal: 12 },
+  badge: { flexDirection: "row", alignItems: "center", alignSelf: "flex-start", gap: 3, paddingHorizontal: 6, paddingVertical: 2 },
   how: { flexDirection: "row", alignItems: "center", gap: 4 },
 });

@@ -13,7 +13,7 @@ import { palette } from "@/lib/theme/tokens";
 const KEY = "ipobell.business.promo.dismissed.v1";
 
 export function BusinessPromo() {
-  const { spacing, radius } = useTheme();
+  const { colors, spacing, radius } = useTheme();
   const [hidden, setHidden] = useState<boolean | null>(null);
   useEffect(() => {
     AsyncStorage.getItem(KEY)
@@ -23,7 +23,7 @@ export function BusinessPromo() {
   if (hidden !== false) return null;
   return (
     <View style={{ paddingHorizontal: spacing.lg }}>
-      <PressableScale onPress={() => router.navigate("/business")} accessibilityRole="button" style={[styles.card, { borderRadius: radius.md, backgroundColor: palette.navy900 }]}>
+      <PressableScale onPress={() => router.navigate("/business")} accessibilityRole="button" style={[styles.card, { borderRadius: radius.md, backgroundColor: colors.hero }]}>
         <View style={[styles.icon, { borderRadius: radius.md }]}>
           <Ionicons name="business-outline" size={20} color={palette.gold} />
         </View>

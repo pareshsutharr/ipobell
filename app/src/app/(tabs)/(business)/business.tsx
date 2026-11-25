@@ -40,7 +40,7 @@ export default function BusinessScreen() {
         <BusinessProfilePrompt />
 
         {/* Hero */}
-        <View style={[styles.hero, { borderRadius: radius.lg, backgroundColor: palette.navy900 }]}>
+        <View style={[styles.hero, { borderRadius: radius.lg, backgroundColor: colors.hero }]}>
           <Text variant="overline" color={palette.gold}>
             SME IPO advisory · Surat
           </Text>

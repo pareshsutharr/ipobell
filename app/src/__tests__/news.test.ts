@@ -147,9 +147,9 @@ describe("wiring and wording", () => {
 
   it("the watchlist opens from an icon at the top of the IPO list and has its own back button", () => {
     const home = read("app", "(tabs)", "(home)", "index.tsx");
-    expect(home).toContain('<IconButton icon="bookmark-outline" accessibilityLabel="Open my watchlist" onPress={() => router.push("/watchlist")} />');
+    expect(home).toContain('<IconButton icon="bookmark-outline" color={colors.headerText} accessibilityLabel="Open my watchlist" onPress={() => router.push("/watchlist")} />');
     expect(home.indexOf('accessibilityLabel="Search IPOs"')).toBeLessThan(home.indexOf('accessibilityLabel="Open my watchlist"'));
-    expect(home.indexOf('accessibilityLabel="Open my watchlist"')).toBeLessThan(home.indexOf('accessibilityLabel="Notification settings"'));
+    expect(home.indexOf('accessibilityLabel="Open my watchlist"')).toBeLessThan(home.indexOf('icon="notifications-outline"'));
     // a page in the shared screens, so it opens on top of the tab the person is in
     const list = read("app", "(tabs)", "(home,watchlist,allotment,profile,business)", "watchlist.tsx");
     expect(fs.existsSync(path.join(__dirname, "..", "app", "(tabs)", "(watchlist)"))).toBe(false);

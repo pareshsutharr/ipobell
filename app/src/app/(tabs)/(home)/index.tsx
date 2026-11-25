@@ -1,17 +1,22 @@
 import { Ionicons } from "@expo/vector-icons";
-import { router, useLocalSearchParams } from "expo-router";
-import React, { useCallback, useMemo, useState } from "react";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import * as Haptics from "expo-haptics";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { defaultSegment } from "@/features/ipos/defaultSegment";
-import { ActivityIndicator, Alert, FlatList, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Alert, FlatList, PanResponder, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Disclaimer, EmptyState, ErrorState, FilterChip, IconButton, ListSkeleton, PressableScale, Screen, SegmentedControl, Text } from "@/components/ui";
+import { Disclaimer, EmptyState, ErrorState, FilterChip, GradientFill, IconButton, ListSkeleton, PressableScale, SegmentedControl, Text } from "@/components/ui";
+import { useUnreadAlerts } from "@/features/alerts/hooks";
 import { BusinessPromo } from "@/features/business/components/BusinessPromo";
-import { BusinessStrip } from "@/features/business/components/BusinessStrip";
+import { BusinessBanner } from "@/features/business/components/BusinessBanner";
 import { LatestInsights } from "@/features/insights/components/LatestInsights";
 import { useInsightMarkers } from "@/features/insights/hooks";
 import { PerspectiveSwitch } from "@/features/perspective/PerspectiveSwitch";
 import { usePerspective } from "@/features/perspective/store";
+import { InvestorBanner } from "@/features/ipos/components/InvestorBanner";
 import { IpoCard } from "@/features/ipos/components/IpoCard";
 import { PromotedBlock } from "@/features/ipos/components/PromotedBlock";
 import { useIpos, useIposPaged } from "@/features/ipos/hooks";
@@ -27,12 +32,72 @@ type Row = { kind: "ipo"; ipo: IpoListItem; index: number };
 
 const SEGMENTS: IpoStatus[] = ["open", "upcoming", "closed", "listed"];
 
+/** A sideways drag starts counting as a swipe after this many points, and must be mostly sideways. */
+const SWIPE_START = 24;
+/** On letting go, the tab changes if the finger went this far, or was moving this fast (points per millisecond). */
+const SWIPE_DISTANCE = 56;
+const SWIPE_SPEED = 0.4;
+
+/** The tab one step to the right (+1) or left (-1); stays put at either end. */
+export function nextSegment(current: IpoStatus, step: 1 | -1): IpoStatus {
+  const i = SEGMENTS.indexOf(current) + step;
+  return SEGMENTS[Math.max(0, Math.min(SEGMENTS.length - 1, i))];
+}
+
+/**
+ * Follows a finger on the list and turns a sideways swipe into a change of tab. It keeps what it needs to know
+ * (where the rows start on screen, how far the list is scrolled, the tab in front) outside React's state, because
+ * none of it should redraw the screen.
+ */
+class SegmentSwipe {
+  top = 0;
+  headerHeight = 0;
+  scrollY = 0;
+  segment: IpoStatus = "open";
+  onChange: (s: IpoStatus) => void = () => undefined;
+
+  /** The tab now in front, and how to change it. */
+  follow(segment: IpoStatus, onChange: (s: IpoStatus) => void) {
+    this.segment = segment;
+    this.onChange = onChange;
+  }
+
+  /** A new measurement of the screen. */
+  note(m: { top?: number; headerHeight?: number; scrollY?: number }) {
+    Object.assign(this, m);
+  }
+
+  handlers = PanResponder.create({
+    onMoveShouldSetPanResponderCapture: (_e, g) => {
+      const rowsStartAt = this.top + this.headerHeight - this.scrollY;
+      if (g.y0 < rowsStartAt) return false;
+      return Math.abs(g.dx) > SWIPE_START && Math.abs(g.dx) > Math.abs(g.dy) * 2;
+    },
+    onPanResponderTerminationRequest: () => true,
+    onPanResponderRelease: (_e, g) => {
+      if (Math.abs(g.dx) < SWIPE_DISTANCE && Math.abs(g.vx) < SWIPE_SPEED) return;
+      const next = nextSegment(this.segment, g.dx < 0 ? 1 : -1);
+      if (next === this.segment) return;
+      Haptics.selectionAsync().catch(() => undefined);
+      this.onChange(next);
+    },
+  }).panHandlers;
+}
+
 function isStatus(v: unknown): v is IpoStatus {
   return typeof v === "string" && (SEGMENTS as string[]).includes(v);
 }
 
 export default function HomeScreen() {
-  const { colors, spacing } = useTheme();
+  const { colors, spacing, headerDark } = useTheme();
+  const insets = useSafeAreaInsets();
+  const [focused, setFocused] = useState(true);
+  useFocusEffect(
+    useCallback(() => {
+      setFocused(true);
+      return () => setFocused(false);
+    }, []),
+  );
   const t = useT();
   const params = useLocalSearchParams<{ segment?: string }>();
   // The tab the person picked (or a link asked for). null = not picked yet: the app chooses the first tab that has IPOs.
@@ -41,6 +106,7 @@ export default function HomeScreen() {
   const perspective = usePerspective((s) => s.perspective);
   const business = perspective === "business";
   const markers = useInsightMarkers();
+  const unread = useUnreadAlerts();
 
   // Derived state: a new deep-link param (e.g. from a push tap) switches the segment during render.
   const [seenParam, setSeenParam] = useState(params.segment);
@@ -87,6 +153,14 @@ export default function HomeScreen() {
     if (hasNextPage && !isFetchingNextPage) void fetchNextPage?.();
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
+  // Swiping sideways on the list moves to the next or previous tab (Open, Upcoming, Closed, Listed).
+  // A swipe that starts on the banner, the insights or the filter chips is left alone: those scroll sideways themselves.
+  const [swipe] = useState(() => new SegmentSwipe());
+  const area = useRef<React.ComponentRef<typeof View>>(null);
+  useEffect(() => {
+    swipe.follow(segment, setChosen);
+  }, [swipe, segment]);
+
   const onWatchlistLimit = useCallback(() => {
     Alert.alert("Watchlist is full", "You can watch up to 50 IPOs. Remove one to add another.");
   }, []);
@@ -102,8 +176,8 @@ export default function HomeScreen() {
   }, [open, upcoming, closed, listed, markers]);
 
   const Header = (
-    <View style={{ paddingBottom: spacing.xs, gap: spacing.md }}>
-      {business ? <BusinessStrip /> : null}
+    <View style={{ paddingBottom: spacing.xs, gap: spacing.md }} onLayout={(e) => swipe.note({ headerHeight: e.nativeEvent.layout.height })}>
+      {business ? <BusinessBanner /> : <InvestorBanner />}
       {business ? <LatestInsights /> : null}
       <PromotedBlock lists={[open.data, upcoming.data]} onWatchlistLimit={onWatchlistLimit} />
       <SegmentedControl
@@ -197,42 +271,56 @@ export default function HomeScreen() {
         ListFooterComponent={Footer}
         ListEmptyComponent={<EmptyState icon="pulse-outline" title={t(`home.empty.${segment}.title`)} message={t(`home.empty.${segment}.message`)} />}
         refreshControl={<RefreshControl refreshing={active.isRefetching && !isFetchingNextPage} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} progressBackgroundColor={colors.surface} />}
+        onScroll={(e) => swipe.note({ scrollY: e.nativeEvent.contentOffset.y })}
+        scrollEventThrottle={32}
         onEndReached={loadMore}
         onEndReachedThreshold={0.6}
         initialNumToRender={8}
         maxToRenderPerBatch={8}
         windowSize={7}
         removeClippedSubviews
-        contentContainerStyle={{ paddingTop: spacing.xs }}
+        contentContainerStyle={{ paddingTop: spacing.md }}
         showsVerticalScrollIndicator={false}
       />
     );
   }
 
   return (
-    <Screen>
-      <View style={[styles.topBar, { paddingHorizontal: spacing.lg }]}>
-        <View style={styles.wordmark}>
-          <BrandLogo height={36} />
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
+      {/* the header is a dark band, so the clock and battery are drawn light while this screen is in front */}
+      {focused && headerDark ? <StatusBar style="light" /> : null}
+      <View style={[styles.band, { paddingTop: insets.top }]}>
+        <GradientFill from={colors.headerFrom} to={colors.headerTo} />
+        <View style={[styles.topBar, { paddingHorizontal: spacing.lg }]}>
+          <View style={styles.wordmark}>
+            <BrandLogo height={38} onDark={headerDark} />
+          </View>
+          <View style={styles.actions}>
+            <IconButton icon="search-outline" color={colors.headerText} accessibilityLabel="Search IPOs" onPress={() => router.push("/search")} />
+            <IconButton icon="bookmark-outline" color={colors.headerText} accessibilityLabel="Open my watchlist" onPress={() => router.push("/watchlist")} />
+            <View>
+              <IconButton icon="notifications-outline" color={colors.headerText} accessibilityLabel={unread ? `Notifications, ${unread} new` : "Notifications"} onPress={() => router.push("/alerts")} />
+              {unread ? <View style={[styles.unread, { borderColor: colors.headerFrom }]} pointerEvents="none" /> : null}
+            </View>
+          </View>
         </View>
-        <View style={styles.actions}>
-          <IconButton icon="search-outline" accessibilityLabel="Search IPOs" onPress={() => router.push("/search")} />
-          <IconButton icon="bookmark-outline" accessibilityLabel="Open my watchlist" onPress={() => router.push("/watchlist")} />
-          <IconButton icon="notifications-outline" accessibilityLabel="Notification settings" onPress={() => router.push("/notifications")} />
+        <View style={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.lg }}>
+          <PerspectiveSwitch />
         </View>
       </View>
-      <View style={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.md }}>
-        <PerspectiveSwitch />
+      <View ref={area} style={{ flex: 1 }} onLayout={() => area.current?.measureInWindow((_x, y) => swipe.note({ top: y }))} {...swipe.handlers}>
+        {body}
       </View>
-      <View style={{ flex: 1 }}>{body}</View>
-    </Screen>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  topBar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingTop: 8, paddingBottom: 10 },
+  unread: { position: "absolute", top: 8, right: 9, width: 10, height: 10, borderRadius: 5, borderWidth: 1.5, backgroundColor: "#EF4444" },
+  band: { borderBottomLeftRadius: 22, borderBottomRightRadius: 22, overflow: "hidden" },
+  topBar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingTop: 8, paddingBottom: 12 },
   wordmark: { flexDirection: "row", alignItems: "center", gap: 10 },
-  actions: { flexDirection: "row", gap: 8 },
+  actions: { flexDirection: "row", gap: 4 },
   attribution: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 3 },
   statsLink: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth },
 });

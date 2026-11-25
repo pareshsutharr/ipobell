@@ -2,8 +2,9 @@
 // own app if it is on the phone, otherwise the broker's IPO page on the web. Pure data and decisions here;
 // brokerOpen.ts does the opening.
 //
-// Be IPO Ready is not a broker, places no orders and has no arrangement with any of these firms. The list is
-// in A to Z order so that no position means anything. Package names and web pages were checked on
+// Be IPO Ready is not a broker and places no orders. Growth Avenues is the preferred broker (owner's decision,
+// 23 Nov 2026): it is always shown first with a "Most preferred" label, and the note on the page says so. The
+// other brokers are in A to Z order so that no position among them means anything. Package names and web pages were checked on
 // 16 Nov 2026 (Play Store listing and page both answering); a wrong or changed one just falls back to the website.
 
 export interface Broker {
@@ -13,6 +14,8 @@ export interface Broker {
   androidPackage: string | null;
   /** The broker's IPO page (or sign-in page). Always https. */
   webUrl: string;
+  /** The broker Be IPO Ready prefers: shown first and labelled. At most one. */
+  preferred?: boolean;
 }
 
 const LIST: Broker[] = [
@@ -20,6 +23,8 @@ const LIST: Broker[] = [
   { id: "angel-one", name: "Angel One", androidPackage: "com.msf.angelmobile", webUrl: "https://www.angelone.in/ipo" },
   { id: "dhan", name: "Dhan", androidPackage: "com.dhan.live", webUrl: "https://dhan.co/ipo/" },
   { id: "groww", name: "Groww", androidPackage: "com.nextbillion.groww", webUrl: "https://groww.in/ipo" },
+  // Added 23 Nov 2026: app "Growth Avenues" (GA Wealth) on Google Play, IPO page on its own site.
+  { id: "growth-avenues", name: "Growth Avenues", androidPackage: "com.gawealth", webUrl: "https://www.growthavenues.in/ipo", preferred: true },
   { id: "hdfc-sky", name: "HDFC SKY", androidPackage: "com.cloudtradetech.sky", webUrl: "https://hdfcsky.com/ipo" },
   // The Play Store id of ICICI Direct's trading app could not be confirmed, so only the website is opened.
   { id: "icici-direct", name: "ICICI Direct", androidPackage: null, webUrl: "https://www.icicidirect.com/ipo" },
@@ -29,24 +34,27 @@ const LIST: Broker[] = [
   { id: "zerodha", name: "Zerodha", androidPackage: "com.zerodha.kite3", webUrl: "https://console.zerodha.com/portfolio/ipo" },
 ];
 
-/** A to Z by name, ignoring case and leading digits being "first" is fine: the order carries no meaning. */
-export const BROKERS: Broker[] = [...LIST].sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" }));
+/** The preferred broker first, then A to Z by name (ignoring case); the order of the rest carries no meaning. */
+export const BROKERS: Broker[] = [...LIST].sort((a, b) => Number(!!b.preferred) - Number(!!a.preferred) || a.name.localeCompare(b.name, "en", { sensitivity: "base" }));
+
+export const PREFERRED_LABEL = "Most preferred";
 
 /** Packages the Android build must be allowed to see (app.config.ts → manifestQueries). */
 export const BROKER_PACKAGES: string[] = BROKERS.map((b) => b.androidPackage).filter((p): p is string => p !== null);
 
 export const BROKERS_TITLE = "Invest through your broker";
 export const BROKERS_NOTE =
-  "Be IPO Ready is not a broker and does not place orders. Pick the broker you already have an account with: we open their app if it is on this phone, otherwise their website, and you apply there. We remember the broker you pick on this phone and show it first; the rest of the list is in A to Z order. We have no arrangement with these brokers and are not paid by them.";
+  "Be IPO Ready is not a broker and does not place orders. Growth Avenues is shown first because it is the broker Be IPO Ready prefers. You can pick any broker you already have an account with: we open their app if it is on this phone, otherwise their website, and you apply there. We remember the broker you pick on this phone and show it as your broker. The other brokers are in A to Z order; we have no arrangement with them and are not paid by them.";
 
 export function findBroker(id: string | null | undefined): Broker | null {
   return BROKERS.find((b) => b.id === id) ?? null;
 }
 
-/** The person's own broker first (their choice, not ours), then everyone else A to Z. */
+/** The preferred broker first, then the person's own broker, then everyone else A to Z. */
 export function orderBrokers(savedId: string | null | undefined): Broker[] {
   const saved = findBroker(savedId);
-  return saved ? [saved, ...BROKERS.filter((b) => b.id !== saved.id)] : BROKERS;
+  if (!saved || saved.preferred) return BROKERS;
+  return [...BROKERS.filter((b) => b.preferred), saved, ...BROKERS.filter((b) => !b.preferred && b.id !== saved.id)];
 }
 
 /** The label of the invest button: it names the saved broker, so the person knows where the tap goes. */

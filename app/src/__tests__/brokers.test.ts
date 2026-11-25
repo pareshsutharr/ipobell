@@ -9,12 +9,14 @@ const groww = BROKERS.find((b) => b.id === "groww")!;
 const icici = BROKERS.find((b) => b.id === "icici-direct")!;
 
 describe("broker list", () => {
-  it("is in A to Z order, with unique ids and names", () => {
+  it("has the preferred broker first and the rest in A to Z order, with unique ids and names", () => {
     const names = BROKERS.map((b) => b.name);
-    expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" })));
+    expect(BROKERS.filter((b) => b.preferred).map((b) => b.id)).toEqual(["growth-avenues"]);
+    expect(BROKERS[0].id).toBe("growth-avenues");
+    expect(names.slice(1)).toEqual([...names.slice(1)].sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" })));
     expect(new Set(BROKERS.map((b) => b.id)).size).toBe(BROKERS.length);
     expect(new Set(names).size).toBe(BROKERS.length);
-    expect(BROKERS.length).toBe(10);
+    expect(BROKERS.length).toBe(11);
   });
 
   it("every broker has an https page on its own site and a well-formed package or none", () => {
@@ -34,7 +36,8 @@ describe("broker list", () => {
     expect([...listed].sort()).toEqual([...BROKER_PACKAGES].sort());
   });
 
-  it("says plainly that we are not a broker and are not paid", () => {
+  it("says plainly that we are not a broker, which broker we prefer, and that the others do not pay us", () => {
+    expect(BROKERS_NOTE).toMatch(/Growth Avenues is shown first because it is the broker Be IPO Ready prefers/);
     expect(BROKERS_NOTE).toMatch(/not a broker and does not place orders/);
     expect(BROKERS_NOTE).toMatch(/A to Z/);
     expect(BROKERS_NOTE).toMatch(/not paid by them/);

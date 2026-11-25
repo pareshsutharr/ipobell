@@ -48,7 +48,7 @@ export function SegmentedControl<T extends string>({ options, value, onChange }:
           </Pressable>
         );
       })}
-      {width > 0 ? <Animated.View style={[styles.underline, { width: segW, backgroundColor: colors.text }, underline]} /> : null}
+      {width > 0 ? <Animated.View style={[styles.underline, { width: segW, backgroundColor: colors.primary }, underline]} /> : null}
     </View>
   );
 }

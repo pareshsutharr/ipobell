@@ -32,7 +32,7 @@ export function Button({ title, onPress, variant = "primary", size = "md", icon,
   const palette: Record<Variant, { bg: string; fg: string; border?: string }> = {
     primary: { bg: colors.brand, fg: colors.textOnBrand },
     gold: { bg: brand.gold, fg: brand.navy950 },
-    dark: { bg: colors.text, fg: colors.background },
+    dark: { bg: colors.cta, fg: colors.ctaText },
     secondary: { bg: "transparent", fg: colors.text, border: colors.borderStrong },
     ghost: { bg: "transparent", fg: colors.brand },
     danger: { bg: "transparent", fg: colors.loss, border: colors.loss + "66" },

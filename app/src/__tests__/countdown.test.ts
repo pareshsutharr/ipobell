@@ -95,16 +95,13 @@ describe("on the row", () => {
     expect(card).toContain("{countdown ? t(`status.${ipo.status}`) : statusLabel(ipo)}");
   });
 
-  it("an IPO with a countdown is a box whose border has the colour of its header", () => {
-    expect(card).toContain('const box = useToneColors(countdown?.tone ?? "neutral");');
-    // the box itself is filled with the colour and the white body sits inside it: no drawn border, so no gap
-    expect(card).toContain("backgroundColor: box.fg");
-    expect(card).not.toContain("borderColor: box.fg");
-    expect(card).toContain('box: { marginVertical: 7, borderRadius: 14, overflow: "hidden" }');
-    expect(card).toContain("marginHorizontal: BORDER, marginBottom: BORDER, borderBottomLeftRadius: 14 - BORDER");
+  it("an IPO with a countdown is a white card with a thin grey outline and a pale strip on top", () => {
+    expect(card).toContain("backgroundColor: colors.surface, borderColor: colors.border }]");
+    expect(card).toContain('box: { marginVertical: 6, borderRadius: 16, borderWidth: 1, overflow: "hidden" }');
     const strip = readFileSync(join(SRC, "features", "ipos", "components", "CountdownStrip.tsx"), "utf8");
-    expect(strip).toContain("backgroundColor: tone.fg"); // the same colour as the border
-    expect(strip).not.toContain("borderRadius"); // the box clips it, so header and border meet cleanly
+    expect(strip).toContain('const c = countdownColors(countdown, mode === "dark");');
+    expect(strip).toContain("backgroundColor: c.bg");
+    expect(strip).not.toContain("borderRadius"); // the card clips it
   });
 
   it("the watchlist uses a bookmark everywhere; a star now only ever means a rating", () => {

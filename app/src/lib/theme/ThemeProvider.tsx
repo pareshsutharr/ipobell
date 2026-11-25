@@ -4,6 +4,7 @@ import React, { createContext, useContext, useEffect, useMemo } from "react";
 import { useColorScheme } from "react-native";
 import { create } from "zustand";
 
+import { usePerspective } from "@/features/perspective/store";
 import { buildTheme, type Theme, type ThemeMode } from "@/lib/theme/tokens";
 
 export type ThemePreference = "system" | ThemeMode;
@@ -40,7 +41,9 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const scheme = useColorScheme();
   const preference = useThemePreference((s) => s.preference);
   const mode: ThemeMode = preference === "system" ? (scheme === "light" ? "light" : "dark") : preference;
-  const theme = useMemo(() => buildTheme(mode), [mode]);
+  // Trial: the Business side has its own gold look (see ROLE_LOOK_TRIAL in tokens.ts).
+  const look = usePerspective((s) => s.perspective);
+  const theme = useMemo(() => buildTheme(mode, look), [mode, look]);
 
   useEffect(() => {
     SystemUI.setBackgroundColorAsync(theme.colors.background).catch(() => undefined);

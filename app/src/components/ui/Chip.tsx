@@ -68,20 +68,20 @@ interface FilterChipProps {
 /** Outlined filter pill; selected state fills with the text colour (Groww-style). */
 export function FilterChip({ label, selected, onPress, icon, count }: FilterChipProps) {
   const { colors, radius } = useTheme();
-  const fg = selected ? colors.background : colors.text;
+  const fg = selected ? colors.ctaText : colors.text;
   return (
     <PressableScale
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected: Boolean(selected) }}
-      style={[styles.filter, { borderRadius: radius.pill, backgroundColor: selected ? colors.text : "transparent", borderColor: selected ? colors.text : colors.borderStrong }]}
+      style={[styles.filter, { borderRadius: radius.pill, backgroundColor: selected ? colors.cta : colors.surface, borderColor: selected ? colors.cta : colors.borderStrong }]}
     >
       {icon ? <Ionicons name={icon} size={13} color={fg} /> : null}
       <Text variant="label" color={fg}>
         {label}
       </Text>
       {typeof count === "number" ? (
-        <Text variant="caption" color={selected ? colors.background : colors.textFaint} numeric>
+        <Text variant="caption" color={selected ? colors.ctaText : colors.textFaint} numeric>
           {count}
         </Text>
       ) : null}
@@ -92,5 +92,5 @@ export function FilterChip({ label, selected, onPress, icon, count }: FilterChip
 const styles = StyleSheet.create({
   chip: { flexDirection: "row", alignItems: "center", gap: 5, alignSelf: "flex-start" },
   dot: { width: 6, height: 6, borderRadius: 3 },
-  filter: { flexDirection: "row", alignItems: "center", gap: 6, height: 32, paddingHorizontal: 12, borderWidth: 1 },
+  filter: { flexDirection: "row", alignItems: "center", gap: 6, height: 36, paddingHorizontal: 14, borderWidth: 1 },
 });

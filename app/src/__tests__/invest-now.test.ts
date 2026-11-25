@@ -46,13 +46,14 @@ describe("when the button is shown", () => {
 });
 
 describe("the person's own broker", () => {
-  it("is shown first; the others stay A to Z; nobody is listed twice", () => {
+  it("is shown right after the preferred broker; the others stay A to Z; nobody is listed twice", () => {
     expect(orderBrokers(null)).toEqual(BROKERS);
     expect(orderBrokers("not-a-broker")).toEqual(BROKERS);
     const mine = orderBrokers("upstox");
-    expect(mine[0].id).toBe("upstox");
+    expect(mine.slice(0, 2).map((b) => b.id)).toEqual(["growth-avenues", "upstox"]);
     expect(mine).toHaveLength(BROKERS.length);
-    expect(mine.slice(1)).toEqual(BROKERS.filter((b) => b.id !== "upstox"));
+    expect(mine.slice(2)).toEqual(BROKERS.filter((b) => b.id !== "upstox" && b.id !== "growth-avenues"));
+    expect(orderBrokers("growth-avenues")).toEqual(BROKERS);
   });
   it("the button names it, so the person knows where the tap goes", () => {
     expect(investLabel(null)).toBe("Invest now");
@@ -60,7 +61,7 @@ describe("the person's own broker", () => {
   });
   it("the note still says we are not a broker, and that the saved one is the person's own pick", () => {
     expect(BROKERS_NOTE).toMatch(/not a broker and does not place orders/);
-    expect(BROKERS_NOTE).toMatch(/We remember the broker you pick on this phone and show it first/);
+    expect(BROKERS_NOTE).toMatch(/We remember the broker you pick on this phone and show it as your broker/);
     expect(BROKERS_NOTE).toMatch(/not paid by them/);
   });
 });
@@ -109,7 +110,7 @@ describe("on the screens", () => {
     expect(card).toContain("onPress={invest}");
     const bar = read("features/ipos/components/detail/ActionBar.tsx");
     expect(bar).toContain("const canApply = canInvestNow(ipo, useNowMinute());");
-    expect(bar).toContain('<Button title={label} icon="flash" variant="dark" onPress={invest}');
+    expect(bar).toContain('<Button title={label} icon="flash" variant="dark" onPress={invest} style={{ flex: 1, backgroundColor: INVEST_GREEN.to }}');
     expect(bar).toContain('accessibilityLabel="Change broker" onPress={chooseBroker}');
   });
   it("with a saved broker the tap opens it directly, and falls back to the list if it cannot be opened", () => {

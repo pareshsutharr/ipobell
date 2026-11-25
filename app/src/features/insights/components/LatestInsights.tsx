@@ -22,7 +22,7 @@ const MAX = 8;
 const CARD_W = 236;
 
 export function LatestInsights() {
-  const { spacing, radius, mode } = useTheme();
+  const { colors, spacing, radius, mode } = useTheme();
   const markers = useInsightMarkers();
   const latest = useMemo(() => (markers.data ?? []).slice(0, MAX), [markers.data]);
   const ids = useMemo(() => latest.map((m) => m.ipo_id), [latest]);
@@ -62,7 +62,7 @@ export function LatestInsights() {
               }}
               accessibilityRole="button"
               accessibilityLabel={`${ipo.name} insight`}
-              style={[styles.card, { width: CARD_W, borderRadius: radius.lg, backgroundColor: palette.navy900 }]}
+              style={[styles.card, { width: CARD_W, borderRadius: radius.lg, backgroundColor: colors.hero }]}
             >
               {m.hero_image_url ? (
                 <Image source={{ uri: imageUri(m.hero_image_url, m.published_at) }} style={styles.hero} contentFit="cover" transition={200} cachePolicy="memory-disk" />

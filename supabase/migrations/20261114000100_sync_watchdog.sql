@@ -1,4 +1,4 @@
--- Sync watchdog (14 Nov 2026).
+   -- Sync watchdog (14 Nov 2026).
 -- Every 30 minutes the `sync-watchdog` Edge Function reads public.sync_runs and e-mails staff when the IPO data
 -- sync keeps failing or has had no successful run for 2 hours in market time (4 hours otherwise), and once more
 -- when it recovers. Needs the function deployed and the SMTP_* secrets that notify-lead already uses.
