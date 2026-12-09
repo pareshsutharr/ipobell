@@ -8,6 +8,8 @@ import { ResearchNote } from "@/features/insights/components/ResearchNote";
 import { useInsight } from "@/features/insights/hooks";
 import { usePerspective } from "@/features/perspective/store";
 import { AboutSection } from "@/features/ipos/components/detail/AboutSection";
+import { AskIpoButton } from "@/features/ipos/components/detail/AskIpoButton";
+import { AskIpoSection } from "@/features/ipos/components/detail/AskIpoSection";
 import { ActionBar } from "@/features/ipos/components/detail/ActionBar";
 import { AnchorsSection } from "@/features/ipos/components/detail/AnchorsSection";
 import { DetailHeader } from "@/features/ipos/components/detail/DetailHeader";
@@ -62,30 +64,34 @@ export default function IpoDetailScreen() {
         <ErrorState message={error ? errorMessage(error) : undefined} onRetry={() => refetch()} />
       ) : (
         <>
-          <ScrollView
-            contentContainerStyle={{ paddingBottom: 24 }}
-            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.textMuted} colors={[colors.text]} />}
-            showsVerticalScrollIndicator={false}
-          >
-            <HeroCard ipo={ipo} />
-            {business ? insight.data ? <InsightSection insight={insight.data} ipo={ipo} /> : insight.isLoading ? null : <InsightEmpty ipo={ipo} /> : null}
-            {business ? <GrowthSection ipo={ipo} /> : null}
-            <TimelineSection ipo={ipo} />
-            <DrhpSummarySection ipo={ipo} />
-            {showSubscription ? <SubscriptionSection ipo={ipo} /> : null}
-            <ListingSection ipo={ipo} />
-            <GmpChartSection ipo={ipo} />
-            <IssueDetailsSection ipo={ipo} />
-            <LotCalculatorSection ipo={ipo} />
-            <FinancialsSection ipo={ipo} />
-            <DataScoreSection ipo={ipo} />
-            <AboutSection ipo={ipo} />
-            {!business && insight.data?.show_to_investors ? <ResearchNote insight={insight.data} /> : null}
-            <AnchorsSection ipo={ipo} />
-            <IntermediariesSection ipo={ipo} />
-            <DocumentsSection ipo={ipo} />
-            <View style={{ height: 8 }} />
-          </ScrollView>
+          <View style={{ flex: 1 }}>
+            <ScrollView
+              contentContainerStyle={{ paddingBottom: 88 }}
+              refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.textMuted} colors={[colors.text]} />}
+              showsVerticalScrollIndicator={false}
+            >
+              <HeroCard ipo={ipo} />
+              <AskIpoSection ipo={ipo} />
+              {business ? insight.data ? <InsightSection insight={insight.data} ipo={ipo} /> : insight.isLoading ? null : <InsightEmpty ipo={ipo} /> : null}
+              {business ? <GrowthSection ipo={ipo} /> : null}
+              <TimelineSection ipo={ipo} />
+              <DrhpSummarySection ipo={ipo} />
+              {showSubscription ? <SubscriptionSection ipo={ipo} /> : null}
+              <ListingSection ipo={ipo} />
+              <GmpChartSection ipo={ipo} />
+              <IssueDetailsSection ipo={ipo} />
+              <LotCalculatorSection ipo={ipo} />
+              <FinancialsSection ipo={ipo} />
+              <DataScoreSection ipo={ipo} />
+              <AboutSection ipo={ipo} />
+              {!business && insight.data?.show_to_investors ? <ResearchNote insight={insight.data} slug={ipo.slug} /> : null}
+              <AnchorsSection ipo={ipo} />
+              <IntermediariesSection ipo={ipo} />
+              <DocumentsSection ipo={ipo} />
+              <View style={{ height: 8 }} />
+            </ScrollView>
+            <AskIpoButton ipo={ipo} />
+          </View>
           <ActionBar ipo={ipo} />
         </>
       )}

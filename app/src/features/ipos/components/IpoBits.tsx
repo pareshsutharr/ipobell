@@ -85,20 +85,20 @@ export function CompanyLogo({ uri, name, size = 44 }: { uri: string | null | und
   );
 }
 
-/** GMP as plain coloured text: "GMP ₹36 (2.2%)". */
+/** GMP as plain coloured text: "Expected Premium ₹36 (2.2%)". */
 export function GmpChip({ gmp, gmpPercent, size = "md" }: { gmp: number | null; gmpPercent: number | null; size?: "sm" | "md" }) {
   const { colors } = useTheme();
   if (gmp === null) {
     return (
       <Text variant={size === "sm" ? "caption" : "numSm"} color="textFaint">
-        GMP —
+        Expected Premium —
       </Text>
     );
   }
   const color = gmp > 0 ? colors.gain : gmp < 0 ? colors.loss : colors.textMuted;
   return (
     <Text variant={size === "sm" ? "caption" : "numSm"} color={color} numeric>
-      GMP {inr(gmp)}
+      Expected Premium {inr(gmp)}
       {gmpPercent !== null ? ` (${pct(gmpPercent, { sign: false, decimals: 1 })})` : ""}
     </Text>
   );

@@ -822,8 +822,8 @@ export function detectEvents(
         type: "gmp_change",
         slug: next.slug,
         dedupeKey: `gmp_change:${next.slug}:${today}:${dir}`,
-        title: `${next.name} GMP ${dir === "up" ? "up" : "down"} to ${fmtInr(next.gmp ?? 0)}`,
-        body: `GMP ${fmtPct(next.gmp_percent)}${expected ? ` · Est. listing ${fmtInr(expected)}` : ""} (was ${fmtPct(prev.gmp_percent)})`,
+        title: `${next.name} Expected Premium ${dir === "up" ? "up" : "down"} to ${fmtInr(next.gmp ?? 0)}`,
+        body: `Expected Premium ${fmtPct(next.gmp_percent)}${expected ? ` · Est. listing ${fmtInr(expected)}` : ""} (was ${fmtPct(prev.gmp_percent)})`,
         data: { ...base, type: "gmp_change", direction: dir },
       });
     }

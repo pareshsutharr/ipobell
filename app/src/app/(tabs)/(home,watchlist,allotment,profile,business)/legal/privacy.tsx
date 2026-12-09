@@ -7,7 +7,7 @@ export default function PrivacyScreen() {
   return (
     <TextPage
       title="Privacy policy"
-      subtitle="Last updated 17 November 2026"
+      subtitle="Last updated 27 November 2026"
       blocks={[
         {
           paragraphs: [
@@ -35,14 +35,14 @@ export default function PrivacyScreen() {
             "Balance sheet check: the statements file you choose is read on your phone and nothing is uploaded. Only if you tick the box and tap Save are the file and the figures you checked stored in a private folder for your account, where our advisory team can open them to prepare for a call with you.",
             "Financial tracker: the quarterly revenue, profit and balance figures you enter are saved on your account so that you can see them again. Only you can see them. Our team receives a summary only if you choose to send one by booking a call from that screen.",
             "Invest through your broker: on Android the app checks whether the apps of the brokers listed on that page are on your phone, only to show their icon and open them. When you tap a broker, we record which broker you tapped and whether its app or its website was opened. The broker you pick is remembered on your phone only, so that Invest now can open it in one tap; you can forget it on that page. We never see your broker account, holdings or orders.",
-            "Questions you ask about an offer document: the question, the answer and the time are stored with your account ID, to limit use per person and to improve the answers.",
+            "Questions you ask in the IPO chat: the question, the answer and the time are stored with your account ID, to limit use per person and to improve the answers.",
             "Error reports: if the app fails, a technical report (error text, screen, app version) is sent so we can fix it. PANs, e-mail addresses and phone numbers are removed from the report before it leaves your phone.",
           ],
         },
         {
           heading: "How we use it",
           bullets: [
-            "To show your watchlist and send the alerts you chose (new IPOs, open / close reminders, allotment, listing, subscription and GMP changes).",
+            "To show your watchlist and send the alerts you chose (new IPOs, open / close reminders, allotment, listing, subscription and Expected Premium changes).",
             "To check and tell you your allotment status for the applications you add.",
             "To contact you about an enquiry you sent. Our advisory team may call, message or e-mail you about that enquiry.",
             "To understand which screens and tools are useful and to improve the app.",
@@ -58,8 +58,8 @@ export default function PrivacyScreen() {
             "IPO registrars: receive a PAN you saved, only to look up allotment status. These lookups use the registrars' own allotment status services; we are not affiliated with or endorsed by any registrar.",
             "Allotment notifications: sent through Google's Firebase Cloud Messaging. They name the IPO and the family member by the name you entered, and never contain a PAN.",
             "Our website and e-mail provider: carry the enquiries you send to our advisory team.",
-            "Google Gemini: when you ask a question about an offer document, your question and pages of that public document are sent to Google's Gemini service to write the answer. Your name, e-mail, phone number and PAN are not sent.",
-            "IPO Guru (ipoguru.in): the source of IPO, GMP and subscription data. No personal data is sent to IPO Guru.",
+            "Google Gemini: when you ask a question in the IPO chat, your question, with the IPO's information or pages of its public offer document, is sent to Google's Gemini service to write the answer. We do not add your name, e-mail, phone number or PAN, so please do not type them in a question.",
+            "IPO Guru (ipoguru.in): the source of IPO, Expected Premium and subscription data. No personal data is sent to IPO Guru.",
           ],
         },
         {
@@ -71,7 +71,7 @@ export default function PrivacyScreen() {
           bullets: [
             "Push tokens that haven't been seen for 180 days are deleted automatically.",
             "Notification logs are kept for 180 days for de-duplication and troubleshooting.",
-            "Usage events are kept for up to 18 months. Error reports are kept for 90 days. Questions about offer documents are kept for one year.",
+            "Usage events are kept for up to 18 months. Error reports are kept for 90 days. IPO chat questions are kept for one year.",
             "Balance sheet files and figures you saved are deleted automatically after 90 days.",
             "Guest accounts that were never used are removed after 90 days.",
             "Account data is kept until you delete your account.",

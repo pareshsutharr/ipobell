@@ -67,7 +67,7 @@ Deno.serve(async (req) => {
     const amt = r.lot_size && r.price_max ? r.lot_size * r.price_max * lots : r.min_investment ? r.min_investment * lots : null;
     return amt ? `${fmtInr(amt)}${lots > 1 ? ` (${lots} lots)` : ""}` : "—";
   };
-  const gmpTxt = (r: IpoRow) => (r.gmp !== null && r.gmp_percent !== null ? ` · GMP ${fmtInr(r.gmp)} (${r.gmp_percent >= 0 ? "+" : ""}${r.gmp_percent}%)` : "");
+  const gmpTxt = (r: IpoRow) => (r.gmp !== null && r.gmp_percent !== null ? ` · Expected Premium ${fmtInr(r.gmp)} (${r.gmp_percent >= 0 ? "+" : ""}${r.gmp_percent}%)` : "");
   const registrarData = (r: IpoRow): Record<string, string> => {
     const url = r.registrar?.status_page || r.registrar?.website || "";
     return url ? { registrar_url: url, registrar: r.registrar?.name ?? "" } : {};
@@ -130,7 +130,7 @@ Deno.serve(async (req) => {
       groups.push({
         type: "listing_today",
         groupTitle: (n) => `${n} IPOs list today`,
-        items: listing.map((r) => mk("listing_today", r, `${r.name} lists today`, `Listing at 10:00 AM on ${boardTag(r) === "SME" ? "SME platform" : "NSE & BSE"}${r.gmp !== null && r.price_max !== null ? ` · Est. ${fmtInr(r.price_max + r.gmp)} (GMP ${fmtInr(r.gmp)})` : ""}`)),
+        items: listing.map((r) => mk("listing_today", r, `${r.name} lists today`, `Listing at 10:00 AM on ${boardTag(r) === "SME" ? "SME platform" : "NSE & BSE"}${r.gmp !== null && r.price_max !== null ? ` · Est. ${fmtInr(r.price_max + r.gmp)} (Expected Premium ${fmtInr(r.gmp)})` : ""}`)),
       });
     }
 

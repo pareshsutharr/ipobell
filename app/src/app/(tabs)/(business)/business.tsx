@@ -56,6 +56,14 @@ export default function BusinessScreen() {
           </View>
         </View>
 
+        {/* The owner's own numbers come first: this is what they return for every month. */}
+        <View style={{ gap: 10 }}>
+          <Text variant="overline" color="textFaint">
+            Run your business
+          </Text>
+          <ToolCard icon="grid-outline" title="My Business Dashboard" subtitle="Enter monthly figures and see the measures that matter for your industry, against last month." meta="≈ 3 min a month · private to you" tone="primary" badge="New" onPress={() => router.navigate("/my-business")} />
+        </View>
+
         {/* Tools */}
         <View style={{ gap: 10 }}>
           <Text variant="overline" color="textFaint">

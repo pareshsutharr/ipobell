@@ -31,8 +31,6 @@ function registrarUrl(r: Registrar | null | undefined): string | null {
 function registrarShort(r: Registrar | null | undefined): string {
   return findRegistrar(r?.driver ?? r?.name)?.short ?? r?.name ?? "Registrar";
 }
-
-
 interface Group {
   key: string;
   ipo: NonNullable<IpoApplication["ipo"]>;

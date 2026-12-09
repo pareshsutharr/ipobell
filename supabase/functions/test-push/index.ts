@@ -33,7 +33,7 @@ Deno.serve(async (req) => {
   try {
     const outcomes = await sendToTokens(list, {
       title: "Be IPO Ready — test alert",
-      body: "Push notifications are working. You'll get IPO open/close, allotment, listing and GMP alerts here.",
+      body: "Push notifications are working. You'll get IPO open/close, allotment, listing and Expected Premium alerts here.",
       channelId: "default",
       data: { type: "generic", url: "beipoready://" },
     });

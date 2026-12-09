@@ -8,6 +8,7 @@ import type { Profile } from "@/features/ipos/types";
 import { useUserId } from "@/lib/auth/hooks";
 import { qk } from "@/lib/query";
 import { supabase } from "@/lib/supabase";
+import { isWeb, webUriBytes } from "@/lib/webFiles";
 
 export class AvatarError extends Error {
   kind: AvatarFailure;
@@ -67,7 +68,7 @@ export async function pickAndUploadPhoto(userId: string): Promise<string | null>
   try {
     // Small square JPEG. Re-encoding also drops any location or camera details stored in the original file.
     const small = await manipulator.manipulateAsync(uri, [{ resize: { width: PHOTO_SIZE, height: PHOTO_SIZE } }], { compress: 0.72, format: manipulator.SaveFormat.JPEG });
-    bytes = await new fs.File(small.uri).arrayBuffer();
+    bytes = isWeb ? await webUriBytes(small.uri) : await new fs.File(small.uri).arrayBuffer();
   } catch {
     throw new AvatarError("failed");
   }

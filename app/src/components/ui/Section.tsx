@@ -105,7 +105,7 @@ export function Disclaimer({ compact }: { compact?: boolean }) {
   const { spacing } = useTheme();
   return (
     <Text variant="caption" color="textFaint" style={{ paddingHorizontal: spacing.lg, paddingVertical: compact ? 10 : 16, lineHeight: 17 }}>
-      Information only, not investment advice. Be IPO Ready is not a SEBI-registered advisor. GMP is an unofficial grey-market indicator and may be inaccurate. Data by IPO Guru.
+      Information only, not investment advice. Be IPO Ready is not a SEBI-registered advisor. Expected Premium is an unofficial grey-market indicator and may be inaccurate. Data by IPO Guru.
     </Text>
   );
 }

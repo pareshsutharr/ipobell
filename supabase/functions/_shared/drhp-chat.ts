@@ -53,7 +53,7 @@ const ADVICE_QUESTION: RegExp[] = [
   /\b(apply|subscribe|invest|buy)\s+(or|vs\.?)\s+(not|avoid|skip)\b/i,
   /\b(listing|list)\s+(gain|gains|price|premium|at)\b/i,
   /\bwill\s+(it|this|the (ipo|issue|stock|share))\b[^?]*\b(list|open|go up|rise|fall|double|give|make)\b/i,
-  /\b(gmp|grey\s*market|gray\s*market|kostak|subject to sauda)\b/i,
+  /\b(gmp|expected premium|grey\s*market|gray\s*market|kostak|subject to sauda)\b/i,
   /\b(target price|price target|multibagger|recommend|recommendation|your (view|opinion|advice|take))\b/i,
   /\bhow (much|many)\b[^?]*\b(profit|return|gain)\b[^?]*\b(i|we)\b/i,
 ];
@@ -226,4 +226,10 @@ export const SUGGESTED_QUESTIONS = [
   "What are the main risks?",
   "Who are the promoters?",
   "How have revenue and profit changed?",
+  "What are the company's strengths?",
+  "What is the price band and minimum investment?",
+  "What are the important dates?",
+  "How much debt does the company have?",
+  "Who is the registrar and lead manager?",
+  "How are shares reserved for each investor type?",
 ];

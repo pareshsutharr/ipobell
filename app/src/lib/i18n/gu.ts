@@ -5,6 +5,7 @@ import type { TranslationKey } from "./en";
 export const gu: Partial<Record<TranslationKey, string>> = {
   "tabs.ipos": "આઈપીઓ",
   "tabs.news": "સમાચાર",
+  "tabs.myBusiness": "મારો બિઝનેસ",
   "tabs.watchlist": "વૉચલિસ્ટ",
   "tabs.allotment": "એલોટમેન્ટ",
   "tabs.getListed": "લિસ્ટ થાઓ",

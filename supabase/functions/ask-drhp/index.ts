@@ -1,8 +1,10 @@
 // ask-drhp — answers a question about one IPO from the offer document the team uploaded, with page numbers.
 //
+// Without an uploaded document the answer comes from the IPO data the app shows (_shared/ipo-chat.ts), no pages.
+//
 // POST (user JWT; guest accounts included) { "ipo_id": "<uuid>", "question": "Where will the money be used?" }
 //   200 { outcome: "answered" | "not_found" | "refused", answer, pages[], document, actions[], disclaimer, remaining, cached }
-//   400 bad input · 401 not signed in · 422 no document uploaded for this IPO · 429 daily limit
+//   400 bad input · 401 not signed in · 429 daily limit
 //   503 GEMINI_API_KEY is not set · 502 the model could not be reached
 //
 // Order of work, cheapest first: validate → refuse advice questions (no model call) → serve a repeated question
@@ -17,8 +19,9 @@ import {
   isAdviceQuestion, limitMessage, NOT_FOUND_ANSWER, overLimit, PAGES_TO_MODEL, parseAnswer, questionKey, SYSTEM_PROMPT, type ChatAnswer, type RetrievedPage,
 } from "../_shared/drhp-chat.ts";
 import { envOptional } from "../_shared/env.ts";
-import { DEFAULT_MODELS, geminiJson, GeminiError } from "../_shared/gemini.ts";
+import { geminiJson, GeminiError } from "../_shared/gemini.ts";
 import { error, handleOptions, json, readJson } from "../_shared/http.ts";
+import { buildIpoFacts, buildIpoPrompt, CHAT_MODELS, CHAT_TIMEOUT_MS, GREETING_ANSWER, isGreeting, IPO_ANSWER_SCHEMA, IPO_CACHE_HOURS, IPO_DISCLAIMER, IPO_FACT_COLUMNS, IPO_SYSTEM_PROMPT, parseIpoAnswer } from "../_shared/ipo-chat.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DOC_ORDER = ["prospectus", "rhp", "drhp"];
@@ -48,15 +51,15 @@ Deno.serve(async (req) => {
 
   const admin = adminClient();
   const [{ data: ipo }, { data: docs, error: docsErr }] = await Promise.all([
-    admin.from("ipos").select("name, display_name").eq("id", ipoId).maybeSingle(),
+    admin.from("ipos").select(IPO_FACT_COLUMNS).eq("id", ipoId).maybeSingle(),
     admin.from("ipo_documents_admin").select("id, doc_type, version, file_path, page_count").eq("ipo_id", ipoId).eq("is_current", true).eq("text_status", "done"),
   ]);
   if (docsErr) return error(docsErr.message, 500);
   if (!ipo) return error("IPO not found", 404);
   // Same order as private.answer_document(): the newest stage that has been uploaded and read.
   const doc = [...(docs ?? [])].sort((a, b) => DOC_ORDER.indexOf(a.doc_type as string) - DOC_ORDER.indexOf(b.doc_type as string) || (b.version as number) - (a.version as number))[0];
-  if (!doc) return error("No offer document has been uploaded for this IPO yet.", 422, { code: "no_document" });
-  const document = { id: doc.id as string, doc_type: doc.doc_type as string, version: doc.version as number, file_path: doc.file_path as string, page_count: doc.page_count as number | null };
+  const row = ipo as unknown as Record<string, unknown>;
+  const document = doc ? { id: doc.id as string, doc_type: doc.doc_type as string, version: doc.version as number, file_path: doc.file_path as string, page_count: doc.page_count as number | null } : null;
 
   const dayAgo = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
   const usedToday = async (): Promise<number> => {
@@ -64,7 +67,7 @@ Deno.serve(async (req) => {
     return count ?? 0;
   };
   const log = async (a: ChatAnswer | { outcome: "error"; answer: string | null; pages: number[]; found: false }, cached: boolean) => {
-    await admin.from("drhp_chat_log").insert({ user_id: user.id, ipo_id: ipoId, document_id: document.id, question, question_key: key, answer: a.answer, pages: a.pages, found: a.found, intent, cached, outcome: a.outcome });
+    await admin.from("drhp_chat_log").insert({ user_id: user.id, ipo_id: ipoId, document_id: document?.id ?? null, question, question_key: key, answer: a.answer, pages: a.pages, found: a.found, intent, cached, outcome: a.outcome });
   };
   const respond = async (a: ChatAnswer, cached: boolean) => {
     const note = a.outcome === "refused" ? null : intentNote(intent);
@@ -75,11 +78,14 @@ Deno.serve(async (req) => {
       pages: a.pages,
       document,
       actions: actionsFor(intent),
-      disclaimer: DISCLAIMER,
+      disclaimer: document ? DISCLAIMER : IPO_DISCLAIMER,
       cached,
       remaining: Math.max(0, limit - (await usedToday())),
     });
   };
+
+  // A greeting needs no model call and is not counted against the limit.
+  if (isGreeting(question)) return respond({ outcome: "refused", answer: GREETING_ANSWER, pages: [], found: false }, false);
 
   // 1. Advice questions: refused without calling the model, and not counted against the limit.
   if (isAdviceQuestion(question)) {
@@ -88,9 +94,10 @@ Deno.serve(async (req) => {
     return respond(refused, false);
   }
 
-  // 2. The same question about the same document, asked recently by anyone: reuse the answer.
-  const since = new Date(Date.now() - CACHE_DAYS * 24 * 3600 * 1000).toISOString();
-  const { data: hit } = await admin.from("drhp_chat_log").select("answer, pages, found, outcome").eq("document_id", document.id).eq("question_key", key).eq("cached", false).in("outcome", ["answered", "not_found"]).gte("created_at", since).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  // 2. The same question about the same document (or the same IPO data), asked recently by anyone: reuse the answer.
+  const since = new Date(Date.now() - (document ? CACHE_DAYS * 24 : IPO_CACHE_HOURS) * 3600 * 1000).toISOString();
+  const cache = admin.from("drhp_chat_log").select("answer, pages, found, outcome").eq("ipo_id", ipoId);
+  const { data: hit } = await (document ? cache.eq("document_id", document.id) : cache.is("document_id", null)).eq("question_key", key).eq("cached", false).in("outcome", ["answered", "not_found"]).gte("created_at", since).order("created_at", { ascending: false }).limit(1).maybeSingle();
   if (hit && typeof hit.answer === "string") {
     const cachedAnswer: ChatAnswer = { outcome: hit.outcome as "answered" | "not_found", answer: hit.answer, pages: (hit.pages as number[]) ?? [], found: Boolean(hit.found) };
     await log(cachedAnswer, true);
@@ -99,6 +106,31 @@ Deno.serve(async (req) => {
 
   // 3. Daily limit (questions that reach the search and the model).
   if (overLimit(await usedToday(), limit)) return error(limitMessage(limit), 429, { code: "daily_limit" });
+
+  const company = (row.display_name as string | null) ?? (row.name as string);
+  const apiKey = envOptional("GEMINI_API_KEY");
+  const model = envOptional("GEMINI_MODEL");
+  const models = model ? [model, ...CHAT_MODELS.filter((m) => m !== model)] : CHAT_MODELS;
+  const modelFailed = async (e: unknown) => {
+    const message = e instanceof GeminiError ? e.message : e instanceof Error ? e.message : String(e);
+    await log({ outcome: "error", answer: message.slice(0, 500), pages: [], found: false }, false);
+    return error("The answer service is busy. Please try again in a minute.", 502, { code: "model_error" });
+  };
+  const notConfigured = () => error("Questions are not switched on yet (GEMINI_API_KEY is not set).", 503, { code: "not_configured" });
+
+  // 4a. No offer document: answer from the IPO data.
+  if (!document) {
+    if (!apiKey) return notConfigured();
+    let fromData: ChatAnswer;
+    try {
+      const result = await geminiJson({ apiKey, models, system: IPO_SYSTEM_PROMPT, prompt: buildIpoPrompt(buildIpoFacts(row), question), schema: IPO_ANSWER_SCHEMA, temperature: 0.1, maxOutputTokens: 2048, timeoutMs: CHAT_TIMEOUT_MS });
+      fromData = parseIpoAnswer(result.data);
+    } catch (e) {
+      return modelFailed(e);
+    }
+    await log(fromData, false);
+    return respond(fromData, false);
+  }
 
   // 4. Find the pages.
   const search = expandQuery(question);
@@ -112,20 +144,15 @@ Deno.serve(async (req) => {
   }
 
   // 5. Ask the model, then check what it said.
-  const apiKey = envOptional("GEMINI_API_KEY");
-  if (!apiKey) return error("Questions are not switched on yet (GEMINI_API_KEY is not set).", 503, { code: "not_configured" });
-  const model = envOptional("GEMINI_MODEL");
+  if (!apiKey) return notConfigured();
   let answer: ChatAnswer;
   try {
     // Pages go to the model in page order, which reads more naturally than relevance order.
     const ordered = [...pages].sort((a, b) => a.page_no - b.page_no);
-    const company = (ipo.display_name as string | null) ?? (ipo.name as string);
-    const result = await geminiJson({ apiKey, models: model ? [model, ...DEFAULT_MODELS.filter((m) => m !== model)] : DEFAULT_MODELS, system: SYSTEM_PROMPT, prompt: buildPrompt(company, DOC_LABEL[document.doc_type] ?? "Offer document", ordered, question), schema: ANSWER_SCHEMA, temperature: 0.1, maxOutputTokens: 800 });
+    const result = await geminiJson({ apiKey, models, system: SYSTEM_PROMPT, prompt: buildPrompt(company, DOC_LABEL[document.doc_type] ?? "Offer document", ordered, question), schema: ANSWER_SCHEMA, temperature: 0.1, maxOutputTokens: 2048, timeoutMs: CHAT_TIMEOUT_MS });
     answer = parseAnswer(result.data, pages.map((p) => p.page_no));
   } catch (e) {
-    const message = e instanceof GeminiError ? e.message : e instanceof Error ? e.message : String(e);
-    await log({ outcome: "error", answer: message.slice(0, 500), pages: [], found: false }, false);
-    return error("The answer service is busy. Please try again in a minute.", 502, { code: "model_error" });
+    return modelFailed(e);
   }
 
   await log(answer, false);

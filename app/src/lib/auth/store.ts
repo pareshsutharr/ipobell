@@ -4,13 +4,15 @@
 import type { Session, User } from "@supabase/supabase-js";
 import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
+import { Platform } from "react-native";
 import { create } from "zustand";
 
 import { GoogleCancelledError, isNativeGoogleAvailable, nativeGoogleIdToken } from "@/lib/auth/googleNative";
 import { queryClient } from "@/lib/query";
 import { supabase } from "@/lib/supabase";
 
-export const AUTH_REDIRECT = Linking.createURL("auth/callback"); // beipoready://auth/callback
+// beipoready://auth/callback in the phone app; https://app.beipoready.com/auth/callback on the web.
+export const AUTH_REDIRECT = Linking.createURL("auth/callback");
 
 export type AuthMethod = "google" | "email" | "guest";
 
@@ -87,7 +89,18 @@ export const useAuth = create<AuthState>((set, get) => ({
       trackSignIn("google");
       return "ok";
     }
-    // Expo Go / web: OAuth through the system browser with a deep-link return.
+    // Web (the installable app at app.beipoready.com): the page itself goes to Google and comes back to
+    // /auth/callback, which exchanges the code. A full-page redirect, because pop-ups fail in home-screen apps.
+    if (Platform.OS === "web") {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: { redirectTo: AUTH_REDIRECT, queryParams: { prompt: "select_account" } },
+      });
+      if (error) throw error;
+      // The browser is leaving this page; keep the button busy until it does.
+      return new Promise<"ok">(() => undefined);
+    }
+    // Expo Go: OAuth through the system browser with a deep-link return.
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo: AUTH_REDIRECT, skipBrowserRedirect: true, queryParams: { prompt: "select_account" } },

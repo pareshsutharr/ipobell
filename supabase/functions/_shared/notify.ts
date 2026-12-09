@@ -18,6 +18,7 @@ export type NotificationType =
   | "gmp_change"
   | "allotment_result"
   | "news"
+  | "sector_ipo"
   | "generic";
 
 /** Android notification channels (must match app/src/lib/notifications/channels.ts). */
@@ -37,6 +38,7 @@ export const CHANNEL_FOR_TYPE: Record<NotificationType, string> = {
   subscription_milestone: "subscription",
   gmp_change: "gmp",
   news: "default",
+  sector_ipo: "new_ipo",
   generic: "default",
 };
 

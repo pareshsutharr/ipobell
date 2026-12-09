@@ -7,13 +7,23 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   version: "1.2.0",
   orientation: "portrait",
   scheme: "beipoready",
-  platforms: ["ios", "android"],
+  platforms: ["ios", "android", "web"],
+  // The installable web app (PWA) at app.beipoready.com: one page app, every route served by index.html.
+  web: {
+    bundler: "metro",
+    output: "single",
+    favicon: "./assets/icon.png",
+    name: "Be IPO Ready",
+    shortName: "Be IPO Ready",
+    themeColor: "#0F2D52",
+    backgroundColor: "#FBFAF7",
+  },
   icon: "./assets/icon.png",
   userInterfaceStyle: "automatic",
   backgroundColor: "#FBFAF7",
   android: {
     package: "in.ipobell.app",
-    versionCode: 7,
+    versionCode: 8,
     googleServicesFile: process.env.GOOGLE_SERVICES_JSON ?? "./google-services.json",
     adaptiveIcon: {
       backgroundColor: "#FFFFFF",

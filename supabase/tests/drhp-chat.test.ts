@@ -7,6 +7,7 @@ import {
   actionsFor, ADVICE_REFUSAL, buildPrompt, checkQuestion, DAILY_LIMIT, detectIntent, expandQuery, intentNote, isAdviceQuestion, limitMessage,
   MAX_ANSWER_CHARS, NOT_FOUND_ANSWER, overLimit, parseAnswer, questionKey, SUGGESTED_QUESTIONS, SYSTEM_PROMPT,
 } from "../functions/_shared/drhp-chat.ts";
+import { buildIpoFacts, isGreeting, IPO_FACT_COLUMNS, IPO_NOT_FOUND_ANSWER, parseIpoAnswer } from "../functions/_shared/ipo-chat.ts";
 import { geminiJson, GeminiError, parseJson } from "../functions/_shared/gemini.ts";
 
 test("question checks", () => {
@@ -198,4 +199,26 @@ test("gemini: an empty or non-JSON reply moves on to the next model", async () =
   assert.deepEqual(parseJson('```json\n{"a":1}\n```'), { a: 1 });
   assert.deepEqual(parseJson('Here you go: {"a":{"b":2}} thanks'), { a: { b: 2 } });
   assert.throws(() => parseJson("nothing"));
+});
+
+test("an IPO with no document: facts leave out grey-market figures and contact details", () => {
+  const facts = buildIpoFacts({ name: "Acme", gmp: 24, price_band: "60-65", risks: [], objectives: [{ object: "Working capital", amount: "111.00" }], registrar: { name: "Bigshare", email: "x@y.in" } });
+  assert.match(facts, /Price band: 60-65/);
+  assert.match(facts, /Working capital/);
+  assert.match(facts, /Registrar: Bigshare/);
+  assert.doesNotMatch(facts, /24|x@y\.in|Risks/);
+  assert.doesNotMatch(IPO_FACT_COLUMNS, /gmp/);
+});
+
+test("an answer from IPO data has no pages and follows the same advice rule", () => {
+  assert.deepEqual(parseIpoAnswer({ found: true, answer: "The money is for working capital." }), { outcome: "answered", answer: "The money is for working capital.", pages: [], found: true });
+  assert.equal(parseIpoAnswer({ found: false, answer: "" }).answer, IPO_NOT_FOUND_ANSWER);
+  assert.equal(parseIpoAnswer("junk").outcome, "not_found");
+  assert.equal(parseIpoAnswer({ found: true, answer: "You should apply for this IPO." }).outcome, "refused");
+  assert.equal(isAdviceQuestion("What is the expected premium?"), true);
+});
+
+test("greetings are recognised, questions are not", () => {
+  for (const g of ["Hiii", "hello!", "Hey", "Thank you"]) assert.equal(isGreeting(g), true, g);
+  for (const q of ["Hi, what is the price band?", "Where will the money be used?", "history of the company"]) assert.equal(isGreeting(q), false, q);
 });

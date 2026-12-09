@@ -55,6 +55,9 @@ export function buildFcmMessage(token: string, msg: PushMessage) {
           visibility: "PUBLIC",
         },
       },
+      // Browser tokens (the web app at app.beipoready.com): same 12h life as on Android, delivered promptly.
+      // The web app's service worker (app/public/sw.js) shows the notification from `notification` + `data`.
+      webpush: { headers: { TTL: "43200", Urgency: "high" } },
       data: {
         // flat keys for system-displayed notifications (tap → intent extras), plus Expo's JSON `body`
         ...msg.data,

@@ -62,5 +62,5 @@ test("the function needs its key, takes only registrars that use stored ids, and
   assert.doesNotMatch(src, /upsert\(/); // insert only: a stored id is never replaced
   assert.doesNotMatch(src, /user_pans|decrypt_pan/); // no PAN is read here
   const toml = readFileSync(new URL("../config.toml", import.meta.url), "utf8");
-  assert.match(toml, /\[functions\.import-registrar-issues\]\nverify_jwt = false/);
+  assert.match(toml, /\[functions\.import-registrar-issues\]\r?\nverify_jwt = false/);
 });

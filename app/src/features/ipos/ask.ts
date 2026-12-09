@@ -32,9 +32,22 @@ export const SUGGESTED_QUESTIONS = [
   "What are the main risks?",
   "Who are the promoters?",
   "How have revenue and profit changed?",
+  "What are the company's strengths?",
+  "What is the price band and minimum investment?",
+  "What are the important dates?",
+  "How much debt does the company have?",
+  "Who is the registrar and lead manager?",
+  "How are shares reserved for each investor type?",
 ];
 
 export const MAX_QUESTION_CHARS = 500;
+
+/** Shown at the top of the chat, always visible. Have legal advice before changing it. */
+export const CHAT_NOTICE =
+  "AI-generated answers, for information and education only. This is not investment advice, research or a recommendation to apply, buy or sell. Be IPO Ready is not a SEBI-registered investment adviser or research analyst. Answers may be wrong, incomplete or out of date: check the RHP / prospectus and consult a SEBI-registered adviser before investing. Do not type PAN, bank or other personal details.";
+
+/** The short form, on the IPO page card. */
+export const CHAT_NOTICE_SHORT = "AI answers for information only, not investment advice. We are not SEBI-registered. Check the offer document before you decide.";
 
 /** Routes the server may send as buttons. Anything else is dropped, so a response can never navigate somewhere unexpected. */
 const ALLOWED_ROUTES = new Set(["/business/eligibility", "/business/issue-cost", "/business/readiness", "/business/book-call"]);

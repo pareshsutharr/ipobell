@@ -1,6 +1,7 @@
-// Investor view: a short card from the team's insight, with a one-tap switch to the full Business view.
+// Investor view: a short card from the team's insight; tapping it opens the full insight on its own page.
 import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
+import { router } from "expo-router";
 import React from "react";
 import { StyleSheet, View } from "react-native";
 
@@ -10,12 +11,10 @@ import { RatingBox } from "@/features/insights/components/RatingBox";
 import { imageUri } from "@/features/insights/hooks";
 import { parseRating } from "@/features/insights/rating";
 import { HOUSE_VIEW_DISCLAIMER, insightVitals, verdictMeta } from "@/features/insights/verdict";
-import { usePerspective } from "@/features/perspective/store";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
-export function ResearchNote({ insight }: { insight: IpoInsight }) {
+export function ResearchNote({ insight, slug }: { insight: IpoInsight; slug: string }) {
   const { colors, radius } = useTheme();
-  const setPerspective = usePerspective((s) => s.setPerspective);
   const verdict = verdictMeta(insight.verdict);
   const place = insightVitals(insight)[0]?.text;
   const rating = parseRating(insight.rating);
@@ -23,7 +22,7 @@ export function ResearchNote({ insight }: { insight: IpoInsight }) {
   return (
     <Section title="Research note" subtitle="From the Be IPO Ready advisory team">
       {rating ? <RatingBox rating={rating} style={{ marginBottom: 12 }} /> : null}
-      <PressableScale onPress={() => setPerspective("business")} accessibilityRole="button" accessibilityLabel="Open the full business insight" style={[styles.card, { borderRadius: radius.md, borderColor: colors.border, backgroundColor: colors.surface }]}>
+      <PressableScale onPress={() => router.push({ pathname: "/insight/[slug]", params: { slug } })} accessibilityRole="button" accessibilityLabel="Open the full business insight" style={[styles.card, { borderRadius: radius.md, borderColor: colors.border, backgroundColor: colors.surface }]}>
         {insight.hero_image_url ? <Image source={{ uri: imageUri(insight.hero_image_url, insight.updated_at) }} style={[styles.thumb, { borderRadius: radius.sm }]} contentFit="cover" cachePolicy="memory-disk" /> : null}
         <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
           {insight.headline ? (
@@ -51,7 +50,7 @@ export function ResearchNote({ insight }: { insight: IpoInsight }) {
           ) : null}
           <View style={styles.link}>
             <Text variant="label" color="brand">
-              Read the full story in Business view
+              Read the full story
             </Text>
             <Ionicons name="arrow-forward" size={14} color={colors.brand} />
           </View>

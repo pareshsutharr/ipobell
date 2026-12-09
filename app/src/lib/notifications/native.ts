@@ -13,7 +13,9 @@ export const isExpoGo = env === "storeClient" || Constants.appOwnership === "exp
 
 // The definitive check: the native pieces expo-notifications needs at import time are present only in
 // our own builds. (Expo Go on Android lacks ExpoTopicSubscriptionModule; iOS Expo Go lacks the push manager.)
+// The web app gets the inert stub here: browser alerts go through src/lib/notifications/webPush.web.ts instead.
 const nativeAvailable =
+  Platform.OS !== "web" &&
   !isExpoGo && (Platform.OS === "android" ? requireOptionalNativeModule("ExpoTopicSubscriptionModule") !== null : requireOptionalNativeModule("ExpoPushTokenManager") !== null);
 
 const noop = () => undefined;

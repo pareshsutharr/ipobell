@@ -85,7 +85,7 @@ describe("dashboard", () => {
     const tabs = read("app", "(tabs)", "_layout.tsx");
     expect(tabs).toContain('name="(allotment)"');
     expect(tabs).toContain('title: t("tabs.allotment")');
-    expect([...tabs.matchAll(/<Tabs\.Screen/g)]).toHaveLength(6); // News was added as a sixth tab
+    expect([...tabs.matchAll(/<Tabs\.Screen/g)]).toHaveLength(7); // News, then My Business for business owners
     const stack = read("app", "(tabs)", "(home,watchlist,allotment,profile,business)", "_layout.tsx");
     expect(stack).toContain('allotment: { anchor: "allotment" }');
     const screen = read("app", "(tabs)", "(allotment)", "allotment.tsx");

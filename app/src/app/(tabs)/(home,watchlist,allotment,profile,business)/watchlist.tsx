@@ -46,7 +46,7 @@ export default function WatchlistScreen() {
       <EmptyState
         icon="bookmark-outline"
         title="Your watchlist is empty"
-        message="Tap the bookmark on any IPO to follow it. Watchlisted IPOs get GMP alerts and can power watchlist-only notifications."
+        message="Tap the bookmark on any IPO to follow it. Watchlisted IPOs get Expected Premium alerts and can power watchlist-only notifications."
         actionLabel="Browse IPOs"
         onAction={() => router.navigate("/")}
       />

@@ -79,7 +79,7 @@ export default function OnboardingScreen() {
         // never block entry on the permission prompt
       }
       // a business owner lands on the tools made for them; an investor on the IPO list
-      router.replace(role === "business" ? "/business" : "/");
+      router.replace(role === "business" ? "/my-business" : "/");
     },
     [userId, role, steps, index, editing],
   );

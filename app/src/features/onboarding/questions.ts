@@ -56,7 +56,7 @@ export const BOARDS: Choice[] = [
 
 export const INTERESTS: Choice[] = [
   { value: "new_ipos", label: "New IPO alerts" },
-  { value: "gmp", label: "GMP" },
+  { value: "gmp", label: "Expected Premium" },
   { value: "subscription", label: "Live subscription" },
   { value: "allotment", label: "Allotment status", hint: "For me and my family" },
   { value: "listing", label: "Listing day" },

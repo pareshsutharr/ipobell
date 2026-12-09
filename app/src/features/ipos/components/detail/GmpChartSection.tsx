@@ -52,11 +52,11 @@ export function GmpChartSection({ ipo }: { ipo: Ipo }) {
   const lastColor = last === null ? colors.text : last > 0 ? colors.gain : last < 0 ? colors.loss : colors.text;
 
   return (
-    <Section title="GMP trend" subtitle="Grey market premium, one reading per day">
+    <Section title="Expected Premium trend" subtitle="One reading per day">
       {isLoading && points.length === 0 ? (
         <Skeleton height={H} radius={8} />
       ) : points.length < 2 ? (
-        <EmptyState compact icon="analytics-outline" title="No GMP history yet" message="GMP history will appear as readings come in." />
+        <EmptyState compact icon="analytics-outline" title="No Expected Premium history yet" message="Expected Premium history will appear as readings come in." />
       ) : (
         <View>
           <View style={styles.stats}>

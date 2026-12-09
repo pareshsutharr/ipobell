@@ -36,6 +36,14 @@ describe("routeForNotificationData", () => {
     expect(routeForNotificationData({ type: "news", slug: "", url: "beipoready://headlines" })).toBe("/headlines");
   });
 
+  it("a sector alert opens Compare my company with the sector chosen", () => {
+    expect(routeForNotificationData({ type: "sector_ipo", slug: "x-ipo", sector: "Manufacturing / Engineering" })).toEqual({ pathname: "/business/peers", params: { sector: "Manufacturing / Engineering" } });
+  });
+
+  it("the monthly reminder opens My Business", () => {
+    expect(routeForNotificationData({ type: "kpi_reminder" })).toBe("/my-business");
+  });
+
   it("falls back to home", () => {
     expect(routeForNotificationData({ type: "something_else" })).toBe("/");
     expect(routeForNotificationData({ slug: "" })).toBe("/");

@@ -1,5 +1,6 @@
 // Compare my company — the owner's latest-year figures against listed IPOs in the same sector.
 // Shows where each figure sits against the peers' middle half. Positions, not judgements.
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import React, { useEffect, useMemo, useState } from "react";
@@ -11,8 +12,10 @@ import { LeadForm } from "@/features/business/components/LeadForm";
 import { compareCompany, formatMetric, MIN_PEERS, positionLabel, type CompanyInput, type MetricComparison } from "@/features/business/peers";
 import { useBusinessRules } from "@/features/business/useBusinessRules";
 import { usePeers } from "@/features/business/usePeers";
+import { useOnboardingStatus } from "@/features/onboarding/useOnboarding";
 import { PageHeader } from "@/features/shell/components/PageHeader";
 import { trackTool } from "@/lib/analytics";
+import { useAuth } from "@/lib/auth/store";
 import { dateShort } from "@/lib/format";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
@@ -23,6 +26,9 @@ const FIELDS: { key: keyof CompanyInput; label: string; hint?: string }[] = [
   { key: "debt", label: "Total debt" },
   { key: "netWorth", label: "Net worth", hint: "Share capital plus reserves." },
 ];
+
+/** The figures typed here, kept on this phone so they are filled in next time. */
+const SAVED_KEY = "ipobell.peers.figures.v1";
 
 function tone(m: MetricComparison): "neutral" | "info" {
   return m.position === null ? "neutral" : "info";
@@ -37,6 +43,29 @@ export default function PeersScreen() {
   const [showSectors, setShowSectors] = useState(!sector);
   const [texts, setTexts] = useState<Record<keyof CompanyInput, string>>({ revenue: "", ebitda: "", pat: "", debt: "", netWorth: "" });
   const [input, setInput] = useState<CompanyInput>({ revenue: null, ebitda: null, pat: null, debt: null, netWorth: null });
+  // The sector given at sign-up is chosen to start with, unless the link or the person already chose one.
+  const userId = useAuth((s) => s.user?.id ?? null);
+  const savedSector = useOnboardingStatus(userId, "business").saved?.answers.sector;
+  const [prefilled, setPrefilled] = useState(false);
+  if (!prefilled && !sector && savedSector && sectors.includes(savedSector)) {
+    setPrefilled(true);
+    setSector(savedSector);
+    setShowSectors(false);
+  }
+  useEffect(() => {
+    void AsyncStorage.getItem(`${SAVED_KEY}:${userId ?? "none"}`)
+      .then((raw) => {
+        if (!raw) return;
+        const s = JSON.parse(raw) as { texts: Record<keyof CompanyInput, string>; input: CompanyInput };
+        setTexts(s.texts);
+        setInput(s.input);
+      })
+      .catch(() => undefined);
+  }, [userId]);
+  useEffect(() => {
+    if (Object.values(texts).every((t) => !t)) return;
+    void AsyncStorage.setItem(`${SAVED_KEY}:${userId ?? "none"}`, JSON.stringify({ texts, input })).catch(() => undefined);
+  }, [userId, texts, input]);
   const peers = usePeers(sector);
   const rows = useMemo(() => compareCompany(input, peers.data), [input, peers.data]);
   const entered = Object.values(input).filter((v) => v !== null).length;
@@ -55,7 +84,7 @@ export default function PeersScreen() {
     <Screen>
       <PageHeader title="Compare my company" subtitle="Your numbers against listed peers" />
       <ScrollView contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: 48, gap: spacing.xl }} keyboardShouldPersistTaps="handled">
-        <Field label="Industry sector" hint="Peers are the IPOs our team has tagged with this sector." required>
+        <Field label="Industry sector" hint="Peers are IPO companies in this sector, as classified from their business description." required>
           {showSectors || !sector ? (
             <OptionList options={sectors.map((s) => ({ value: s, label: s }))} value={sector} onChange={(v) => { setSector(v); setShowSectors(false); }} compact />
           ) : (
@@ -71,7 +100,7 @@ export default function PeersScreen() {
               </Text>
               <Text variant="caption" color="textMuted">
                 {peerCount === 0 && !peers.isLoading
-                  ? "We have not tagged any IPO with this sector yet. You can still enter your figures; the comparison will fill in as our team adds peers."
+                  ? "There is no IPO in this sector yet. You can still enter your figures; the comparison will fill in as IPOs arrive."
                   : peerCount < MIN_PEERS
                     ? `At least ${MIN_PEERS} peers with a figure are needed before we say where you sit.`
                     : "Peer figures are for each company's latest full financial year, in ₹ crore, as reported in its offer document."}

@@ -58,7 +58,7 @@ export function LatestInsights() {
               key={m.ipo_id}
               onPress={() => {
                 track("latest_insight_tap", { slug: ipo.slug, name: ipo.display_name ?? ipo.name });
-                router.push({ pathname: "/ipo/[slug]", params: { slug: ipo.slug } });
+                router.push({ pathname: "/insight/[slug]", params: { slug: ipo.slug } });
               }}
               accessibilityRole="button"
               accessibilityLabel={`${ipo.name} insight`}

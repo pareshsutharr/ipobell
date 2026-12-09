@@ -13,7 +13,7 @@ export const REVENUE_LABEL: Record<string, string> = { under_10: "Below ₹10 cr
 export const TIMELINE_LABEL: Record<string, string> = { within_12m: "Within 12 months", "1_2y": "In 1 to 2 years", over_2y: "After 2 years", exploring: "Just exploring" };
 export const EXPERIENCE_LABEL: Record<string, string> = { new: "New to IPOs", some: "Applied a few times", regular: "Apply regularly" };
 export const BOARDS_LABEL: Record<string, string> = { both: "Both", mainboard: "Mainboard IPOs", sme: "SME IPOs" };
-export const INTEREST_LABEL: Record<string, string> = { new_ipos: "New IPO alerts", gmp: "GMP", subscription: "Live subscription", allotment: "Allotment status", listing: "Listing day" };
+export const INTEREST_LABEL: Record<string, string> = { new_ipos: "New IPO alerts", gmp: "Expected Premium", subscription: "Live subscription", allotment: "Allotment status", listing: "Listing day" };
 
 export interface SignupRow {
   id: string;

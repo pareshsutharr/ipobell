@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect } from "expo-router";
 import React, { useCallback, useState } from "react";
-import { Linking, ScrollView, StyleSheet, Switch, View } from "react-native";
+import { Linking, Platform, ScrollView, StyleSheet, Switch, View } from "react-native";
 
 import { Button, Card, Disclaimer, ErrorState, FilterChip, Screen, Section, Skeleton, Text } from "@/components/ui";
 import type { NotificationPreferences } from "@/features/ipos/types";
@@ -10,6 +10,7 @@ import { PageHeader } from "@/features/shell/components/PageHeader";
 import { track } from "@/lib/analytics";
 import { useNotificationPreferences, useUpdateNotificationPreferences, useUserId } from "@/lib/auth/hooks";
 import { getPushPermissionStatus, registerDeviceForPush, requestPushPermission } from "@/lib/notifications/push";
+import { webPushProblem, type WebPushProblem } from "@/lib/notifications/webPush";
 import { supabase } from "@/lib/supabase";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
@@ -37,7 +38,7 @@ const GROUPS: { title: string; items: { key: PrefKey; title: string; body: strin
     title: "Market signals",
     items: [
       { key: "subscription_milestone", title: "Subscription milestones", body: "Retail / NII / QIB crosses 1x, 2x, 5x, 10x…" },
-      { key: "gmp_change", title: "GMP change", body: "Meaningful grey-market moves — always limited to your watchlist." },
+      { key: "gmp_change", title: "Expected Premium change", body: "Meaningful Expected Premium moves — always limited to your watchlist." },
     ],
   },
 ];
@@ -57,12 +58,20 @@ function PrefRow({ title, body, value, onChange, last }: { title: string; body: 
   );
 }
 
+const WEB_PROBLEM_TEXT: Record<WebPushProblem, string> = {
+  "ios-install": "On iPhone, alerts work in the installed app: tap Share, then “Add to Home Screen”, and open Be IPO Ready from there.",
+  unsupported: "This browser cannot show alerts. Use Chrome, Edge or Firefox, or the Android app.",
+  "not-configured": "Alerts in the browser are coming soon.",
+};
+
 export default function NotificationsScreen() {
   const { colors, spacing } = useTheme();
   const userId = useUserId();
   const { data: prefs, isLoading, isError, refetch } = useNotificationPreferences();
   const update = useUpdateNotificationPreferences();
   const [perm, setPerm] = useState<"granted" | "denied" | "undetermined" | null>(null);
+  // Web app only: why browser alerts cannot be turned on here (null on phones, and where they can).
+  const webProblem = Platform.OS === "web" ? webPushProblem() : null;
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
   const sendTest = useCallback(async () => {
@@ -113,7 +122,16 @@ export default function NotificationsScreen() {
       <PageHeader title="Notifications" subtitle="Pick exactly what you want to hear about" />
       <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
         <View style={{ paddingHorizontal: spacing.lg }}>
-          {perm === "granted" ? (
+          {webProblem ? (
+            <Card variant="alt" padding={12}>
+              <View style={styles.permRow}>
+                <Ionicons name={webProblem === "ios-install" ? "add-circle-outline" : "notifications-outline"} size={20} color={colors.textMuted} />
+                <Text variant="bodySm" color="textMuted" style={{ flex: 1 }}>
+                  {WEB_PROBLEM_TEXT[webProblem]} The choices below are saved to your account and also apply in the Android app.
+                </Text>
+              </View>
+            </Card>
+          ) : perm === "granted" ? (
             <Card variant="alt" padding={12}>
               <View style={styles.permRow}>
                 <Ionicons name="checkmark-circle" size={20} color={colors.gain} />
@@ -135,11 +153,13 @@ export default function NotificationsScreen() {
                 <View style={{ flex: 1 }}>
                   <Text variant="title">Notifications are blocked</Text>
                   <Text variant="bodySm" color="textMuted">
-                    Allow notifications for Be IPO Ready in system settings to receive alerts.
+                    {Platform.OS === "web"
+                      ? "Allow notifications for app.beipoready.com in your browser: tap the icon next to the address, then Notifications → Allow."
+                      : "Allow notifications for Be IPO Ready in system settings to receive alerts."}
                   </Text>
                 </View>
               </View>
-              <Button title="Open settings" size="sm" icon="settings-outline" style={{ marginTop: 12 }} onPress={() => Linking.openSettings().catch(() => undefined)} />
+              {Platform.OS === "web" ? null : <Button title="Open settings" size="sm" icon="settings-outline" style={{ marginTop: 12 }} onPress={() => Linking.openSettings().catch(() => undefined)} />}
             </Card>
           ) : perm === "undetermined" ? (
             <Card variant="primary">
@@ -170,7 +190,7 @@ export default function NotificationsScreen() {
             <Section title="Scope">
               <Card padding={0}>
                 <View style={{ paddingHorizontal: 14 }}>
-                  <PrefRow title="Only watchlist IPOs" body="When on, every alert below is sent only for IPOs you've starred. GMP alerts are always watchlist-only." value={prefs.only_watchlist} onChange={(v) => set("only_watchlist", v)} last />
+                  <PrefRow title="Only watchlist IPOs" body="When on, every alert below is sent only for IPOs you've starred. Expected Premium alerts are always watchlist-only." value={prefs.only_watchlist} onChange={(v) => set("only_watchlist", v)} last />
                 </View>
               </Card>
             </Section>

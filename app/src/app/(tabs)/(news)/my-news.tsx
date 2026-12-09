@@ -1,7 +1,7 @@
 // "My news": choose the topics to follow and whether to be told about new stories on them.
 import { Ionicons } from "@expo/vector-icons";
 import React, { useState } from "react";
-import { ScrollView, StyleSheet, Switch, View } from "react-native";
+import { Platform, ScrollView, StyleSheet, Switch, View } from "react-native";
 
 import { Button, Card, PressableScale, Screen, Text } from "@/components/ui";
 import { EMPTY_PREFS, PrefsError, PREFS_FAILURE_TEXT, toggleTopic, useNewsPrefs, useSaveNewsPrefs, type NewsPrefs } from "@/features/news/prefs";
@@ -10,6 +10,7 @@ import { PageHeader } from "@/features/shell/components/PageHeader";
 import { track } from "@/lib/analytics";
 import { useUserId } from "@/lib/auth/hooks";
 import { registerDeviceForPush, requestPushPermission } from "@/lib/notifications/push";
+import { webPushProblem } from "@/lib/notifications/webPush";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
 export default function MyNewsScreen() {
@@ -41,8 +42,22 @@ export default function MyNewsScreen() {
   const onNotify = async (on: boolean) => {
     if (!on) return void store({ ...draft, notify: false });
     if (draft.topics.length === 0) return setNote({ text: "Choose at least one topic first.", bad: true });
+    const web = Platform.OS === "web";
+    if (web && webPushProblem()) {
+      // This browser cannot get alerts (iPhone outside the installed app, an old browser): keep the choice on the
+      // account, where the Android app, and this browser once it can, use it.
+      await store({ ...draft, notify: true });
+      return setNote({ text: webPushProblem() === "ios-install" ? "Saved. On iPhone, add the app to your Home Screen (Share → Add to Home Screen) to get these alerts." : "Saved. This browser cannot show alerts; the Android app sends them.", bad: false });
+    }
     const allowed = await requestPushPermission();
-    if (!allowed) return setNote({ text: "Notifications are blocked for this app. Turn them on in your phone's settings, then try again.", bad: true });
+    if (!allowed) {
+      return setNote({
+        text: web
+          ? "Notifications are blocked for this site. Tap the icon next to the address, allow Notifications, then try again."
+          : "Notifications are blocked for this app. Turn them on in your phone's settings, then try again.",
+        bad: true,
+      });
+    }
     if (userId) void registerDeviceForPush(userId).catch(() => undefined);
     await store({ ...draft, notify: true });
     track("news_alerts_on", { topics: draft.topics.length });

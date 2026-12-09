@@ -1,6 +1,7 @@
 // Lets the user choose a statements file and reads its bytes. The two native modules are loaded only here and
 // only when asked, so an installed app built before they were added keeps working (it offers typing instead).
 import { fileKind, MAX_FILE_BYTES, type FileKind } from "@/features/business/sheetRead";
+import { isWeb, webPickedBytes } from "@/lib/webFiles";
 
 export interface PickedFile {
   name: string;
@@ -33,7 +34,7 @@ export async function pickStatementsFile(): Promise<PickedFile | null> {
 
   let bytes: Uint8Array;
   try {
-    bytes = new Uint8Array(await new fs.File(asset.uri).arrayBuffer());
+    bytes = isWeb ? await webPickedBytes(asset) : new Uint8Array(await new fs.File(asset.uri).arrayBuffer());
   } catch {
     throw new PickError("The file could not be read. Please try again or type the figures in.");
   }

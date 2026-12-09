@@ -113,7 +113,7 @@ export function buildComparison(items: CompareItem[]): { sections: CompareSectio
     {
       title: "Demand",
       rows: [
-        { label: "GMP", note: "Unofficial grey-market figure", values: items.map(({ ipo }) => (ipo.gmp === null ? "—" : `${inr(ipo.gmp)} (${pct(ipo.gmp_percent)})`)) },
+        { label: "Expected Premium", note: "Unofficial grey-market figure", values: items.map(({ ipo }) => (ipo.gmp === null ? "—" : `${inr(ipo.gmp)} (${pct(ipo.gmp_percent)})`)) },
         { label: "Subscription, total", note: "Times the issue was applied for", values: items.map(({ ipo }) => times(ipo.sub_total)) },
         { label: "Retail", note: "Small investors", values: items.map(({ ipo }) => times(ipo.sub_retail)) },
         { label: "NII", note: "Large individual investors", values: items.map(({ ipo }) => times(ipo.sub_nii)) },

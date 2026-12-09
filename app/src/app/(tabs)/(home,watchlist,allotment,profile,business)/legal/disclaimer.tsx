@@ -12,7 +12,7 @@ export default function DisclaimerScreen() {
         {
           heading: "Information only",
           paragraphs: [
-            "Everything in Be IPO Ready — IPO dates, price bands, subscription figures, grey market premium (GMP), listing data, company financials and notifications — is provided for general information and educational purposes only. It is not investment advice, a recommendation, a solicitation or an offer to buy or sell any security.",
+            "Everything in Be IPO Ready — IPO dates, price bands, subscription figures, Expected Premium, listing data, company financials and notifications — is provided for general information and educational purposes only. It is not investment advice, a recommendation, a solicitation or an offer to buy or sell any security.",
           ],
         },
         {
@@ -20,9 +20,9 @@ export default function DisclaimerScreen() {
           paragraphs: ["Be IPO Ready and its developers are not registered with the Securities and Exchange Board of India (SEBI) as investment advisers, research analysts or intermediaries of any kind. We do not provide personalised financial advice."],
         },
         {
-          heading: "GMP is unofficial",
+          heading: "Expected Premium is unofficial",
           paragraphs: [
-            "Grey market premium, Kostak and subject-to-sauda rates come from informal, unregulated markets. They are indicative only, may be inaccurate or manipulated, and do not predict the listing price. SEBI does not recognise the grey market.",
+            "Expected Premium, Kostak and subject-to-sauda rates come from informal, unregulated markets. They are indicative only, may be inaccurate or manipulated, and do not predict the listing price. SEBI does not recognise the grey market.",
           ],
         },
         {
@@ -47,7 +47,7 @@ export default function DisclaimerScreen() {
         },
         {
           heading: "Data attribution",
-          paragraphs: ["IPO, GMP, subscription and company data is provided by IPO Guru (ipoguru.in). Logos and trademarks belong to their respective owners."],
+          paragraphs: ["IPO, Expected Premium, subscription and company data is provided by IPO Guru (ipoguru.in). Logos and trademarks belong to their respective owners."],
         },
       ]}
       links={[{ label: "Data by IPO Guru", url: env.links.dataAttribution }]}

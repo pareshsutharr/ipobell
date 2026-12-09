@@ -15,7 +15,8 @@ function sourceFiles(dir: string): string[] {
     return /\.tsx?$/.test(e.name) ? [full] : [];
   });
 }
-const files = sourceFiles(SRC).map((f) => ({ file: path.relative(SRC, f), text: fs.readFileSync(f, "utf8") }));
+// Always "/" between folders, so the expected paths below match on Windows too.
+const files = sourceFiles(SRC).map((f) => ({ file: path.relative(SRC, f).split(path.sep).join("/"), text: fs.readFileSync(f, "utf8") }));
 const read = (rel: string) => fs.readFileSync(path.join(SRC, rel), "utf8");
 
 describe("house view disclaimer", () => {
@@ -69,7 +70,7 @@ describe("privacy policy and welcome screen", () => {
   const privacy = read("app/(tabs)/(home,watchlist,allotment,profile,business)/legal/privacy.tsx");
 
   it("discloses each kind of data the app really collects", () => {
-    for (const topic of [/usage events/i, /searches/i, /PAN numbers/i, /registrar/i, /Business enquiries/i, /Error reports/i, /Push token/i, /18 months/, /90 days/, /Questions you ask about an offer document/, /Google Gemini/, /one year/]) {
+    for (const topic of [/usage events/i, /searches/i, /PAN numbers/i, /registrar/i, /Business enquiries/i, /Error reports/i, /Push token/i, /18 months/, /90 days/, /Questions you ask in the IPO chat/, /Google Gemini/, /one year/]) {
       expect(privacy).toMatch(topic);
     }
   });

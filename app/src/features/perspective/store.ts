@@ -69,11 +69,17 @@ export const usePerspective = create<PerspectiveState>((set, get) => ({
 
   reset: async () => {
     set({ role: null, perspective: "investor" });
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      await (require("@/features/business/reminder") as typeof import("@/features/business/reminder")).turnReminderOff();
+    } catch {
+      // no reminder to remove, or notifications are not available
+    }
     await AsyncStorage.multiRemove([ROLE_KEY, PERSPECTIVE_KEY]).catch(() => undefined);
   },
 }));
 
 export const ROLE_COPY: Record<UserRole, { title: string; short: string; body: string }> = {
-  investor: { title: "I invest in IPOs", short: "Investor", body: "Live IPO list, GMP, subscription, allotment status and alerts for the dates that matter." },
+  investor: { title: "I invest in IPOs", short: "Investor", body: "Live IPO list, Expected Premium, subscription, allotment status and alerts for the dates that matter." },
   business: { title: "I own or run a business", short: "Business owner", body: "Learn how companies like yours got listed, check your IPO readiness and talk to the advisors." },
 };

@@ -59,7 +59,7 @@ export default function AlertsScreen() {
     <EmptyState
       icon="notifications-outline"
       title="No notifications yet"
-      message="Alerts for IPO dates, allotment, listing, GMP and news from the last 30 days will show here."
+      message="Alerts for IPO dates, allotment, listing, Expected Premium and news from the last 30 days will show here."
       actionLabel="Choose your alerts"
       onAction={() => router.push("/notifications")}
     />

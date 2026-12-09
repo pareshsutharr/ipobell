@@ -14,13 +14,13 @@ export default function AboutScreen() {
       blocks={[
         {
           paragraphs: [
-            "Be IPO Ready is a single place to follow every Mainboard and SME IPO in India — the calendar, price band and lot size, live subscription by category, grey market premium with history, anchor investors, company financials, documents and listing performance.",
-            "The bell is the point: we remind you on the days that matter — when an issue opens, closes, when allotment is out, when refunds and demat credit happen and when it lists — plus subscription milestones and GMP moves for the IPOs you watch.",
+            "Be IPO Ready is a single place to follow every Mainboard and SME IPO in India — the calendar, price band and lot size, live subscription by category, Expected Premium with history, anchor investors, company financials, documents and listing performance.",
+            "The bell is the point: we remind you on the days that matter — when an issue opens, closes, when allotment is out, when refunds and demat credit happen and when it lists — plus subscription milestones and Expected Premium moves for the IPOs you watch.",
           ],
         },
         {
           heading: "Data source",
-          paragraphs: ["IPO, GMP, subscription and company data is provided by IPO Guru (ipoguru.in) and refreshed every few minutes during market hours. Listing prices and current market prices come from exchange data via the same source."],
+          paragraphs: ["IPO, Expected Premium, subscription and company data is provided by IPO Guru (ipoguru.in) and refreshed every few minutes during market hours. Listing prices and current market prices come from exchange data via the same source."],
         },
         {
           heading: "Premium",

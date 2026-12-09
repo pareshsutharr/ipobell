@@ -10,6 +10,14 @@ function required(name: string, value: string | undefined): string {
 export const env = {
   supabaseUrl: required("EXPO_PUBLIC_SUPABASE_URL", process.env.EXPO_PUBLIC_SUPABASE_URL),
   supabaseAnonKey: required("EXPO_PUBLIC_SUPABASE_ANON_KEY", process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY),
+  /** Push in the web app (Firebase web app "Be IPO Ready Web"). Public values; empty = browser alerts are off. */
+  firebaseWeb: {
+    apiKey: process.env.EXPO_PUBLIC_FIREBASE_WEB_API_KEY ?? "",
+    appId: process.env.EXPO_PUBLIC_FIREBASE_WEB_APP_ID ?? "",
+    senderId: process.env.EXPO_PUBLIC_FIREBASE_SENDER_ID ?? "",
+    projectId: process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID ?? "ipobell",
+    vapidKey: process.env.EXPO_PUBLIC_FIREBASE_VAPID_KEY ?? "",
+  },
   links: {
     website: "https://beipoready.com",
     privacy: "https://beipoready.com/privacy-policy",

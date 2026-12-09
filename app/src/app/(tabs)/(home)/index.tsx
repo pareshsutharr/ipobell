@@ -25,6 +25,7 @@ import type { Board, IpoListItem, IpoStatus } from "@/features/ipos/types";
 import { openExternal } from "@/lib/analytics";
 import { env } from "@/lib/env";
 import { BrandLogo } from "@/features/shell/components/Brand";
+import { InstallAppCard } from "@/features/shell/components/InstallAppCard";
 import { useT } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
@@ -177,6 +178,7 @@ export default function HomeScreen() {
 
   const Header = (
     <View style={{ paddingBottom: spacing.xs, gap: spacing.md }} onLayout={(e) => swipe.note({ headerHeight: e.nativeEvent.layout.height })}>
+      <InstallAppCard />
       {business ? <BusinessBanner /> : <InvestorBanner />}
       {business ? <LatestInsights /> : null}
       <PromotedBlock lists={[open.data, upcoming.data]} onWatchlistLimit={onWatchlistLimit} />

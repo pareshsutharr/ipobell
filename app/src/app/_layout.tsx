@@ -1,3 +1,5 @@
+// First: the web app's fixes (dialogs, sharing, column width) must be in place before any screen loads.
+import "@/lib/webShims";
 import { Poppins_400Regular, Poppins_500Medium, Poppins_600SemiBold, Poppins_700Bold, Poppins_800ExtraBold, useFonts } from "@expo-google-fonts/poppins";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import { Stack, useGlobalSearchParams, usePathname } from "expo-router";

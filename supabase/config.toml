@@ -35,3 +35,6 @@ verify_jwt = false
 
 [functions.import-registrar-issues]
 verify_jwt = false
+
+[functions.sector-alerts]
+verify_jwt = false

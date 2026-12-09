@@ -122,13 +122,19 @@ describe("wiring and wording", () => {
   const read = (...p: string[]) => fs.readFileSync(path.join(__dirname, "..", ...p), "utf8");
   const screen = read("features", "news", "NewsView.tsx");
 
-  it("is a bottom tab, second after IPOs, and also opens from Get Listed on the owner's sector", () => {
+  it("is a bottom tab, and also opens from Get Listed on the owner's sector", () => {
     const tabs = read("app", "(tabs)", "_layout.tsx");
-    const order = [...tabs.matchAll(/name="\(([a-z]+)\)"/g)].map((m) => m[1]);
-    expect(order).toEqual(["home", "news", "watchlist", "allotment", "business", "profile"]);
-    // the watchlist is still a screen but has no button in the bar, so five buttons show
-    expect(tabs).toMatch(/name="\(watchlist\)"[\s\S]{0,500}href: null/);
-    expect([...tabs.matchAll(/tabBarIcon:/g)]).toHaveLength(5);
+    const order = (name: string) => [...(new RegExp(`${name} = \\[([^\\]]*)\\]`).exec(tabs)?.[1] ?? "").matchAll(/\(([a-z]+)\)/g)].map((m) => m[1]);
+    // an investor: IPOs first, News second, no My Business button
+    expect(order("INVESTOR_ORDER")).toEqual(["home", "news", "watchlist", "allotment", "business", "mybusiness", "profile"]);
+    // a business owner: their business first, no Allotment button
+    expect(order("BUSINESS_ORDER")).toEqual(["mybusiness", "business", "home", "news", "watchlist", "allotment", "profile"]);
+    // the watchlist never has a button; the other two are hidden for one side each, so five buttons show
+    expect(tabs).toMatch(/name="\(watchlist\)"[\s\S]{0,200}href: null/);
+    expect(tabs).toContain("...(business ? {} : { href: null })");
+    // Allotment: only the button is hidden for an owner (href: null would also break links into the shared pages)
+    expect(tabs).toContain('...(business ? { tabBarButton: () => null, tabBarItemStyle: { display: "none" } } : {})');
+    expect([...tabs.matchAll(/tabBarIcon:/g)]).toHaveLength(6);
     expect(tabs).toContain('title: t("tabs.news")');
     expect(read("app", "(tabs)", "(news)", "headlines.tsx")).toContain("<NewsView asTab />");
     expect(read("app", "(tabs)", "(business)", "business.tsx")).toContain('pathname: "/news"');

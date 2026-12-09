@@ -148,7 +148,7 @@ describe("choosing and the result screen", () => {
     expect(note("P/E ratio")).toBe("Price for each rupee of yearly profit");
     expect(note("Subscription, total")).toBe("Times the issue was applied for");
     expect(note("RoCE")).toBe("Profit on all money used");
-    expect(note("GMP")).toBe("Unofficial grey-market figure");
+    expect(note("Expected Premium")).toBe("Unofficial grey-market figure");
     for (const row of c.sections.flatMap((s) => s.rows)) if (row.note) expect(row.note).not.toMatch(/\b(best|better|winner|buy|avoid|recommend|good|bad)\b/i);
   });
 

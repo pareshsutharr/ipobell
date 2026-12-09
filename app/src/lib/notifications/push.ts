@@ -1,6 +1,7 @@
 // FCM device registration + tap handling (deep links into the app).
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Application from "expo-application";
+import Constants from "expo-constants";
 import * as Device from "expo-device";
 import { router, type Href } from "expo-router";
 import { useEffect, useRef } from "react";
@@ -9,6 +10,7 @@ import { Platform } from "react-native";
 import { useAuth } from "@/lib/auth/store";
 import { setupNotificationChannels } from "@/lib/notifications/channels";
 import { Notifications } from "@/lib/notifications/native";
+import { onWebPushOpen, webDeviceName, webPermission, webPushToken, webRequestPermission } from "@/lib/notifications/webPush";
 import { supabase } from "@/lib/supabase";
 import { palette } from "@/lib/theme/tokens";
 
@@ -24,7 +26,10 @@ Notifications.setNotificationHandler({
   }),
 });
 
+const isWeb = Platform.OS === "web";
+
 export async function getPushPermissionStatus(): Promise<"granted" | "denied" | "undetermined"> {
+  if (isWeb) return webPermission();
   const p = await Notifications.getPermissionsAsync();
   if (p.granted) return "granted";
   if (p.status === "denied" && !p.canAskAgain) return "denied";
@@ -33,6 +38,7 @@ export async function getPushPermissionStatus(): Promise<"granted" | "denied" | 
 
 /** Android 13+ shows the system prompt only after at least one channel exists. */
 export async function requestPushPermission(): Promise<boolean> {
+  if (isWeb) return webRequestPermission();
   await setupNotificationChannels(palette.gold);
   const p = await Notifications.requestPermissionsAsync();
   return p.granted;
@@ -57,14 +63,24 @@ export function registerDeviceForPush(userId: string, opts: { force?: boolean; t
 }
 
 async function doRegister(userId: string, opts: { force?: boolean; token?: string }): Promise<string | null> {
-  // iOS simulators cannot get a push token; Android emulators with Google Play services can.
-  if (!Device.isDevice && Platform.OS === "ios") return null;
-  const perm = await Notifications.getPermissionsAsync();
-  if (!perm.granted) return null;
-  await setupNotificationChannels(palette.gold);
-
   let token = opts.token ?? null;
-  if (!token) {
+  if (isWeb) {
+    // The web app: a Firebase token for this browser (null when alerts are not allowed or not possible here).
+    try {
+      token = await webPushToken();
+    } catch (e) {
+      console.warn("web push token failed", e);
+      return null;
+    }
+  } else {
+    // iOS simulators cannot get a push token; Android emulators with Google Play services can.
+    if (!Device.isDevice && Platform.OS === "ios") return null;
+    const perm = await Notifications.getPermissionsAsync();
+    if (!perm.granted) return null;
+    await setupNotificationChannels(palette.gold);
+  }
+
+  if (!token && !isWeb) {
     try {
       token = (await Notifications.getDevicePushTokenAsync()).data as string;
     } catch (e) {
@@ -86,8 +102,8 @@ async function doRegister(userId: string, opts: { force?: boolean; token?: strin
       user_id: userId,
       fcm_token: token,
       platform: Platform.OS,
-      device_name: `${Device.manufacturer ?? ""} ${Device.modelName ?? ""}`.trim() || null,
-      app_version: Application.nativeApplicationVersion ?? null,
+      device_name: isWeb ? webDeviceName() : `${Device.manufacturer ?? ""} ${Device.modelName ?? ""}`.trim() || null,
+      app_version: isWeb ? (Constants.expoConfig?.version ?? null) : (Application.nativeApplicationVersion ?? null),
       last_seen_at: new Date().toISOString(),
     },
     { onConflict: "fcm_token" },
@@ -107,6 +123,10 @@ async function doRegister(userId: string, opts: { force?: boolean; token?: strin
 /** Translate a push payload (see supabase/functions/_shared/notify.ts) into an in-app route. */
 export function routeForNotificationData(data: Record<string, unknown> | undefined | null): Href | null {
   if (!data) return null;
+  // the monthly reminder set on this phone
+  if (data.type === "kpi_reminder") return "/my-business" as Href;
+  // "An IPO in your sector" opens the comparison, not the IPO, with the sector already chosen.
+  if (data.type === "sector_ipo" && typeof data.sector === "string" && data.sector) return { pathname: "/business/peers", params: { sector: data.sector } } as Href;
   const slug = typeof data.slug === "string" && data.slug ? data.slug : null;
   if (slug) return { pathname: "/ipo/[slug]", params: { slug } } as Href;
   const type = typeof data.type === "string" ? data.type : "";
@@ -137,7 +157,11 @@ export function routeForNotificationData(data: Record<string, unknown> | undefin
 function handleResponse(response: import("expo-notifications").NotificationResponse | null) {
   if (!response) return;
   const content = response.notification.request.content;
-  const data = (content.data ?? {}) as Record<string, unknown>;
+  openFromNotification((content.data ?? {}) as Record<string, unknown>);
+}
+
+/** A tapped notification (phone or browser): log it and open its screen. */
+function openFromNotification(data: Record<string, unknown>) {
   const href = routeForNotificationData(data);
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   (require("@/lib/analytics") as typeof import("@/lib/analytics")).track("push_open", { type: typeof data.type === "string" ? data.type : undefined, slug: typeof data.slug === "string" ? data.slug : undefined });
@@ -166,6 +190,8 @@ export function usePushNotifications() {
   }, [user?.id]);
 
   useEffect(() => {
+    // Web app: taps come from the service worker (public/sw.js), not from expo-notifications.
+    if (isWeb) return onWebPushOpen(openFromNotification);
     const sub = Notifications.addNotificationResponseReceivedListener(handleResponse);
     if (!handledInitial.current) {
       handledInitial.current = true;

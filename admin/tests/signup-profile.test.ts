@@ -30,7 +30,7 @@ test("a business owner's row", () => {
 
 test("an investor's row, and a person who answered both ways", () => {
   const r = readSignup({ id: "u2", role: "investor", is_anonymous: true, onboarding: { investor: { experience: "regular", boards: "sme", interests: ["gmp", "allotment", "unknown"] }, business: { business_role: "cfo" } } });
-  assert.deepEqual(r.investor, { experience: "Apply regularly", boards: "SME IPOs", interests: ["GMP", "Allotment status"] });
+  assert.deepEqual(r.investor, { experience: "Apply regularly", boards: "SME IPOs", interests: ["Expected Premium", "Allotment status"] });
   assert.deepEqual(r.business, { role: "CFO / Finance head", sector: null, revenue: null, timeline: null, wantsCall: false });
   assert.equal(r.isGuest, true);
 });

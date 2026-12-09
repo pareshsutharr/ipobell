@@ -132,7 +132,7 @@ describe("the flow", () => {
     expect(choose).toContain("if (!answered?.done) {");
     const screen = read("app", "onboarding.tsx");
     expect(screen).toContain('accessibilityLabel="Skip for now"');
-    expect(screen).toContain('router.replace(role === "business" ? "/business" : "/");');
+    expect(screen).toContain('router.replace(role === "business" ? "/my-business" : "/");');
     expect(read("app", "_layout.tsx")).toContain('<Stack.Screen name="onboarding" />');
   });
 
