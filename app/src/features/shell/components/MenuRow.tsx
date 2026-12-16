@@ -15,10 +15,12 @@ interface MenuRowProps {
   tone?: "default" | "danger" | "primary";
   last?: boolean;
   external?: boolean;
+  /** Drawn in place of the icon (e.g. a brand mark). */
+  leading?: React.ReactNode;
 }
 
 /** Settings-style row: icon, title, optional subtitle, chevron / custom right slot. */
-export function MenuRow({ icon, title, subtitle, onPress, right, tone = "default", last, external }: MenuRowProps) {
+export function MenuRow({ icon, title, subtitle, onPress, right, tone = "default", last, external, leading }: MenuRowProps) {
   const { colors } = useTheme();
   const fg = tone === "danger" ? colors.loss : tone === "primary" ? colors.primary : colors.text;
   const iconBg = tone === "danger" ? colors.lossSoft : tone === "primary" ? colors.primarySoft : colors.surfaceAlt;
@@ -30,9 +32,11 @@ export function MenuRow({ icon, title, subtitle, onPress, right, tone = "default
       accessibilityRole={onPress ? "button" : undefined}
       style={[styles.row, !last && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }]}
     >
-      <View style={[styles.icon, { backgroundColor: iconBg }]}>
-        <Ionicons name={icon} size={18} color={tone === "default" ? colors.textMuted : fg} />
-      </View>
+      {leading ?? (
+        <View style={[styles.icon, { backgroundColor: iconBg }]}>
+          <Ionicons name={icon} size={18} color={tone === "default" ? colors.textMuted : fg} />
+        </View>
+      )}
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text variant="title" color={fg} numberOfLines={1}>
           {title}

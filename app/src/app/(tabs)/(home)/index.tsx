@@ -10,7 +10,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Disclaimer, EmptyState, ErrorState, FilterChip, GradientFill, IconButton, ListSkeleton, PressableScale, SegmentedControl, Text } from "@/components/ui";
 import { useUnreadAlerts } from "@/features/alerts/hooks";
-import { AiButton } from "@/features/assistant/AiButton";
 import { BusinessPromo } from "@/features/business/components/BusinessPromo";
 import { BusinessBanner } from "@/features/business/components/BusinessBanner";
 import { LatestInsights } from "@/features/insights/components/LatestInsights";
@@ -307,12 +306,8 @@ export default function HomeScreen() {
             </View>
           </View>
         </View>
-        {/* Investor | Business, with the AI assistant in a square on the right */}
-        <View style={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.lg, flexDirection: "row", alignItems: "center", gap: 10 }}>
-          <View style={{ flex: 1 }}>
-            <PerspectiveSwitch />
-          </View>
-          <AiButton height={46} />
+        <View style={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.lg }}>
+          <PerspectiveSwitch />
         </View>
       </View>
       <View ref={area} style={{ flex: 1 }} onLayout={() => area.current?.measureInWindow((_x, y) => swipe.note({ top: y }))} {...swipe.handlers}>

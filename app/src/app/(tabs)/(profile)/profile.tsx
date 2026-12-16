@@ -9,6 +9,7 @@ import { Button, Card, PressableScale, Screen, Text } from "@/components/ui";
 import { usePans } from "@/features/applications/hooks";
 import { useWatchlist } from "@/features/watchlist/hooks";
 import { BrandLogo } from "@/features/shell/components/Brand";
+import { AiBrandMark } from "@/features/assistant/AiButton";
 import { MenuRow } from "@/features/shell/components/MenuRow";
 import { Avatar } from "@/features/profile/Avatar";
 import { PageHeader } from "@/features/shell/components/PageHeader";
@@ -134,6 +135,7 @@ export default function ProfileScreen() {
         </Card>
 
         <Card padding={0}>
+          <MenuRow icon="sparkles-outline" leading={<AiBrandMark size={34} />} title={t("assistant.home.title")} subtitle={t("assistant.home.sub")} onPress={() => router.push("/assistant")} />
           <MenuRow
             icon="create-outline"
             title={t("shell.profile.yourDetails")}
