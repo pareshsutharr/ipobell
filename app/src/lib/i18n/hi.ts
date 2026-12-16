@@ -9,6 +9,7 @@ import { newsHi } from "./areas/news";
 import { businessToolsHi } from "./areas/businessTools";
 import { myBusinessHi } from "./areas/myBusiness";
 import { assistantHi } from "./areas/assistant";
+import { setupHi } from "./areas/setup";
 
 
 export const hi: Partial<Record<TranslationKey, string>> = {
@@ -20,6 +21,7 @@ export const hi: Partial<Record<TranslationKey, string>> = {
   ...businessToolsHi,
   ...myBusinessHi,
   ...assistantHi,
+  ...setupHi,
 
   "tabs.ipos": "आईपीओ",
   "tabs.news": "समाचार",

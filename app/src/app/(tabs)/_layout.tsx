@@ -5,6 +5,8 @@ import { Platform, StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { startsOnBusiness } from "@/features/business/startScreen";
+import { takeBrief } from "@/features/onboarding/brief";
+import { readSaved } from "@/features/onboarding/store";
 import { usePerspective } from "@/features/perspective/store";
 import { useAuth } from "@/lib/auth/store";
 import { useT } from "@/lib/i18n";
@@ -40,6 +42,15 @@ export default function TabsLayout() {
   useEffect(() => {
     if (!ready || openedOnce) return;
     openedOnce = true;
+    // The morning brief, once a day, over whatever screen the app opens on. Only after the setup was done or skipped,
+    // and only when the app was opened at its start (not from a link to a page).
+    const userId = session?.user.id ?? null;
+    const atStart = pathname === "/" || pathname === "/my-business";
+    if (userId && atStart) {
+      void readSaved(userId, business ? "business" : "investor")
+        .then(async (s) => (s?.done && (await takeBrief(userId)) ? setTimeout(() => router.push("/brief"), 450) : undefined))
+        .catch(() => undefined);
+    }
     if (startsOnBusiness(pathname, perspective, params)) {
       setTimeout(() => router.navigate("/my-business"), 0);
       return;
@@ -52,7 +63,7 @@ export default function TabsLayout() {
       const target = `/(tabs)/${business ? "(business)" : "(home)"}${pathname}${window.location.search}`;
       setTimeout(() => router.replace(target as Href), 0);
     }
-  }, [ready, pathname, perspective, params, segments, business]);
+  }, [ready, pathname, perspective, params, segments, business, session]);
 
   if (authStatus === "loading" || !hydrated) return null;
   if (!session) return <Redirect href="/welcome" />;

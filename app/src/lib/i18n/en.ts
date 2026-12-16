@@ -8,6 +8,7 @@ import { newsEn } from "./areas/news";
 import { businessToolsEn } from "./areas/businessTools";
 import { myBusinessEn } from "./areas/myBusiness";
 import { assistantEn } from "./areas/assistant";
+import { setupEn } from "./areas/setup";
 
 export const en = {
   ...shellEn,
@@ -18,6 +19,7 @@ export const en = {
   ...businessToolsEn,
   ...myBusinessEn,
   ...assistantEn,
+  ...setupEn,
 
   "tabs.ipos": "IPOs",
   "tabs.news": "News",

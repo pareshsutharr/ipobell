@@ -53,8 +53,8 @@ async function pushToServer(userId: string, role: OnboardingRole, answers: Answe
       if (answers.company_name) basics.company_name = answers.company_name;
       if (answers.city) basics.city = answers.city;
       if (answers.phone) basics.phone = answers.phone;
-      if (answers.name) basics.display_name = answers.name;
     }
+    if (answers.name) basics.display_name = answers.name;
     // each role keeps its own block, so answering as an investor never wipes the business answers
     const current = await supabase.from("profiles").select("onboarding").eq("id", userId).maybeSingle();
     if (current.error) {

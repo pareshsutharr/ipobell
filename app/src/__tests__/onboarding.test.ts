@@ -15,9 +15,9 @@ const read = (...p: string[]) => readFileSync(join(SRC, ...p), "utf8");
 const full = { business_role: "founder", company_name: "Shree Industries Pvt Ltd", city: "Surat", sector: "Textile / Apparel", revenue: "25_100", timeline: "within_12m", name: "Asha Patel", phone: "98765 00000", wants_call: true };
 
 describe("the questions", () => {
-  it("asks a business owner six things and an investor three", () => {
-    expect(BUSINESS_STEPS.map((s) => s.key)).toEqual(["business_role", "company", "sector", "revenue", "timeline", "contact"]);
-    expect(INVESTOR_STEPS.map((s) => s.key)).toEqual(["experience", "boards", "interests"]);
+  it("starts with the name, and ends with industries and alert switches", () => {
+    expect(BUSINESS_STEPS.map((s) => s.key)).toEqual(["name", "business_role", "company", "sector", "follow", "revenue", "timeline", "alerts", "contact"]);
+    expect(INVESTOR_STEPS.map((s) => s.key)).toEqual(["name", "experience", "boards", "interests", "follow", "alerts"]);
     expect(stepsFor("business")).toBe(BUSINESS_STEPS);
     expect(stepsFor("investor")).toBe(INVESTOR_STEPS);
   });
@@ -37,9 +37,22 @@ describe("the questions", () => {
     expect(SECTORS.map((s) => s.value)).toEqual(SECTOR_PE.map((s) => s.sector));
   });
 
-  it("does not ask an investor for a name, phone or any contact detail", () => {
-    for (const s of INVESTOR_STEPS) expect(s.kind === "single" || s.kind === "multi").toBe(true);
+  it("asks an investor only for a name, never a phone or any contact detail", () => {
+    for (const s of INVESTOR_STEPS) expect(["single", "multi", "name", "alerts"]).toContain(s.kind);
     expect(cleanAnswers("investor", { name: "X", phone: "9876500000", experience: "new" })).toEqual({ experience: "new" });
+    expect(cleanAnswers("investor", { name: "Asha", phone: "9876500000", company_name: "Shree" })).toEqual({ name: "Asha" });
+  });
+
+  it("offers a CA as their own role, and other industries without 'Other'", () => {
+    expect(BUSINESS_STEPS.find((s) => s.key === "business_role")!.choices!.map((c) => c.value)).toContain("ca");
+    expect(BUSINESS_STEPS.find((s) => s.key === "follow")!.choices!.map((c) => c.value)).not.toContain("Other");
+  });
+
+  it("keeps only known industries and alert switches", () => {
+    const a = cleanAnswers("business", { follow: ["Renewable Energy", "Moon mining", "Other"], alerts: { news: false, listing: true, junk: true, new_ipo: "yes" } });
+    expect(a.follow).toEqual(["Renewable Energy"]);
+    expect(a.alerts).toEqual({ listing: true, news: false });
+    expect(cleanAnswers("business", { follow: [], alerts: {} })).toEqual({});
   });
 });
 
@@ -71,6 +84,14 @@ describe("answers", () => {
 describe("moving through the steps", () => {
   const step = (key: string) => [...BUSINESS_STEPS, ...INVESTOR_STEPS].find((s) => s.key === key)!;
 
+  it("a name of two letters is needed; industries and alerts can be left as they are", () => {
+    expect(stepProblem(step("name"), {})).toMatch(/name/);
+    expect(stepProblem(step("name"), { name: " A " })).toMatch(/name/);
+    expect(stepProblem(step("name"), { name: "Raj" })).toBeNull();
+    expect(stepProblem(step("follow"), {})).toBeNull();
+    expect(stepProblem(step("alerts"), {})).toBeNull();
+  });
+
   it("a choice is needed to continue", () => {
     expect(stepProblem(step("business_role"), {})).toBe("Choose one to continue.");
     expect(stepProblem(step("business_role"), { business_role: "king" })).toBe("Choose one to continue.");
@@ -93,7 +114,7 @@ describe("moving through the steps", () => {
     expect(stepProblem(step("contact"), { wants_call: true, phone: "9876500000" })).toBeNull();
   });
 
-  it("counts progress without the optional contact step", () => {
+  it("counts progress without the optional steps (name, industries, alerts, contact)", () => {
     expect(progress("business", {})).toEqual({ answered: 0, total: 5, complete: false });
     expect(progress("business", cleanAnswers("business", { business_role: "cfo", company_name: "Shree Industries" }))).toEqual({ answered: 2, total: 5, complete: false });
     expect(progress("business", cleanAnswers("business", { ...full, phone: undefined, wants_call: false }))).toEqual({ answered: 5, total: 5, complete: true });

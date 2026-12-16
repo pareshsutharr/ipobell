@@ -102,6 +102,8 @@ function Shell() {
         <Stack.Screen name="sign-in" />
         <Stack.Screen name="choose-role" options={{ animation: "fade" }} />
         <Stack.Screen name="onboarding" />
+        <Stack.Screen name="setup" options={{ animation: "fade", gestureEnabled: false }} />
+        <Stack.Screen name="brief" options={{ presentation: "fullScreenModal", animation: "slide_from_bottom" }} />
         <Stack.Screen name="auth/callback" options={{ animation: "fade" }} />
         <Stack.Screen name="stories" options={{ presentation: "fullScreenModal", animation: "fade", contentStyle: { backgroundColor: "#000" } }} />
       </Stack>

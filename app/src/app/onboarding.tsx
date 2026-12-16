@@ -1,5 +1,6 @@
 // The short setup after sign-up: one question per screen, a progress bar, back, and "skip for now".
-// Six steps for a business owner, three for an investor. Also opened from Profile to change the answers.
+// Name, role, company and industries, alert switches; then the AI setup screen builds the dashboard from the answers.
+// Also opened from Profile to change the answers.
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
@@ -8,7 +9,8 @@ import Animated, { FadeInRight } from "react-native-reanimated";
 
 import { Button, PressableScale, Screen, Text } from "@/components/ui";
 import { submitLead } from "@/features/business/leads";
-import { cleanAnswers, enquiryMessage, enquiryPayload, stepProblemCode, stepsFor, type Answers, type Choice, type OnboardingRole, type Step } from "@/features/onboarding/questions";
+import { sectorLabel } from "@/features/business/tools";
+import { ALERTS, cleanAnswers, defaultAlerts, enquiryMessage, enquiryPayload, stepProblemCode, stepsFor, type AlertKey, type Answers, type Choice, type OnboardingRole, type Step } from "@/features/onboarding/questions";
 import { readSaved, saveAnswers } from "@/features/onboarding/store";
 import { track } from "@/lib/analytics";
 import { useProfile, useUserId } from "@/lib/auth/hooks";
@@ -20,7 +22,7 @@ type Draft = Record<string, unknown>;
 
 /** A choice's label and hint in the person's language. Sector names are data and stay as they are. */
 function choiceText(step: Step, c: Choice, t: Translate): { label: string; hint?: string } {
-  if (step.key === "sector") return { label: c.label, hint: c.hint };
+  if (step.key === "sector" || step.key === "follow") return { label: sectorLabel(t, c.value), hint: c.hint };
   const base = `shell.onb.choice.${step.key}.${c.value}`;
   return { label: t(base as TranslationKey), hint: c.hint ? t(`${base}.hint` as TranslationKey) : undefined };
 }
@@ -81,6 +83,8 @@ export default function OnboardingScreen() {
     async (answers: Answers, how: "finished" | "skipped") => {
       await saveAnswers(userId, role, answers, true);
       track(how === "finished" ? "onboarding_complete" : "onboarding_skip", { role, step: steps[index]?.key ?? null, answered: Object.keys(answers).length });
+      // Finishing hands over to the AI setup, which switches on the dashboard, news and alerts from the answers.
+      if (how === "finished") return router.replace({ pathname: "/setup", params: { role, ...(editing ? { edit: "1" } : {}) } });
       if (editing) return router.canGoBack() ? router.back() : router.replace("/");
       try {
         await requestPushPermission();
@@ -180,7 +184,27 @@ export default function OnboardingScreen() {
             </Text>
 
             <View style={{ marginTop: 22, gap: 10 }}>
-              {step.kind === "single" || step.kind === "multi" ? <Choices step={step} draft={draft} onPick={pick} /> : null}
+              {step.kind === "name" ? (
+                <TextInput
+                  value={String(draft.name ?? "")}
+                  onChangeText={(v) => set("name", v)}
+                  placeholder={t("shell.onb.namePh")}
+                  placeholderTextColor={colors.textFaint}
+                  style={[inputStyle, styles.bigInput]}
+                  maxLength={80}
+                  autoCapitalize="words"
+                  autoComplete="name"
+                  textContentType="name"
+                  autoFocus={!draft.name}
+                  returnKeyType="next"
+                  onSubmitEditing={() => next()}
+                  accessibilityLabel={t("shell.signIn.yourName")}
+                />
+              ) : null}
+
+              {step.key === "sector" || step.key === "follow" ? <IndustryTiles step={step} draft={draft} onPick={pick} /> : step.kind === "single" || step.kind === "multi" ? <Choices step={step} draft={draft} onPick={pick} /> : null}
+
+              {step.kind === "alerts" ? <AlertSwitches role={role} value={(draft.alerts as Partial<Record<AlertKey, boolean>> | undefined) ?? {}} onChange={(v) => set("alerts", v)} /> : null}
 
               {step.kind === "company" ? (
                 <>
@@ -233,7 +257,7 @@ export default function OnboardingScreen() {
         ) : (
           <View style={[styles.footer, { paddingHorizontal: spacing.xl, borderTopColor: colors.border, backgroundColor: colors.background }]}>
             <Button
-            title={last ? (editing ? t("shell.onb.save") : role === "business" ? t("shell.onb.finishTools") : t("shell.onb.finish")) : t("shell.onb.continue")}
+            title={last ? (editing ? t("shell.onb.save") : role === "business" ? t("shell.onb.finishTools") : t("shell.onb.finish")) : step.key === "follow" && !(Array.isArray(draft.follow) && draft.follow.length) ? t("setup.skipStep") : t("shell.onb.continue")}
             variant="dark"
             size="lg"
             fullWidth
@@ -262,6 +286,112 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
         {label}
       </Text>
       {children}
+    </View>
+  );
+}
+
+const SECTOR_ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
+  "IT / Software Services": "code-slash-outline",
+  "FMCG / Consumer Goods": "cart-outline",
+  "Pharma / Healthcare": "medkit-outline",
+  "Manufacturing / Engineering": "construct-outline",
+  "Infrastructure / EPC": "business-outline",
+  "Textile / Apparel": "shirt-outline",
+  "Financial Services / NBFC": "cash-outline",
+  "Retail / E-commerce": "storefront-outline",
+  "Agro / Food Processing": "leaf-outline",
+  "Renewable Energy": "sunny-outline",
+  "Chemicals / Specialty": "flask-outline",
+  Other: "apps-outline",
+};
+
+/** Industries as a two-column grid of tiles with an icon each: one for the person's own, several for the rest. */
+function IndustryTiles({ step, draft, onPick }: { step: Step; draft: Draft; onPick: (value: string) => void }) {
+  const { colors, radius } = useTheme();
+  const t = useT();
+  const multi = step.kind === "multi";
+  const own = typeof draft.sector === "string" ? draft.sector : null;
+  const choices = (step.choices ?? []).filter((c) => !(multi && c.value === own));
+  const selected = (value: string) => (multi ? Array.isArray(draft[step.key]) && (draft[step.key] as string[]).includes(value) : draft[step.key] === value);
+  const count = multi && Array.isArray(draft[step.key]) ? (draft[step.key] as string[]).length : 0;
+  return (
+    <View style={{ gap: 10 }}>
+      {multi && count ? (
+        <Text variant="caption" color="brand">
+          {t("setup.followCount", { n: count })}
+        </Text>
+      ) : null}
+      <View style={styles.grid} accessibilityRole={multi ? undefined : "radiogroup"}>
+        {choices.map((c) => {
+          const on = selected(c.value);
+          const label = sectorLabel(t, c.value);
+          return (
+            <PressableScale
+              key={c.value}
+              onPress={() => onPick(c.value)}
+              accessibilityRole={multi ? "checkbox" : "radio"}
+              accessibilityState={multi ? { checked: on } : { selected: on }}
+              accessibilityLabel={label}
+              style={[styles.tile, { borderRadius: radius.lg, borderColor: on ? colors.brand : colors.border, backgroundColor: on ? colors.brandSoft : colors.surface }]}
+            >
+              <View style={[styles.tileIcon, { backgroundColor: on ? colors.brand : colors.surfaceAlt }]}>
+                <Ionicons name={SECTOR_ICONS[c.value] ?? "apps-outline"} size={20} color={on ? colors.textOnBrand : colors.text} />
+              </View>
+              <Text variant="label" numberOfLines={2} style={{ lineHeight: 18 }}>
+                {label}
+              </Text>
+              {on ? <Ionicons name="checkmark-circle" size={18} color={colors.brand} style={styles.tileCheck} /> : null}
+            </PressableScale>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+/** One switch per alert, with a quick "all on / all off". */
+function AlertSwitches({ role, value, onChange }: { role: OnboardingRole; value: Partial<Record<AlertKey, boolean>>; onChange: (v: Record<AlertKey, boolean>) => void }) {
+  const { colors, radius } = useTheme();
+  const t = useT();
+  const now = { ...defaultAlerts(role), ...value };
+  const allOn = ALERTS.every((a) => now[a.key]);
+  const setAll = (on: boolean) => onChange(Object.fromEntries(ALERTS.map((a) => [a.key, on])) as Record<AlertKey, boolean>);
+  return (
+    <View style={{ gap: 10 }}>
+      <PressableScale onPress={() => setAll(!allOn)} accessibilityRole="button" style={{ alignSelf: "flex-end", paddingVertical: 4 }}>
+        <Text variant="label" color="brand">
+          {allOn ? t("setup.allOff") : t("setup.allOn")}
+        </Text>
+      </PressableScale>
+      {ALERTS.map((a) => {
+        const on = now[a.key];
+        return (
+          <PressableScale
+            key={a.key}
+            onPress={() => onChange({ ...now, [a.key]: !on })}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: on }}
+            accessibilityLabel={t(`setup.alert.${a.key}` as TranslationKey)}
+            style={[styles.alertRow, { borderRadius: radius.md, borderColor: on ? colors.brand : colors.border, backgroundColor: colors.surface }]}
+          >
+            <View style={[styles.tileIcon, { backgroundColor: on ? colors.brandSoft : colors.surfaceAlt }]}>
+              <Ionicons name={a.icon as keyof typeof Ionicons.glyphMap} size={19} color={on ? colors.brand : colors.textFaint} />
+            </View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text variant="title" numberOfLines={2}>
+                {t(`setup.alert.${a.key}` as TranslationKey)}
+              </Text>
+              <Text variant="caption" color="textMuted" numberOfLines={2}>
+                {t(`setup.alert.${a.key}.hint` as TranslationKey)}
+              </Text>
+            </View>
+            {/* Drawn, not a Switch: the whole row is the button, and a button cannot hold another */}
+            <View style={[styles.toggle, { backgroundColor: on ? colors.brand : colors.borderStrong, alignItems: on ? "flex-end" : "flex-start" }]}>
+              <View style={styles.knob} />
+            </View>
+          </PressableScale>
+        );
+      })}
     </View>
   );
 }
@@ -310,6 +440,14 @@ const styles = StyleSheet.create({
   track: { height: 6, borderRadius: 3, overflow: "hidden" },
   fill: { height: 6, borderRadius: 3 },
   input: { height: 50, borderWidth: 1, paddingHorizontal: 14, fontSize: 16 },
+  bigInput: { height: 58, fontSize: 20 },
+  grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
+  tile: { width: "48%", flexGrow: 1, minHeight: 96, padding: 12, gap: 10, borderWidth: 1 },
+  tileIcon: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
+  tileCheck: { position: "absolute", top: 10, right: 10 },
+  toggle: { width: 46, height: 28, borderRadius: 14, padding: 3, justifyContent: "center" },
+  knob: { width: 22, height: 22, borderRadius: 11, backgroundColor: "#FFFFFF" },
+  alertRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 12, paddingVertical: 12, borderWidth: 1 },
   choice: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 14, paddingVertical: 14, borderWidth: 1, minHeight: 56 },
   consent: { flexDirection: "row", alignItems: "flex-start", gap: 10, padding: 14, borderWidth: 1, marginTop: 4 },
   footer: { paddingTop: 12, paddingBottom: 12, borderTopWidth: StyleSheet.hairlineWidth },
