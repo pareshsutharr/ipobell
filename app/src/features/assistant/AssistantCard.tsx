@@ -7,7 +7,8 @@ import { ScrollView, StyleSheet, View } from "react-native";
 
 import { PressableScale, Text } from "@/components/ui";
 import { GradientFill } from "@/components/ui/GradientFill";
-import { AI_FROM, AI_TO, AiMark } from "@/features/ipos/components/ask/AskParts";
+import { AI_FROM, AI_TO } from "@/features/ipos/components/ask/AskParts";
+import { AiBrandMark } from "./AiButton";
 import { track } from "@/lib/analytics";
 import { useT } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
@@ -30,7 +31,7 @@ export function AssistantCard() {
         <GradientFill from={AI_FROM} to={AI_TO} />
       </View>
       <View style={styles.head}>
-        <AiMark size={34} />
+        <AiBrandMark size={40} />
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text variant="title">{t("assistant.home.title")}</Text>
           <Text variant="caption" color="textMuted" numberOfLines={2}>

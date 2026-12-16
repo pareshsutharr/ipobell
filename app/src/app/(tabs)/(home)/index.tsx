@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Disclaimer, EmptyState, ErrorState, FilterChip, GradientFill, IconButton, ListSkeleton, PressableScale, SegmentedControl, Text } from "@/components/ui";
 import { useUnreadAlerts } from "@/features/alerts/hooks";
+import { AiButton } from "@/features/assistant/AiButton";
 import { AssistantCard } from "@/features/assistant/AssistantCard";
 import { BusinessPromo } from "@/features/business/components/BusinessPromo";
 import { BusinessBanner } from "@/features/business/components/BusinessBanner";
@@ -180,8 +181,8 @@ export default function HomeScreen() {
   const Header = (
     <View style={{ paddingBottom: spacing.xs, gap: spacing.md }} onLayout={(e) => swipe.note({ headerHeight: e.nativeEvent.layout.height })}>
       <InstallAppCard />
-      {business ? <BusinessBanner /> : <InvestorBanner />}
       <AssistantCard />
+      {business ? <BusinessBanner /> : <InvestorBanner />}
       {business ? <LatestInsights /> : null}
       <PromotedBlock lists={[open.data, upcoming.data]} onWatchlistLimit={onWatchlistLimit} />
       <SegmentedControl
@@ -308,8 +309,12 @@ export default function HomeScreen() {
             </View>
           </View>
         </View>
-        <View style={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.lg }}>
-          <PerspectiveSwitch />
+        {/* Investor | Business, with the AI assistant in a square on the right */}
+        <View style={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.lg, flexDirection: "row", alignItems: "center", gap: 10 }}>
+          <View style={{ flex: 1 }}>
+            <PerspectiveSwitch />
+          </View>
+          <AiButton height={46} />
         </View>
       </View>
       <View ref={area} style={{ flex: 1 }} onLayout={() => area.current?.measureInWindow((_x, y) => swipe.note({ top: y }))} {...swipe.handlers}>

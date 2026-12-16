@@ -480,6 +480,6 @@ const styles = StyleSheet.create({
   tray: { borderRadius: 32, padding: 6 },
   inputRow: { flexDirection: "row", alignItems: "flex-end", gap: 8, borderRadius: 28, borderWidth: StyleSheet.hairlineWidth, paddingLeft: 18, paddingRight: 5, paddingVertical: 5 },
   // no focus box around the field on the web (the tray already shows where to type)
-  input: { flex: 1, minHeight: 44, maxHeight: 120, paddingVertical: 11, fontSize: 16, ...(Platform.OS === "web" ? ({ outlineWidth: 0 } as object) : {}) },
+  input: { flex: 1, minHeight: 44, maxHeight: 120, paddingVertical: 11, fontSize: 16, ...(Platform.OS === "web" ? ({ outlineWidth: 0, outlineStyle: "none", boxShadow: "none" } as object) : {}) },
   send: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
 });

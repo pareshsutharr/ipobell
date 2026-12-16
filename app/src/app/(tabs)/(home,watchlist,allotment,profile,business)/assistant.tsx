@@ -10,6 +10,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Platform, ScrollView, StyleSheet, TextInput, View } from "react-native";
 
 import { Button, PressableScale, Screen, Text } from "@/components/ui";
+import { AiBrandMark } from "@/features/assistant/AiButton";
 import { askAssistant } from "@/features/assistant/api";
 import { ASSISTANT_MAX_QUESTION, checkAssistantQuestion, historyFor, STARTERS, type AssistantMessage } from "@/features/assistant/assistant";
 import { AskError } from "@/features/ipos/api";
@@ -112,7 +113,7 @@ export default function AssistantScreen() {
           <Ionicons name="arrow-back" size={22} color={colors.text} />
         </PressableScale>
         <View style={styles.headerMid}>
-          <AiMark size={34} />
+          <AiBrandMark size={36} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text variant="title" numberOfLines={1}>
               {t("assistant.title")}
@@ -136,7 +137,7 @@ export default function AssistantScreen() {
         <ScrollView ref={scroll} contentContainerStyle={{ flexGrow: 1, paddingHorizontal: spacing.lg, paddingBottom: spacing.lg, gap: 16 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           {messages.length === 0 ? (
             <View style={{ gap: 14, paddingTop: 24 }}>
-              <AiMark size={44} />
+              <AiBrandMark size={52} />
               <Text variant="display" style={styles.hi}>
                 {t("assistant.welcome")}
               </Text>
@@ -302,6 +303,6 @@ const styles = StyleSheet.create({
   tray: { borderRadius: 32, padding: 6 },
   inputRow: { flexDirection: "row", alignItems: "flex-end", gap: 8, borderRadius: 28, borderWidth: StyleSheet.hairlineWidth, paddingLeft: 18, paddingRight: 5, paddingVertical: 5 },
   // no focus box around the field on the web (the tray already shows where to type)
-  input: { flex: 1, minHeight: 44, maxHeight: 120, paddingVertical: 11, fontSize: 16, ...(Platform.OS === "web" ? ({ outlineWidth: 0 } as object) : {}) },
+  input: { flex: 1, minHeight: 44, maxHeight: 120, paddingVertical: 11, fontSize: 16, ...(Platform.OS === "web" ? ({ outlineWidth: 0, outlineStyle: "none", boxShadow: "none" } as object) : {}) },
   send: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
 });
