@@ -1,6 +1,7 @@
 // How the owner's figure sits against a typical range. The range comes from the team (admin panel) or, until the
 // team publishes one, from a temporary figure taken from a public source. Pure.
-import { formatKpi, KPI_SETS, type Kpi } from "@/features/business/kpi";
+import { englishT, formatKpi, KPI_SETS, type Kpi } from "@/features/business/kpi";
+import type { Translate } from "@/lib/i18n";
 
 export interface Benchmark {
   industry: string;
@@ -47,12 +48,17 @@ export interface Comparison {
   range: string;
 }
 
-export function compare(value: number, b: Pick<Benchmark, "low" | "high">, kpi: Pick<Kpi, "unit" | "better">): Comparison {
+export function compare(value: number, b: Pick<Benchmark, "low" | "high">, kpi: Pick<Kpi, "unit" | "better">, t: Translate = englishT): Comparison {
   const position = value < b.low ? "below" : value > b.high ? "above" : "within";
   const good = position === "within" || !kpi.better ? null : (position === "above") === (kpi.better === "up");
-  const range = b.low === b.high ? formatKpi(b.low, kpi.unit) : `${formatKpi(b.low, kpi.unit)} to ${formatKpi(b.high, kpi.unit)}`;
+  const range = b.low === b.high ? formatKpi(b.low, kpi.unit) : t("myBusiness.bench.range", { low: formatKpi(b.low, kpi.unit), high: formatKpi(b.high, kpi.unit) });
   const single = b.low === b.high;
-  const text = position === "within" ? (single ? "Same as the benchmark" : "Within the typical range") : `${position === "below" ? "Below" : "Above"} the ${single ? "benchmark" : "typical range"}`;
+  const text =
+    position === "within"
+      ? t(single ? "myBusiness.bench.same" : "myBusiness.bench.within")
+      : position === "below"
+        ? t(single ? "myBusiness.bench.belowOne" : "myBusiness.bench.belowRange")
+        : t(single ? "myBusiness.bench.aboveOne" : "myBusiness.bench.aboveRange");
   return { position, good, text, range };
 }
 

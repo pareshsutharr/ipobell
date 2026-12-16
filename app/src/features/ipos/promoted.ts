@@ -8,11 +8,21 @@
 //  3. The ordinary lists are never reordered or filtered: a promoted IPO keeps its normal place there, unlabelled,
 //     because that place was not paid for.
 //  4. Promotion never changes any number, the data score, a comparison or a search result.
+import { english } from "@/features/ipos/countdownText";
 import type { IpoListItem } from "@/features/ipos/types";
+import type { Translate } from "@/lib/i18n";
 
 export const PROMOTED_LABEL = "Promoted";
 export const PROMOTED_NOTE = "Promoted means a paid placement. It is not a recommendation, and it does not change how IPOs are ordered or described anywhere else in the app.";
 export const MAX_PROMOTED = 2;
+
+/** The label and the note in the person's language (English: the constants above). */
+export function promotedLabel(t: Translate = english): string {
+  return t("ipoList.promoted.label");
+}
+export function promotedNote(t: Translate = english): string {
+  return t("ipoList.promoted.note");
+}
 
 /** IPO ids returned by public.promoted_ipos(), in the server's order. */
 export function parsePromoted(rows: unknown): string[] {

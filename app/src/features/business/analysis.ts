@@ -1,29 +1,32 @@
 // What the dashboard can tell an owner from their own figures: a short briefing, measures moving the same way for
 // three months, a "what if" on money, and how regularly they keep it up to date. Pure; no advice, no forecasts.
-import { changeOf, formatKpi, KPI_SETS, MONEY, monthLabel, shiftMonth, type Kpi, type Months } from "@/features/business/kpi";
+import { changeOf, englishT, formatKpi, KPI_SETS, MONEY, monthLabel, say, shiftMonth, type Kpi, type Months } from "@/features/business/kpi";
 import { insightsFor, lakhText, moneySummary, targetStatus } from "@/features/business/owner";
+import type { Translate } from "@/lib/i18n";
 
 const valueIn = (kpi: Kpi, months: Months, month: string) => (months[month] ? kpi.value(months[month], months[shiftMonth(month, -1)] ?? null) : null);
 
 /** Two to four plain sentences about the month. */
-export function briefing(industry: string, months: Months, month: string, targets: Record<string, number>): string[] {
+export function briefing(industry: string, months: Months, month: string, targets: Record<string, number>, t: Translate = englishT): string[] {
   const names = MONEY[industry];
   const money = moneySummary(industry, months, month);
+  const income = say(t, names.incomeLabel).toLowerCase();
+  const cost = say(t, names.costLabel).toLowerCase();
   const out: string[] = [];
   if (money.profit !== null && money.income !== null) {
-    const result = money.profit < 0 ? `a loss of ${lakhText(-money.profit)}` : `a profit of ${lakhText(money.profit)}`;
-    const compared = money.profitChange === null || money.profitChange === 0 ? "" : `, ${lakhText(Math.abs(money.profitChange))} ${money.profitChange > 0 ? "better" : "worse"} than ${monthLabel(shiftMonth(month, -1), true)}`;
-    out.push(`In ${monthLabel(month)} you made ${result} on ${names.incomeLabel.toLowerCase()} of ${lakhText(money.income)}${compared}.`);
-  } else out.push(`Add ${names.incomeLabel.toLowerCase()} and ${names.costLabel.toLowerCase()} for ${monthLabel(month)} to see your profit.`);
+    const result = money.profit < 0 ? t("myBusiness.brief.lossOf", { amount: lakhText(-money.profit) }) : t("myBusiness.brief.profitOf", { amount: lakhText(money.profit) });
+    const compared = money.profitChange === null || money.profitChange === 0 ? "" : t(money.profitChange > 0 ? "myBusiness.brief.better" : "myBusiness.brief.worse", { amount: lakhText(Math.abs(money.profitChange)), month: monthLabel(shiftMonth(month, -1), true, t) });
+    out.push(t("myBusiness.brief.made", { month: monthLabel(month, false, t), result, incomeName: income, income: lakhText(money.income), compared }));
+  } else out.push(t("myBusiness.brief.add", { income, cost, month: monthLabel(month, false, t) }));
 
-  const insights = insightsFor(industry, months, month);
+  const insights = insightsFor(industry, months, month, t);
   const good = insights.find((i) => i.good);
   const bad = insights.find((i) => !i.good);
-  if (good) out.push(`Good news: ${good.text}`);
-  if (bad) out.push(`Look at: ${bad.text}`);
+  if (good) out.push(t("myBusiness.brief.good", { text: good.text }));
+  if (bad) out.push(t("myBusiness.brief.look", { text: bad.text }));
 
-  const set = (KPI_SETS[industry]?.kpis ?? []).map((k) => targetStatus(valueIn(k, months, month), targets[k.key], k)).filter((s) => s !== null);
-  if (set.length) out.push(`${set.filter((s) => s.met).length} of your ${set.length} ${set.length === 1 ? "target is" : "targets are"} met.`);
+  const set = (KPI_SETS[industry]?.kpis ?? []).map((k) => targetStatus(valueIn(k, months, month), targets[k.key], k, t)).filter((s) => s !== null);
+  if (set.length) out.push(t(set.length === 1 ? "myBusiness.brief.targetsOne" : "myBusiness.brief.targetsMany", { met: set.filter((s) => s.met).length, n: set.length }));
   return out;
 }
 
@@ -35,7 +38,7 @@ export interface Trend {
 }
 
 /** Measures that moved the same way in each of the last three months: more telling than one month. */
-export function trendsFor(industry: string, months: Months, month: string): Trend[] {
+export function trendsFor(industry: string, months: Months, month: string, t: Translate = englishT): Trend[] {
   const out: Trend[] = [];
   for (const kpi of KPI_SETS[industry]?.kpis ?? []) {
     if (!kpi.better) continue;
@@ -45,9 +48,9 @@ export function trendsFor(industry: string, months: Months, month: string): Tren
     if ((direction !== "up" && direction !== "down") || steps.some((s) => s !== direction)) continue;
     out.push({
       key: kpi.key,
-      label: kpi.label,
+      label: say(t, kpi.label),
       good: direction === kpi.better,
-      text: `${kpi.label} has ${direction === "up" ? "risen" : "fallen"} three months in a row, from ${formatKpi(v[0], kpi.unit)} to ${formatKpi(v[3], kpi.unit)}.`,
+      text: t(direction === "up" ? "myBusiness.trend.up" : "myBusiness.trend.down", { label: say(t, kpi.label), from: formatKpi(v[0], kpi.unit), to: formatKpi(v[3], kpi.unit) }),
     });
   }
   return out.sort((a, b) => Number(a.good) - Number(b.good));

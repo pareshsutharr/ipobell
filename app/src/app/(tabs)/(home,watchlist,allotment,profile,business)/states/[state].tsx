@@ -12,17 +12,14 @@ import { flattenPages, totalOf } from "@/features/ipos/paging";
 import { isNotSetUpError, paramToState, stateLabel } from "@/features/ipos/states";
 import type { IpoListItem, IpoStatus } from "@/features/ipos/types";
 import { PageHeader } from "@/features/shell/components/PageHeader";
+import { useT } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
-const STATUSES: { value: IpoStatus; label: string }[] = [
-  { value: "open", label: "Open" },
-  { value: "upcoming", label: "Upcoming" },
-  { value: "closed", label: "Closed" },
-  { value: "listed", label: "Listed" },
-];
+const STATUSES: IpoStatus[] = ["open", "upcoming", "closed", "listed"];
 
 export default function StateIposScreen() {
   const { colors, spacing } = useTheme();
+  const t = useT();
   const params = useLocalSearchParams<{ state: string }>();
   const state = paramToState(params.state);
   const [status, setStatus] = useState<IpoStatus | null>(null);
@@ -45,12 +42,12 @@ export default function StateIposScreen() {
 
   const Header = (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: spacing.sm }}>
-      <FilterChip label="Last 12 months" icon="time-outline" selected={recent} onPress={() => setRecent(true)} />
-      <FilterChip label="All time" selected={!recent} onPress={() => setRecent(false)} count={mine?.total} />
+      <FilterChip label={t("ipoList.states.last12")} icon="time-outline" selected={recent} onPress={() => setRecent(true)} />
+      <FilterChip label={t("ipoList.states.allTime")} selected={!recent} onPress={() => setRecent(false)} count={mine?.total} />
       <View style={{ width: 1, backgroundColor: colors.border, marginVertical: 6 }} />
-      <FilterChip label="Any status" selected={status === null} onPress={() => setStatus(null)} />
+      <FilterChip label={t("ipoList.states.anyStatus")} selected={status === null} onPress={() => setStatus(null)} />
       {STATUSES.map((s) => (
-        <FilterChip key={s.value} label={s.label} selected={status === s.value} onPress={() => setStatus(s.value)} count={!recent && mine ? mine[s.value] : undefined} />
+        <FilterChip key={s} label={t(`status.${s}`)} selected={status === s} onPress={() => setStatus(s)} count={!recent && mine ? mine[s] : undefined} />
       ))}
     </ScrollView>
   );
@@ -58,10 +55,10 @@ export default function StateIposScreen() {
   const Footer = (
     <View style={{ paddingVertical: spacing.xl, gap: spacing.md }}>
       {isFetchingNextPage ? (
-        <ActivityIndicator color={colors.primary} accessibilityLabel="Loading more IPOs" />
+        <ActivityIndicator color={colors.primary} accessibilityLabel={t("ipoList.home.loadingMore")} />
       ) : !hasNextPage && rows.length > 0 ? (
         <Text variant="caption" color="textFaint" align="center">
-          All {total ?? rows.length} shown
+          {t("ipoList.home.allShown", { n: total ?? rows.length })}
         </Text>
       ) : null}
       <Disclaimer compact />
@@ -78,7 +75,7 @@ export default function StateIposScreen() {
     );
   } else if (list.isError && !list.data) {
     body = isNotSetUpError(list.error) ? (
-      <EmptyState icon="map-outline" title="State-wise view is being set up" message="This view will appear once our servers are updated. Please check back soon." />
+      <EmptyState icon="map-outline" title={t("ipoList.states.setupTitle")} message={t("ipoList.list.setupMsg")} />
     ) : (
       <ErrorState message={list.error instanceof Error ? list.error.message : undefined} onRetry={() => list.refetch()} />
     );
@@ -90,7 +87,7 @@ export default function StateIposScreen() {
         keyExtractor={(item) => item.id}
         ListHeaderComponent={Header}
         ListFooterComponent={Footer}
-        ListEmptyComponent={<EmptyState icon="file-tray-outline" title={status ? `No ${status} IPOs here` : "No IPOs here"} message={status ? "Try another status." : undefined} compact />}
+        ListEmptyComponent={<EmptyState icon="file-tray-outline" title={status ? t(`ipoList.list.empty.${status}`) : t("ipoList.list.emptyAny")} message={status ? t("ipoList.list.tryStatus") : undefined} compact />}
         refreshControl={<RefreshControl refreshing={list.isRefetching && !isFetchingNextPage} onRefresh={() => void list.refetch()} tintColor={colors.primary} colors={[colors.primary]} />}
         onEndReached={loadMore}
         onEndReachedThreshold={0.6}
@@ -102,7 +99,7 @@ export default function StateIposScreen() {
 
   return (
     <Screen>
-      <PageHeader title={stateLabel(state)} subtitle={state ? "IPOs from companies based here" : "IPOs whose state has not been entered yet"} />
+      <PageHeader title={stateLabel(state, t)} subtitle={state ? t("ipoList.states.oneSub") : t("ipoList.states.oneSubUnknown")} />
       <View style={{ flex: 1 }}>{body}</View>
     </Screen>
   );

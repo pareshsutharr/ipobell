@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 
 import { KeyValueRow, Section, Text } from "@/components/ui";
 import type { Ipo } from "@/features/ipos/types";
+import { useT } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
 function BulletList({ items, icon, color }: { items: string[]; icon: "checkmark" | "alert"; color: string }) {
@@ -23,6 +24,7 @@ function BulletList({ items, icon, color }: { items: string[]; icon: "checkmark"
 
 export function AboutSection({ ipo }: { ipo: Ipo }) {
   const { colors } = useTheme();
+  const t = useT();
   const [expanded, setExpanded] = useState(false);
   const hasAbout = Boolean(ipo.about || ipo.description);
   const hasLists = ipo.strengths.length > 0 || ipo.risks.length > 0;
@@ -33,7 +35,7 @@ export function AboutSection({ ipo }: { ipo: Ipo }) {
   return (
     <View>
       {hasAbout ? (
-        <Section title="About the company">
+        <Section title={t("ipoDetail.about.title")}>
           {ipo.description ? (
             <Text variant="body" style={{ marginBottom: ipo.about ? 10 : 0 }}>
               {ipo.description}
@@ -47,7 +49,7 @@ export function AboutSection({ ipo }: { ipo: Ipo }) {
               {ipo.about.length > 320 ? (
                 <Pressable onPress={() => setExpanded((e) => !e)} style={styles.more} accessibilityRole="button">
                   <Text variant="label" color="brand">
-                    {expanded ? "Show less" : "Read more"}
+                    {expanded ? t("ipoDetail.showLess") : t("ipoDetail.readMore")}
                   </Text>
                 </Pressable>
               ) : null}
@@ -57,19 +59,19 @@ export function AboutSection({ ipo }: { ipo: Ipo }) {
       ) : null}
 
       {ipo.strengths.length ? (
-        <Section title="Strengths">
+        <Section title={t("ipoDetail.about.strengths")}>
           <BulletList items={ipo.strengths} icon="checkmark" color={colors.gain} />
         </Section>
       ) : null}
 
       {ipo.risks.length ? (
-        <Section title="Risks">
+        <Section title={t("ipoDetail.about.risks")}>
           <BulletList items={ipo.risks} icon="alert" color={colors.loss} />
         </Section>
       ) : null}
 
       {hasObjectives ? (
-        <Section title="Objects of the issue">
+        <Section title={t("ipoDetail.about.objects")}>
           {ipo.objectives.map((o, i) => (
             <View key={i} style={[styles.objective, i < ipo.objectives.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }]}>
               <Text variant="caption" color="textFaint" numeric style={{ width: 18 }}>
@@ -94,14 +96,14 @@ export function AboutSection({ ipo }: { ipo: Ipo }) {
       ) : null}
 
       {hasPromoters ? (
-        <Section title="Promoters & holding">
+        <Section title={t("ipoDetail.about.promoters")}>
           {ipo.promoters_text ? (
             <Text variant="bodySm" style={{ marginBottom: 6 }}>
               {ipo.promoters_text}
             </Text>
           ) : null}
-          {ipo.pre_issue_holding ? <KeyValueRow label="Pre-issue promoter holding" value={ipo.pre_issue_holding} /> : null}
-          {ipo.post_issue_holding ? <KeyValueRow label="Post-issue promoter holding" value={ipo.post_issue_holding} last /> : null}
+          {ipo.pre_issue_holding ? <KeyValueRow label={t("ipoDetail.about.preHolding")} value={ipo.pre_issue_holding} /> : null}
+          {ipo.post_issue_holding ? <KeyValueRow label={t("ipoDetail.about.postHolding")} value={ipo.post_issue_holding} last /> : null}
           {ipo.holding_pattern_desc ? (
             <Text variant="caption" color="textFaint" style={{ marginTop: 8 }}>
               {ipo.holding_pattern_desc}

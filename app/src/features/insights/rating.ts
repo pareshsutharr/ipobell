@@ -1,5 +1,7 @@
 // The team's star rating on an insight: 1 to 5, entered by hand in the admin panel. Nothing here calculates a
 // rating. Wording is kept to a plain description; it never tells anyone to apply or not to apply.
+import { english } from "@/features/ipos/countdownText";
+import type { Translate, TranslationKey } from "@/lib/i18n";
 
 export type Rating = 1 | 2 | 3 | 4 | 5;
 
@@ -31,8 +33,16 @@ const META: Record<Rating, RatingMeta> = {
   1: { label: "Very weak", solid: "#B91C1C", deep: "#8E1515", ink: "#B91C1C", bright: "#F87171" },
 };
 
-export function ratingMeta(r: Rating): RatingMeta {
-  return META[r];
+const LABEL_KEYS: Record<Rating, TranslationKey> = { 5: "ipoList.rating.5", 4: "ipoList.rating.4", 3: "ipoList.rating.3", 2: "ipoList.rating.2", 1: "ipoList.rating.1" };
+
+/** Colours and label; the label is in the person's language when `t` is given (English otherwise, as in META). */
+export function ratingMeta(r: Rating, t?: Translate): RatingMeta {
+  return t ? { ...META[r], label: t(LABEL_KEYS[r]) } : META[r];
+}
+
+/** "Be IPO Ready rating" in the person's language. */
+export function ratingTitle(t: Translate = english): string {
+  return t("ipoList.rating.title");
 }
 
 /** Five entries, true = a filled star. */
@@ -46,8 +56,8 @@ export function ratingScore(r: Rating): string {
 }
 
 /** What a screen reader says. */
-export function ratingSpoken(r: Rating): string {
-  return `${RATING_TITLE}: ${r} out of ${RATING_MAX} stars, ${META[r].label.toLowerCase()}`;
+export function ratingSpoken(r: Rating, t: Translate = english): string {
+  return t("ipoList.rating.spoken", { title: ratingTitle(t), n: r, max: RATING_MAX, label: ratingMeta(r, t).label.toLowerCase() });
 }
 
 /** Whether the stars may be shown: always in the business view; in the investor view only if the team allowed it. */

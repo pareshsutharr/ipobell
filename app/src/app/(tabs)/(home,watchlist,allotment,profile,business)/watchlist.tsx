@@ -8,24 +8,26 @@ import { EmptyState, ErrorState, IconButton, ListSkeleton, Screen, Text } from "
 import { IpoCard } from "@/features/ipos/components/IpoCard";
 import type { IpoListItem, IpoStatus } from "@/features/ipos/types";
 import { useWatchlist, useWatchlistIpos } from "@/features/watchlist/hooks";
+import { useT, type TranslationKey } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
-const ORDER: { status: IpoStatus; title: string }[] = [
-  { status: "open", title: "Open" },
-  { status: "upcoming", title: "Upcoming" },
-  { status: "closed", title: "Closed · awaiting listing" },
-  { status: "listed", title: "Listed" },
+const ORDER: { status: IpoStatus; title: TranslationKey }[] = [
+  { status: "open", title: "status.open" },
+  { status: "upcoming", title: "status.upcoming" },
+  { status: "closed", title: "shell.watchlist.closedAwaiting" },
+  { status: "listed", title: "status.listed" },
 ];
 
 export default function WatchlistScreen() {
   const { colors, spacing } = useTheme();
+  const t = useT();
   const watchlist = useWatchlist();
   const ipos = useWatchlistIpos();
 
   const sections = useMemo(
     () =>
-      ORDER.map((s) => ({ title: s.title, data: (ipos.data ?? []).filter((i) => i.status === s.status) })).filter((s) => s.data.length > 0),
-    [ipos.data],
+      ORDER.map((s) => ({ title: t(s.title), data: (ipos.data ?? []).filter((i) => i.status === s.status) })).filter((s) => s.data.length > 0),
+    [ipos.data, t],
   );
   const count = watchlist.data?.length ?? 0;
 
@@ -45,9 +47,9 @@ export default function WatchlistScreen() {
     body = (
       <EmptyState
         icon="bookmark-outline"
-        title="Your watchlist is empty"
-        message="Tap the bookmark on any IPO to follow it. Watchlisted IPOs get Expected Premium alerts and can power watchlist-only notifications."
-        actionLabel="Browse IPOs"
+        title={t("shell.watchlist.emptyTitle")}
+        message={t("shell.watchlist.emptyMessage")}
+        actionLabel={t("shell.watchlist.browse")}
         onAction={() => router.navigate("/")}
       />
     );
@@ -80,13 +82,13 @@ export default function WatchlistScreen() {
     <Screen>
       <View style={[styles.header, { paddingHorizontal: spacing.lg }]}>
         {/* The watchlist is a page opened on top of the current tab (from the IPO list or Profile), so it has a way back. */}
-        <IconButton icon="arrow-back" accessibilityLabel="Go back" onPress={() => (router.canGoBack() ? router.back() : router.navigate("/"))} />
+        <IconButton icon="arrow-back" accessibilityLabel={t("shell.common.goBack")} onPress={() => (router.canGoBack() ? router.back() : router.navigate("/"))} />
         <View style={{ flex: 1 }}>
-          <Text variant="h1">Watchlist</Text>
+          <Text variant="h1">{t("tabs.watchlist")}</Text>
           <View style={styles.subRow}>
             <Ionicons name="bookmark" size={12} color={colors.primary} />
             <Text variant="bodySm" color="textMuted" numeric>
-              {`${count} IPO${count === 1 ? "" : "s"}`}
+              {count === 1 ? t("shell.watchlist.oneIpo") : t("shell.profile.watchCount", { n: count })}
             </Text>
           </View>
         </View>

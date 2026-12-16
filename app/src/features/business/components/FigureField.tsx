@@ -6,6 +6,7 @@ import { Text } from "@/components/ui";
 import { Field, NumberField } from "@/features/business/components/Fields";
 import type { KpiInput } from "@/features/business/kpi";
 import { readBack } from "@/features/business/owner";
+import { useT } from "@/lib/i18n";
 
 export interface Typed {
   text: string;
@@ -13,6 +14,7 @@ export interface Typed {
 }
 
 export function FigureField({ input, question, value, typed, onChange, earlier, earlierLabel }: { input: KpiInput; question: string; value: number | null; typed?: Typed; onChange: (t: Typed) => void; earlier?: number; earlierLabel: string }) {
+  const t = useT();
   const echo = readBack(input.unit, value);
   const before = earlier === undefined ? null : readBack(input.unit, earlier)?.text;
   return (
@@ -21,8 +23,8 @@ export function FigureField({ input, question, value, typed, onChange, earlier, 
         value={typed?.text ?? (value !== null ? String(value) : "")}
         onChange={(text, v) => onChange({ text, value: v })}
         prefix={input.unit === "count" ? "" : "₹"}
-        suffix={input.unit === "lakh" ? "lakh" : ""}
-        placeholder={input.unit === "count" ? "Number" : "Amount"}
+        suffix={input.unit === "lakh" ? t("businessTools.common.lakh") : ""}
+        placeholder={input.unit === "count" ? t("businessTools.common.number") : t("businessTools.common.amount")}
       />
       {echo || before ? (
         <View style={{ gap: 2 }}>

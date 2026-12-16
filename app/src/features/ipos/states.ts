@@ -1,7 +1,9 @@
 // State-wise view helpers (pure, unit-tested). State is the state of the company's registered office
 // (public.ipo_directory.state: entered by the team, else read from the registered office address in the data feed);
 // an IPO with neither is "Not specified", never guessed.
+import { english } from "@/features/ipos/countdownText";
 import type { IpoStatus } from "@/features/ipos/types";
+import type { Translate } from "@/lib/i18n";
 
 export const NOT_SPECIFIED = "Not specified";
 /** Route parameter used for the "Not specified" group (a state name can never be this). */
@@ -17,8 +19,9 @@ export interface StateCount {
   listed: number;
 }
 
-export function stateLabel(state: string | null | undefined): string {
-  return state && state.trim() ? state : NOT_SPECIFIED;
+/** The name of a state or sector as stored (never translated), or "Not specified" in the person's language. */
+export function stateLabel(state: string | null | undefined, t: Translate = english): string {
+  return state && state.trim() ? state : t("ipoList.states.notSpecified");
 }
 
 export function stateToParam(state: string | null | undefined): string {
@@ -53,12 +56,12 @@ export function splitStateCounts(rows: StateCount[] | undefined): { states: Stat
 }
 
 /** "3 open · 2 upcoming · 40 listed" — only the non-zero parts, live statuses first. */
-export function statusBreakdown(c: Pick<StateCount, IpoStatus>): string {
+export function statusBreakdown(c: Pick<StateCount, IpoStatus>, t: Translate = english): string {
   const parts: string[] = [];
-  if (c.open) parts.push(`${c.open} open`);
-  if (c.upcoming) parts.push(`${c.upcoming} upcoming`);
-  if (c.closed) parts.push(`${c.closed} closed`);
-  if (c.listed) parts.push(`${c.listed} listed`);
+  if (c.open) parts.push(t("ipoList.states.nOpen", { n: c.open }));
+  if (c.upcoming) parts.push(t("ipoList.states.nUpcoming", { n: c.upcoming }));
+  if (c.closed) parts.push(t("ipoList.states.nClosed", { n: c.closed }));
+  if (c.listed) parts.push(t("ipoList.states.nListed", { n: c.listed }));
   return parts.join(" · ");
 }
 

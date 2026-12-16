@@ -5,8 +5,9 @@ import React from "react";
 import { StyleSheet, View } from "react-native";
 
 import { Text } from "@/components/ui/Text";
-import { RATING_MAX, RATING_TITLE, ratingMeta, ratingScore, ratingSpoken, starFill, type Rating } from "@/features/insights/rating";
-import { HOUSE_VIEW_DISCLAIMER } from "@/features/insights/verdict";
+import { RATING_MAX, ratingMeta, ratingScore, ratingSpoken, ratingTitle, starFill, type Rating } from "@/features/insights/rating";
+import { houseViewDisclaimer } from "@/features/insights/verdict";
+import { useT } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
 export function RatingStars({ rating, size = 14, color, emptyColor, gap = 2 }: { rating: Rating; size?: number; color: string; emptyColor: string; gap?: number }) {
@@ -22,10 +23,11 @@ export function RatingStars({ rating, size = 14, color, emptyColor, gap = 2 }: {
 /** Slim strip for an IPO list row. */
 export function RatingStrip({ rating, style }: { rating: Rating; style?: object }) {
   const { mode, radius } = useTheme();
-  const m = ratingMeta(rating);
+  const t = useT();
+  const m = ratingMeta(rating, t);
   const fg = mode === "dark" ? m.bright : m.ink;
   return (
-    <View accessible accessibilityLabel={ratingSpoken(rating)} style={[styles.strip, { borderRadius: radius.sm, backgroundColor: fg + "1F", borderColor: fg + "40" }, style]}>
+    <View accessible accessibilityLabel={ratingSpoken(rating, t)} style={[styles.strip, { borderRadius: radius.sm, backgroundColor: fg + "1F", borderColor: fg + "40" }, style]}>
       <View style={[styles.stripScore, { backgroundColor: m.solid }]}>
         <Text variant="caption" color="#FFFFFF" weight="bold" numeric style={{ fontSize: 12, lineHeight: 16 }}>
           {rating}.0
@@ -36,7 +38,7 @@ export function RatingStrip({ rating, style }: { rating: Rating; style?: object 
         {m.label}
       </Text>
       <Text variant="caption" color="textFaint" numberOfLines={1} style={{ flex: 1, textAlign: "right", fontSize: 10.5 }}>
-        {RATING_TITLE}
+        {ratingTitle(t)}
       </Text>
     </View>
   );
@@ -45,25 +47,26 @@ export function RatingStrip({ rating, style }: { rating: Rating; style?: object 
 /** The full box on the IPO page. */
 export function RatingBox({ rating, style }: { rating: Rating; style?: object }) {
   const { radius } = useTheme();
-  const m = ratingMeta(rating);
+  const t = useT();
+  const m = ratingMeta(rating, t);
   return (
     <View style={[styles.box, { borderRadius: radius.lg, backgroundColor: m.solid }, style]}>
       {/* two soft circles in the corner, so the box is not a flat block of colour */}
       <View pointerEvents="none" style={[styles.glow, { backgroundColor: "rgba(255,255,255,0.10)", width: 150, height: 150, borderRadius: 75, right: -40, top: -60 }]} />
       <View pointerEvents="none" style={[styles.glow, { backgroundColor: "rgba(255,255,255,0.07)", width: 90, height: 90, borderRadius: 45, right: 50, bottom: -50 }]} />
 
-      <View accessible accessibilityLabel={ratingSpoken(rating)} style={styles.boxRow}>
+      <View accessible accessibilityLabel={ratingSpoken(rating, t)} style={styles.boxRow}>
         <View style={[styles.badge, { backgroundColor: m.deep }]}>
           <Text color="#FFFFFF" weight="bold" numeric style={{ fontSize: 30, lineHeight: 36 }}>
             {rating}
           </Text>
           <Text variant="caption" color="rgba(255,255,255,0.75)" numeric style={{ fontSize: 11, lineHeight: 13 }}>
-            out of {RATING_MAX}
+            {t("ipoList.rating.outOf", { max: RATING_MAX })}
           </Text>
         </View>
         <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
           <Text variant="overline" color="rgba(255,255,255,0.85)">
-            {RATING_TITLE}
+            {ratingTitle(t)}
           </Text>
           <RatingStars rating={rating} size={24} color="#FFD76A" emptyColor="rgba(255,255,255,0.28)" gap={4} />
           <View style={styles.labelRow}>
@@ -79,7 +82,7 @@ export function RatingBox({ rating, style }: { rating: Rating; style?: object })
         </View>
       </View>
       <Text variant="caption" color="rgba(255,255,255,0.78)" style={{ marginTop: 12, fontSize: 11, lineHeight: 15 }}>
-        {HOUSE_VIEW_DISCLAIMER}
+        {houseViewDisclaimer(t)}
       </Text>
     </View>
   );

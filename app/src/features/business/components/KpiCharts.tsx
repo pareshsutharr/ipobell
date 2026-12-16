@@ -8,6 +8,7 @@ import Svg, { Circle, Line, Path, Rect } from "react-native-svg";
 
 import { PressableScale, Text } from "@/components/ui";
 import { formatKpi, monthLabel, type Unit } from "@/features/business/kpi";
+import { useT } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
 export interface Point {
@@ -69,6 +70,7 @@ const CHART_HEIGHT = 150;
 /** Six months of one KPI. Tap a month to read its value. */
 export function TrendChart({ points, unit, selected, onSelect, color }: { points: Point[]; unit: Unit; selected: string; onSelect: (month: string) => void; color?: string }) {
   const { colors } = useTheme();
+  const t = useT();
   const { income } = useMoneyColors();
   const ink = color ?? income;
   const [width, setWidth] = useState(0);
@@ -86,7 +88,7 @@ export function TrendChart({ points, unit, selected, onSelect, color }: { points
         {formatKpi(chosen?.value ?? null, unit)}
         <Text variant="caption" color="textFaint">
           {"  "}
-          {monthLabel(selected)}
+          {monthLabel(selected, false, t)}
         </Text>
       </Text>
       <View style={{ height: CHART_HEIGHT }} onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)}>
@@ -100,7 +102,7 @@ export function TrendChart({ points, unit, selected, onSelect, color }: { points
         ) : null}
         <View style={[StyleSheet.absoluteFill, styles.row]}>
           {points.map((p) => (
-            <PressableScale key={p.month} onPress={() => onSelect(p.month)} accessibilityRole="button" accessibilityLabel={`${monthLabel(p.month)}: ${formatKpi(p.value, unit)}`} style={{ flex: 1, height: CHART_HEIGHT }}>
+            <PressableScale key={p.month} onPress={() => onSelect(p.month)} accessibilityRole="button" accessibilityLabel={`${monthLabel(p.month, false, t)}: ${formatKpi(p.value, unit)}`} style={{ flex: 1, height: CHART_HEIGHT }}>
               <View />
             </PressableScale>
           ))}
@@ -109,7 +111,7 @@ export function TrendChart({ points, unit, selected, onSelect, color }: { points
       <View style={styles.row}>
         {points.map((p) => (
           <Text key={p.month} variant="caption" color={p.month === selected ? "text" : "textFaint"} style={styles.axis}>
-            {monthLabel(p.month, true)}
+            {monthLabel(p.month, true, t)}
           </Text>
         ))}
       </View>
@@ -120,6 +122,7 @@ export function TrendChart({ points, unit, selected, onSelect, color }: { points
 /** Money in against money out, month by month, with the chosen month written out. */
 export function MoneyBars({ months, selected, onSelect, incomeLabel, costLabel }: { months: { month: string; income: number | null; cost: number | null }[]; selected: string; onSelect: (month: string) => void; incomeLabel: string; costLabel: string }) {
   const ink = useMoneyColors();
+  const t = useT();
   const top = Math.max(1, ...months.flatMap((m) => [m.income ?? 0, m.cost ?? 0]));
   const chosen = months.find((m) => m.month === selected);
   const left = chosen && chosen.income !== null && chosen.cost !== null ? chosen.income - chosen.cost : null;
@@ -130,7 +133,7 @@ export function MoneyBars({ months, selected, onSelect, incomeLabel, costLabel }
         {[
           { label: incomeLabel, value: chosen?.income ?? null, color: ink.income },
           { label: costLabel, value: chosen?.cost ?? null, color: ink.cost },
-          { label: "Left over", value: left, color: null },
+          { label: t("myBusiness.chart.leftOver"), value: left, color: null },
         ].map((s) => (
           <View key={s.label} style={{ flex: 1, gap: 2 }}>
             <View style={styles.key}>
@@ -147,13 +150,13 @@ export function MoneyBars({ months, selected, onSelect, incomeLabel, costLabel }
       </View>
       <View style={[styles.row, { alignItems: "flex-end" }]}>
         {months.map((m) => (
-          <PressableScale key={m.month} onPress={() => onSelect(m.month)} accessibilityRole="button" accessibilityLabel={`${monthLabel(m.month)}: ${incomeLabel} ${formatKpi(m.income, "lakh")}, ${costLabel} ${formatKpi(m.cost, "lakh")}`} style={{ flex: 1, alignItems: "center", gap: 4 }}>
+          <PressableScale key={m.month} onPress={() => onSelect(m.month)} accessibilityRole="button" accessibilityLabel={`${monthLabel(m.month, false, t)}: ${incomeLabel} ${formatKpi(m.income, "lakh")}, ${costLabel} ${formatKpi(m.cost, "lakh")}`} style={{ flex: 1, alignItems: "center", gap: 4 }}>
             <View style={[styles.pair, { height: CHART_HEIGHT, opacity: m.month === selected ? 1 : 0.55 }]}>
               {bar(m.income, ink.income)}
               {bar(m.cost, ink.cost)}
             </View>
             <Text variant="caption" color={m.month === selected ? "text" : "textFaint"}>
-              {monthLabel(m.month, true)}
+              {monthLabel(m.month, true, t)}
             </Text>
           </PressableScale>
         ))}

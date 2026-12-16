@@ -19,6 +19,7 @@ import {
 } from "@/features/applications/api";
 import { MAX_FAMILY_PANS, type Relation } from "@/features/applications/family";
 import { useUserId } from "@/lib/auth/hooks";
+import { useT } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
 
 export const FREE_PAN_LIMIT = MAX_FAMILY_PANS;
@@ -92,8 +93,9 @@ export function useConfirmConsent() {
 export function useFamilyCheck() {
   const userId = useUserId();
   const qc = useQueryClient();
+  const t = useT();
   return useMutation({
-    mutationFn: ({ ipoId, panIds }: { ipoId: string; panIds: string[] }) => checkFamily(ipoId, panIds),
+    mutationFn: ({ ipoId, panIds }: { ipoId: string; panIds: string[] }) => checkFamily(ipoId, panIds, t),
     onSettled: () => qc.invalidateQueries({ queryKey: appKeys.applications(userId) }),
   });
 }

@@ -13,6 +13,7 @@ const mockOpen = jest.fn();
 const mockBack = jest.fn();
 const mockTrack = jest.fn();
 
+jest.mock("@react-native-async-storage/async-storage", () => ({ getItem: jest.fn(async () => null), setItem: jest.fn(async () => undefined) })); // the language store
 jest.mock("expo-router", () => ({ router: { back: () => mockBack(), push: jest.fn(), replace: jest.fn(), canGoBack: () => true } }));
 jest.mock("@expo/vector-icons", () => {
   const ReactLib = jest.requireActual<typeof import("react")>("react");

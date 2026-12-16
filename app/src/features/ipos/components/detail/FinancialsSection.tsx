@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, View } from "react-native";
 import { Section, Stat, Text } from "@/components/ui";
 import { useFinancials } from "@/features/ipos/hooks";
 import type { Ipo } from "@/features/ipos/types";
+import { useT } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
 const METRIC_W = 132;
@@ -18,33 +19,34 @@ function fmtCell(v: string | number | null | undefined): string {
 
 export function FinancialsSection({ ipo }: { ipo: Ipo }) {
   const { colors } = useTheme();
+  const t = useT();
   const hasJson = Boolean(ipo.financials?.headers?.length && ipo.financials?.rows?.length);
   const { data: rows } = useFinancials(hasJson ? undefined : ipo.id);
 
   const table = useMemo(() => {
-    if (hasJson) return { headers: ipo.financials.headers ?? [], rows: ipo.financials.rows ?? [], unit: ipo.financials.unit ?? "₹ crore" };
+    if (hasJson) return { headers: ipo.financials.headers ?? [], rows: ipo.financials.rows ?? [], unit: ipo.financials.unit ?? t("ipoDetail.fin.crore") };
     if (!rows || !rows.length) return null;
     const metrics: { key: keyof (typeof rows)[number]; label: string }[] = [
-      { key: "revenue", label: "Revenue" },
-      { key: "total_income", label: "Total income" },
-      { key: "profit", label: "Profit after tax" },
-      { key: "net_worth", label: "Net worth" },
-      { key: "total_assets", label: "Total assets" },
-      { key: "total_borrowing", label: "Total borrowing" },
+      { key: "revenue", label: t("ipoDetail.fin.revenue") },
+      { key: "total_income", label: t("ipoDetail.fin.totalIncome") },
+      { key: "profit", label: t("ipoDetail.fin.profit") },
+      { key: "net_worth", label: t("ipoDetail.fin.netWorth") },
+      { key: "total_assets", label: t("ipoDetail.fin.totalAssets") },
+      { key: "total_borrowing", label: t("ipoDetail.fin.totalBorrowing") },
     ];
     return {
       headers: rows.map((r) => r.period),
       rows: metrics.filter((m) => rows.some((r) => r[m.key] !== null)).map((m) => ({ metric: m.label, data: rows.map((r) => r[m.key] as number | null) })),
-      unit: "₹ crore",
+      unit: t("ipoDetail.fin.crore"),
     };
-  }, [hasJson, ipo.financials, rows]);
+  }, [hasJson, ipo.financials, rows, t]);
 
   const kpis = ipo.kpis ?? [];
   if (!table && kpis.length === 0) return null;
   const unit = table ? table.unit.replace(/^Rs\.?\s*/i, "₹ ") : null;
 
   return (
-    <Section title="Financials" subtitle={unit ? `Restated consolidated · ${unit}` : undefined}>
+    <Section title={t("ipoDetail.fin.title")} subtitle={unit ? t("ipoDetail.fin.subtitle", { unit }) : undefined}>
       {kpis.length ? (
         <View style={styles.kpis}>
           {kpis.map((k) => (
@@ -59,7 +61,7 @@ export function FinancialsSection({ ipo }: { ipo: Ipo }) {
           <View style={[styles.metricCol, { borderRightColor: colors.border }]}>
             <View style={[styles.cell, styles.headCell, { borderBottomColor: colors.border }]}>
               <Text variant="caption" color="textMuted">
-                Particulars
+                {t("ipoDetail.fin.particulars")}
               </Text>
             </View>
             {table.rows.map((r, i) => (

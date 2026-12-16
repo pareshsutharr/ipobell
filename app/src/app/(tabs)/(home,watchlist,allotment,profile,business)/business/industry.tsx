@@ -5,16 +5,19 @@ import { ScrollView } from "react-native";
 import { router } from "expo-router";
 
 import { Button, Card, Screen, Text } from "@/components/ui";
+import { say } from "@/features/business/kpi";
 import { Field, OptionList } from "@/features/business/components/Fields";
 import { industryOf, KPI_INDUSTRIES, parseSelection, suggestedIndustry } from "@/features/business/industries";
 import { saveSelection, useKpiData } from "@/features/business/useKpi";
 import { useOnboardingStatus } from "@/features/onboarding/useOnboarding";
 import { PageHeader } from "@/features/shell/components/PageHeader";
 import { useAuth } from "@/lib/auth/store";
+import { useT } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
 export default function IndustryScreen() {
   const { spacing } = useTheme();
+  const t = useT();
   const userId = useAuth((s) => s.user?.id ?? null);
   const sector = useOnboardingStatus(userId, "business").saved?.answers.sector;
   const { selection: stored, company } = useKpiData();
@@ -40,11 +43,11 @@ export default function IndustryScreen() {
 
   return (
     <Screen>
-      <PageHeader title="My industry" subtitle="Choose what your business does" />
+      <PageHeader title={t("businessTools.ind.title")} subtitle={t("businessTools.ind.subtitle")} />
       <ScrollView contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: 48, gap: spacing.xl }}>
-        <Field label="Industry" required>
+        <Field label={t("businessTools.ind.industry")} required>
           <OptionList
-            options={KPI_INDUSTRIES.map((i) => ({ value: i.value, label: i.label }))}
+            options={KPI_INDUSTRIES.map((i) => ({ value: i.value, label: say(t, i.label) }))}
             value={industry?.value ?? null}
             onChange={(v) => {
               setPickedIndustry(v);
@@ -56,33 +59,33 @@ export default function IndustryScreen() {
 
         {industry ? (
           <>
-            <Field label="Business category" required>
-              <OptionList options={industry.categories.map((c) => ({ value: c, label: c }))} value={category} onChange={setPickedCategory} compact />
+            <Field label={t("businessTools.ind.category")} required>
+              <OptionList options={industry.categories.map((c) => ({ value: c, label: say(t, c) }))} value={category} onChange={setPickedCategory} compact />
             </Field>
             <Card variant="alt" style={{ gap: 8 }}>
-              <Text variant="title">What your dashboard will use</Text>
+              <Text variant="title">{t("businessTools.ind.uses")}</Text>
               <Text variant="bodySm" color="textMuted">
-                You enter: {industry.inputs}
+                {t("businessTools.ind.enter", { list: say(t, industry.inputs) })}
               </Text>
               <Text variant="bodySm" color="textMuted">
-                You see: {industry.kpis}
+                {t("businessTools.ind.see", { list: say(t, industry.kpis) })}
               </Text>
             </Card>
             {isSaved ? (
-              <Button title="Open my dashboard" iconRight="arrow-forward" onPress={() => router.navigate("/my-business")} />
+              <Button title={t("businessTools.ind.open")} iconRight="arrow-forward" onPress={() => router.navigate("/my-business")} />
             ) : (
-              <Button title="Save my industry" disabled={!category} onPress={save} />
+              <Button title={t("businessTools.ind.save")} disabled={!category} onPress={save} />
             )}
             {failed ? (
               <Text variant="caption" color="loss">
-                Could not save on this phone. Please try again.
+                {t("businessTools.ind.failed")}
               </Text>
             ) : null}
           </>
         ) : null}
 
         <Text variant="caption" color="textFaint">
-          Your choice is saved on this phone.
+          {t("businessTools.ind.savedNote")}
         </Text>
       </ScrollView>
     </Screen>

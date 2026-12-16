@@ -8,7 +8,14 @@ export interface AssistedMessage {
   shares?: number | null;
   applied?: number | null;
   text?: string;
+  /** English hint, kept for older screens. The parts below let the app word it in the reader's language. */
   note?: string;
+  /** "prefilled": the IPO picked on the page (empty when it must be picked by hand), whether the PAN was filled,
+   *  whether a CAPTCHA is waiting, and whether the form was submitted for the user. */
+  ipo?: string;
+  panFilled?: boolean;
+  captcha?: boolean;
+  autoSubmitted?: boolean;
 }
 
 export function buildInjectedScript(opts: { pan: string; ipoName: string }): string {
@@ -131,7 +138,9 @@ export function buildInjectedScript(opts: { pan: string; ipoName: string }): str
     var panOk = fillPan();
     var captcha = focusCaptcha();
     var note = (ipoPicked ? 'IPO: ' + ipoPicked + '. ' : 'Select the IPO manually. ') + (panOk ? 'PAN filled. ' : 'Type your PAN. ');
+    var autoNow = false;
     if (!captcha && ipoPicked && panOk && !autoSubmitted) {
+      autoNow = true;
       // No CAPTCHA on this registrar — submit on the user's behalf (their own browser session).
       autoSubmitted = true;
       setTimeout(function () { markSubmitted(); clickSubmit(); }, 600);
@@ -139,7 +148,7 @@ export function buildInjectedScript(opts: { pan: string; ipoName: string }): str
     } else {
       note += captcha ? 'Enter the CAPTCHA and submit.' : 'Tap Submit.';
     }
-    post({ kind: 'prefilled', note: note });
+    post({ kind: 'prefilled', note: note, ipo: ipoPicked ? String(ipoPicked) : '', panFilled: !!panOk, captcha: !!captcha, autoSubmitted: autoNow });
   }
   var attempts = 0; var baseline = null; var submittedAt = 0;
   var timer = setInterval(function () {

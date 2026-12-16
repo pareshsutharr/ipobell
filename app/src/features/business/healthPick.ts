@@ -9,7 +9,15 @@ export interface PickedFile {
   bytes: Uint8Array;
 }
 
-export class PickError extends Error {}
+/** `code` names the problem so the screen can say it in the chosen language; `message` is the English. */
+export type PickProblem = "update" | "type" | "large" | "read" | "empty";
+export class PickError extends Error {
+  code: PickProblem;
+  constructor(message: string, code: PickProblem) {
+    super(message);
+    this.code = code;
+  }
+}
 
 /** null = the user closed the picker without choosing. */
 export async function pickStatementsFile(): Promise<PickedFile | null> {
@@ -21,7 +29,7 @@ export async function pickStatementsFile(): Promise<PickedFile | null> {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     fs = require("expo-file-system") as typeof import("expo-file-system");
   } catch {
-    throw new PickError("Choosing a file needs the latest version of the app. Please update, or type the figures in.");
+    throw new PickError("Choosing a file needs the latest version of the app. Please update, or type the figures in.", "update");
   }
 
   // Any type is offered: phones label Excel and CSV files inconsistently. The file name decides what is accepted.
@@ -29,16 +37,16 @@ export async function pickStatementsFile(): Promise<PickedFile | null> {
   if (result.canceled || !result.assets?.length) return null;
   const asset = result.assets[0];
   const kind = fileKind(asset.name ?? "");
-  if (!kind) throw new PickError("Please choose an Excel (.xlsx, .xls), CSV or PDF file.");
-  if (typeof asset.size === "number" && asset.size > MAX_FILE_BYTES) throw new PickError("This file is larger than 10 MB.");
+  if (!kind) throw new PickError("Please choose an Excel (.xlsx, .xls), CSV or PDF file.", "type");
+  if (typeof asset.size === "number" && asset.size > MAX_FILE_BYTES) throw new PickError("This file is larger than 10 MB.", "large");
 
   let bytes: Uint8Array;
   try {
     bytes = isWeb ? await webPickedBytes(asset) : new Uint8Array(await new fs.File(asset.uri).arrayBuffer());
   } catch {
-    throw new PickError("The file could not be read. Please try again or type the figures in.");
+    throw new PickError("The file could not be read. Please try again or type the figures in.", "read");
   }
-  if (bytes.byteLength === 0) throw new PickError("The file is empty.");
-  if (bytes.byteLength > MAX_FILE_BYTES) throw new PickError("This file is larger than 10 MB.");
+  if (bytes.byteLength === 0) throw new PickError("The file is empty.", "empty");
+  if (bytes.byteLength > MAX_FILE_BYTES) throw new PickError("This file is larger than 10 MB.", "large");
   return { name: asset.name, kind, bytes };
 }

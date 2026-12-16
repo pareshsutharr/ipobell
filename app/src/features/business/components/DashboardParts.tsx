@@ -6,6 +6,7 @@ import { ScrollView, StyleSheet, View, type LayoutChangeEvent } from "react-nati
 
 import { PressableScale, Text } from "@/components/ui";
 import { themeOf } from "@/features/business/industryTheme";
+import { useT } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
 export function useIndustryColors(industry: string | null | undefined) {
@@ -17,10 +18,11 @@ export function useIndustryColors(industry: string | null | undefined) {
 
 export function JumpBar({ items, accent, onJump }: { items: { key: string; label: string; icon: keyof typeof Ionicons.glyphMap }[]; accent: string; onJump: (key: string) => void }) {
   const { colors } = useTheme();
+  const t = useT();
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
       {items.map((i) => (
-        <PressableScale key={i.key} onPress={() => onJump(i.key)} accessibilityRole="button" accessibilityLabel={`Go to ${i.label}`} style={[styles.jump, { borderColor: colors.border, backgroundColor: colors.surface }]}>
+        <PressableScale key={i.key} onPress={() => onJump(i.key)} accessibilityRole="button" accessibilityLabel={t("myBusiness.goTo", { label: i.label })} style={[styles.jump, { borderColor: colors.border, backgroundColor: colors.surface }]}>
           <Ionicons name={i.icon} size={15} color={accent} />
           <Text variant="label">{i.label}</Text>
         </PressableScale>

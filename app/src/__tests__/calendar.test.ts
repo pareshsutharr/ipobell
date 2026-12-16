@@ -5,6 +5,7 @@ import { readFileSync } from "fs";
 import { join } from "path";
 
 import { agenda, DATE_FIELDS, daySpoken, dayTitle, eventsByDate, friendlyDay, gridRange, iso, kindInfo, KINDS, kindsOn, monthTitle, monthWeeks, rangeFilter, shiftMonth, WEEKDAYS } from "@/features/calendar/calendar";
+import { en } from "@/lib/i18n/en";
 
 const SRC = join(__dirname, "..");
 const read = (...p: string[]) => readFileSync(join(SRC, ...p), "utf8");
@@ -128,12 +129,16 @@ describe("the data and the screen", () => {
 
   it("the screen is kept simple: month arrows, one dot per day, a plain list of what is coming, and each line opens the IPO", () => {
     const screen = read("app", "(tabs)", "(home,watchlist,allotment,profile,business)", "calendar.tsx");
-    for (const piece of ['accessibilityLabel="Previous month"', 'accessibilityLabel="Next month"', '"Coming up"', "Back to today", 'pathname: "/ipo/[slug]"', "friendlyDay(d.date, today)", "Dates can change."]) expect(screen).toContain(piece);
+    // the words come from the translation tables (ipoList.cal.*), so the screen follows the chosen language
+    for (const piece of ['accessibilityLabel={t("ipoList.cal.prevMonth")}', 'accessibilityLabel={t("ipoList.cal.nextMonth")}', 't("ipoList.cal.comingUp")', 't("ipoList.cal.backToToday")', 'pathname: "/ipo/[slug]"', "friendlyDay(d.date, today, t)", 't("ipoList.cal.note")']) expect(screen).toContain(piece);
+    expect(en["ipoList.cal.prevMonth"]).toBe("Previous month");
+    expect(en["ipoList.cal.comingUp"]).toBe("Coming up");
+    expect(en["ipoList.cal.note"]).toMatch(/^Dates can change\./);
     // no legend to learn and no numbers in the cells: a day either has a dot or it does not
     expect(screen).not.toContain("KINDS.map");
     expect(screen).not.toContain("events.length}");
     // every day of the month can be tapped and read out
-    expect(screen).toContain("daySpoken(c.date, events)");
+    expect(screen).toContain("daySpoken(c.date, events, t)");
     // this month lists from today onwards, so what already happened does not push the news down
     expect(screen).toContain("days.filter((d) => d.date >= today)");
   });

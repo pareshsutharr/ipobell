@@ -1,27 +1,35 @@
 // Family members and their allotment results: relations, consent wording, limits, statuses and the strict
 // reading of what the server sends. Pure: no network, no storage, so it can be tested on its own.
+// Wording comes from the "allotment." keys; functions that make text take a `t` and fall back to English.
+import type { Translate, TranslationKey } from "@/lib/i18n";
+import { en } from "@/lib/i18n/en";
+
+/** English wording, for callers that are not given the reader's language (and for tests). */
+export const englishT: Translate = (key, vars) => en[key].replace(/\{(\w+)\}/g, (whole: string, name: string) => (vars && name in vars ? String(vars[name]) : whole));
 
 export const MAX_FAMILY_PANS = 10;
 
 /** Keep in step with private.pan_consent_version() in supabase/migrations/20261117000200_family_allotment_tracker.sql. */
 export const PAN_CONSENT_VERSION = "2026-11-17";
-/** The account owner ticks this for every family member. Change the version above whenever this wording changes. */
+/** The account owner ticks this for every family member. Change the version above whenever this wording changes.
+ *  Shown on screen as t("allotment.consent.holder"), whose English must stay word for word the same as this. */
 export const PAN_HOLDER_CONSENT_TEXT =
   "I confirm that this person has authorised me to use their PAN for checking IPO allotment status through the relevant registrar services.";
 export const FAMILY_INTRO =
   "Save the PANs of family members who have allowed it, and check everyone's IPO allotment together. PANs are stored encrypted and only the last four characters are shown.";
 export const SIGN_IN_REQUIRED_TEXT = "Create an account or sign in to save family PANs and check allotment. Anything you saved as a guest stays as it is.";
 
+/** `key` is what is stored; `label` is the English wording and `labelKey` the wording shown in the reader's language. */
 export const RELATIONS = [
-  { key: "self", label: "Self" },
-  { key: "father", label: "Father" },
-  { key: "mother", label: "Mother" },
-  { key: "brother", label: "Brother" },
-  { key: "sister", label: "Sister" },
-  { key: "spouse", label: "Spouse" },
-  { key: "other", label: "Other" },
-  { key: "custom", label: "Custom" },
-] as const;
+  { key: "self", label: "Self", labelKey: "allotment.relation.self" },
+  { key: "father", label: "Father", labelKey: "allotment.relation.father" },
+  { key: "mother", label: "Mother", labelKey: "allotment.relation.mother" },
+  { key: "brother", label: "Brother", labelKey: "allotment.relation.brother" },
+  { key: "sister", label: "Sister", labelKey: "allotment.relation.sister" },
+  { key: "spouse", label: "Spouse", labelKey: "allotment.relation.spouse" },
+  { key: "other", label: "Other", labelKey: "allotment.relation.other" },
+  { key: "custom", label: "Custom", labelKey: "allotment.relation.custom" },
+] as const satisfies readonly { key: string; label: string; labelKey: TranslationKey }[];
 export type Relation = (typeof RELATIONS)[number]["key"];
 
 export function isRelation(v: unknown): v is Relation {
@@ -29,14 +37,15 @@ export function isRelation(v: unknown): v is Relation {
 }
 
 /** "Father", or nothing for a member saved before relations existed and for the free-text kinds. */
-export function relationLabel(relation: string | null | undefined): string | null {
-  if (!isRelation(relation) || relation === "custom" || relation === "other") return relation === "other" ? "Other" : null;
-  return RELATIONS.find((r) => r.key === relation)?.label ?? null;
+export function relationLabel(relation: string | null | undefined, t: Translate = englishT): string | null {
+  if (!isRelation(relation) || relation === "custom" || relation === "other") return relation === "other" ? t("allotment.relation.other") : null;
+  const r = RELATIONS.find((x) => x.key === relation);
+  return r ? t(r.labelKey) : null;
 }
 
 /** The name suggested when a relation is picked and no name has been typed. Custom has none: the user types it. */
-export function suggestedName(relation: Relation): string {
-  return relation === "custom" || relation === "other" ? "" : RELATIONS.find((r) => r.key === relation)!.label;
+export function suggestedName(relation: Relation, t: Translate = englishT): string {
+  return relation === "custom" || relation === "other" ? "" : t(RELATIONS.find((r) => r.key === relation)!.labelKey);
 }
 
 /** A display name is required: 1 to 40 characters once trimmed. */
@@ -85,27 +94,28 @@ export interface StatusLook {
   icon: "checkmark-circle" | "pie-chart" | "close-circle" | "remove-circle-outline" | "time-outline" | "alert-circle-outline" | "open-outline";
 }
 
-const LOOKS: Record<FamilyStatus, StatusLook> = {
-  allotted: { label: "Allotted", tone: "gain", icon: "checkmark-circle" },
-  partial: { label: "Partly allotted", tone: "gain", icon: "pie-chart" },
-  not_allotted: { label: "Not allotted", tone: "loss", icon: "close-circle" },
-  not_applied: { label: "No application found", tone: "neutral", icon: "remove-circle-outline" },
-  pending: { label: "Not available yet", tone: "neutral", icon: "time-outline" },
-  lookup_failed: { label: "Could not check", tone: "warning", icon: "alert-circle-outline" },
-  manual: { label: "Check on registrar's page", tone: "brand", icon: "open-outline" },
+const LOOKS: Record<FamilyStatus, Omit<StatusLook, "label"> & { labelKey: TranslationKey }> = {
+  allotted: { labelKey: "allotment.status.allotted", tone: "gain", icon: "checkmark-circle" },
+  partial: { labelKey: "allotment.status.partial", tone: "gain", icon: "pie-chart" },
+  not_allotted: { labelKey: "allotment.status.notAllotted", tone: "loss", icon: "close-circle" },
+  not_applied: { labelKey: "allotment.status.notApplied", tone: "neutral", icon: "remove-circle-outline" },
+  pending: { labelKey: "allotment.status.pending", tone: "neutral", icon: "time-outline" },
+  lookup_failed: { labelKey: "allotment.status.lookupFailed", tone: "warning", icon: "alert-circle-outline" },
+  manual: { labelKey: "allotment.status.manual", tone: "brand", icon: "open-outline" },
 };
 
-export function statusLook(status: FamilyStatus): StatusLook {
-  return LOOKS[status];
+export function statusLook(status: FamilyStatus, t: Translate = englishT): StatusLook {
+  const { labelKey, tone, icon } = LOOKS[status];
+  return { label: t(labelKey), tone, icon };
 }
 
 /** "120 of 240 shares", "120 shares", or nothing. */
-export function sharesLine(status: FamilyStatus, allotted: number | null | undefined, applied: number | null | undefined): string | null {
+export function sharesLine(status: FamilyStatus, allotted: number | null | undefined, applied: number | null | undefined, t: Translate = englishT): string | null {
   if (status === "allotted" || status === "partial") {
     if (!allotted || allotted <= 0) return null;
-    return applied && applied > allotted ? `${allotted} of ${applied} shares` : `${allotted} shares`;
+    return applied && applied > allotted ? t("allotment.shares.ofApplied", { allotted, applied }) : t("allotment.shares.count", { n: allotted });
   }
-  if (status === "not_allotted") return applied && applied > 0 ? `0 of ${applied} shares` : null;
+  if (status === "not_allotted") return applied && applied > 0 ? t("allotment.shares.ofApplied", { allotted: 0, applied }) : null;
   return null;
 }
 
@@ -147,7 +157,7 @@ const httpUrl = (v: unknown): string | null => {
 };
 
 /** Strict reading of the reply. A row that cannot be read is dropped; a reply that cannot be read at all gives null. */
-export function parseFamilyCheck(raw: unknown): FamilyCheck | null {
+export function parseFamilyCheck(raw: unknown, t: Translate = englishT): FamilyCheck | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Record<string, unknown>;
   if (r.ok !== true || !Array.isArray(r.results) || !r.ipo || typeof r.ipo !== "object") return null;
@@ -175,7 +185,7 @@ export function parseFamilyCheck(raw: unknown): FamilyCheck | null {
       status,
       sharesAllotted: count(x.shares_allotted),
       sharesApplied: count(x.shares_applied),
-      message: str(x.message) ?? statusLook(status).label,
+      message: str(x.message) ?? statusLook(status, t).label,
       lastCheckedAt: str(x.last_checked_at, 40),
       canRetry: x.can_retry === true,
       retryAfterSeconds: retryAfter && retryAfter > 0 ? retryAfter : null,
@@ -189,17 +199,42 @@ export function parseFamilyCheck(raw: unknown): FamilyCheck | null {
 }
 
 /** One line under the list of results: "2 allotted · 1 not allotted · 1 could not be checked". */
-export function summaryLine(results: Pick<FamilyResult, "status">[]): string {
+export function summaryLine(results: Pick<FamilyResult, "status">[], t: Translate = englishT): string {
   const n = (s: FamilyStatus[]) => results.filter((r) => s.includes(r.status)).length;
   const parts: string[] = [];
   const won = n(["allotted", "partial"]);
-  if (won) parts.push(`${won} allotted`);
-  if (n(["not_allotted"])) parts.push(`${n(["not_allotted"])} not allotted`);
-  if (n(["not_applied"])) parts.push(`${n(["not_applied"])} no application found`);
-  if (n(["pending"])) parts.push(`${n(["pending"])} not available yet`);
-  if (n(["lookup_failed"])) parts.push(`${n(["lookup_failed"])} could not be checked`);
-  if (n(["manual"])) parts.push(`${n(["manual"])} to check on the registrar's page`);
+  if (won) parts.push(t("allotment.summary.allotted", { n: won }));
+  if (n(["not_allotted"])) parts.push(t("allotment.summary.notAllotted", { n: n(["not_allotted"]) }));
+  if (n(["not_applied"])) parts.push(t("allotment.summary.notApplied", { n: n(["not_applied"]) }));
+  if (n(["pending"])) parts.push(t("allotment.summary.pending", { n: n(["pending"]) }));
+  if (n(["lookup_failed"])) parts.push(t("allotment.summary.lookupFailed", { n: n(["lookup_failed"]) }));
+  if (n(["manual"])) parts.push(t("allotment.summary.manual", { n: n(["manual"]) }));
   return parts.join(" · ");
+}
+
+/**
+ * The sentence under one person's result, in the reader's language. Same wording as the server's messageFor()
+ * (supabase/functions/_shared/allotment.ts), so the server's English message can be shown in another language.
+ */
+export function resultMessage(r: Pick<FamilyResult, "status" | "sharesAllotted" | "retryAfterSeconds">, ipo: { registrarName: string | null; allotmentDate: string | null }, t: Translate = englishT): string {
+  switch (r.status) {
+    case "allotted":
+      return r.sharesAllotted ? t("allotment.msg.sharesAllotted", { n: r.sharesAllotted }) : t("allotment.status.allotted");
+    case "partial":
+      return r.sharesAllotted ? t("allotment.msg.partlyShares", { n: r.sharesAllotted }) : t("allotment.status.partial");
+    case "not_allotted":
+      return t("allotment.status.notAllotted");
+    case "not_applied":
+      return t("allotment.msg.noAppForPan");
+    case "manual":
+      return ipo.registrarName != null ? t("allotment.msg.manualNamed", { registrar: ipo.registrarName }) : t("allotment.msg.manualThis");
+    case "lookup_failed":
+      return r.retryAfterSeconds ? t("allotment.msg.retryIn", { n: r.retryAfterSeconds }) : t("allotment.msg.failedNow");
+    default: {
+      const stage = allotmentStage({ allotment_date: ipo.allotmentDate });
+      return (stage === "later" || stage === "unknown") && ipo.allotmentDate ? t("allotment.msg.expectedOn", { date: ipo.allotmentDate }) : t("allotment.msg.notYet");
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -219,6 +254,24 @@ export const FAILURE_TEXT: Record<FamilyFailure, string> = {
   offline: "Couldn't reach the server. Check your connection and try again.",
   failed: "Something went wrong. Please try again.",
 };
+
+const FAILURE_KEY: Record<FamilyFailure, TranslationKey> = {
+  sign_in: "allotment.signIn.text",
+  consent: "allotment.fail.consent",
+  limit: "allotment.fail.limit",
+  rate: "allotment.fail.rate",
+  invalid_pan: "allotment.fail.invalidPan",
+  invalid_name: "allotment.fail.invalidName",
+  not_found: "allotment.fail.notFound",
+  not_set_up: "allotment.fail.notSetUp",
+  offline: "allotment.fail.offline",
+  failed: "allotment.fail.failed",
+};
+
+/** FAILURE_TEXT in the reader's language. */
+export function failureText(kind: FamilyFailure, t: Translate = englishT): string {
+  return t(FAILURE_KEY[kind], { max: MAX_FAMILY_PANS });
+}
 
 /** A database or function error → the kind of failure. Works from the error code words the server uses. */
 export function classifyFamilyError(e: { message?: string | null; code?: string | null; status?: number | null } | null | undefined): FamilyFailure {
@@ -288,6 +341,7 @@ export function splitByStage<T extends { id: string; allotment_date?: string | n
 // ---------------------------------------------------------------------------------------------------------
 export type Bucket = "allotted" | "not_allotted" | "in_progress" | "no_application";
 export const BUCKET_LABEL: Record<Bucket, string> = { allotted: "Allotted", not_allotted: "Not allotted", in_progress: "In progress", no_application: "No application" };
+export const BUCKET_LABEL_KEY: Record<Bucket, TranslationKey> = { allotted: "allotment.status.allotted", not_allotted: "allotment.status.notAllotted", in_progress: "allotment.bucket.inProgress", no_application: "allotment.bucket.noApplication" };
 
 /** Which group of the dashboard a result belongs to. "In progress" = waiting, to be checked on the registrar's page, or to retry. */
 export function bucketOf(stored: string | null | undefined): Bucket {
@@ -346,8 +400,11 @@ export function legacyResult(input: {
   checked: { ok: boolean; status?: string | null; shares_allotted?: number | null; shares_applied?: number | null; message?: string | null } | null;
   today?: string;
   nowIso?: string;
+  /** The reader's language for the messages; English when not given. */
+  t?: Translate;
 }): FamilyResult {
   const { pan, application, ipo, checked } = input;
+  const t = input.t ?? englishT;
   const stage = allotmentStage(ipo, input.today);
   const automatic = legacyAutomatic(ipo.driver);
   const base = { panId: pan.id, applicationId: application?.id ?? null, label: pan.label, relation: isRelation(pan.relation) ? pan.relation : null, panLast4: pan.pan_last4, manualUrl: httpUrl(ipo.manualUrl), retryAfterSeconds: null };
@@ -356,7 +413,7 @@ export function legacyResult(input: {
     status,
     sharesAllotted: status === "allotted" || status === "partial" ? shares : status === "not_allotted" ? 0 : null,
     sharesApplied: status === "allotted" || status === "partial" || status === "not_allotted" ? applied : null,
-    message: message ?? legacyMessage(status, ipo.registrarName, shares),
+    message: message ?? legacyMessage(status, ipo.registrarName, shares, t),
     lastCheckedAt,
     canRetry: automatic && (stage === "out" || stage === "today") && status !== "allotted" && status !== "partial" && status !== "not_allotted",
   });
@@ -364,7 +421,7 @@ export function legacyResult(input: {
   const saved = familyStatus(application.status);
   if (saved === "allotted" || saved === "partial" || saved === "not_allotted") return make(saved, application.shares_allotted, application.shares_applied, application.last_checked_at);
   if (!automatic) return make("manual", null, null, application.last_checked_at);
-  if (stage === "later" || stage === "unknown") return make("pending", null, null, application.last_checked_at, ipo.allotment_date ? `Allotment is expected on ${ipo.allotment_date}` : "The allotment date has not been announced yet.");
+  if (stage === "later" || stage === "unknown") return make("pending", null, null, application.last_checked_at, ipo.allotment_date ? t("allotment.msg.expectedOn", { date: ipo.allotment_date }) : t("allotment.msg.notAnnounced"));
   if (!checked) return make(saved, null, null, application.last_checked_at);
   const now = input.nowIso ?? new Date().toISOString();
   if (checked.status === "allotted") {
@@ -379,27 +436,27 @@ export function legacyResult(input: {
     // registrar has no application for this PAN; its message tells the two apart. Once the allotment date has
     // passed, "no application found" is the answer. On allotment day itself the data may still be loading.
     if (stage === "out" && /no application found/i.test(checked.message ?? "")) return make("not_applied", null, null, now);
-    return make("pending", null, null, now, "No record with the registrar yet. We will keep checking.");
+    return make("pending", null, null, now, t("allotment.msg.noRecordYet"));
   }
   return make("lookup_failed", null, null, now);
 }
 
-function legacyMessage(status: FamilyStatus, registrarName: string | null, shares: number | null): string {
+function legacyMessage(status: FamilyStatus, registrarName: string | null, shares: number | null, t: Translate): string {
   switch (status) {
     case "allotted":
-      return shares ? `${shares} shares allotted` : "Allotted";
+      return shares ? t("allotment.msg.sharesAllotted", { n: shares }) : t("allotment.status.allotted");
     case "partial":
-      return shares ? `Partly allotted: ${shares} shares` : "Partly allotted";
+      return shares ? t("allotment.msg.partlyShares", { n: shares }) : t("allotment.status.partial");
     case "not_allotted":
-      return "Not allotted";
+      return t("allotment.status.notAllotted");
     case "not_applied":
-      return "No application found for this PAN";
+      return t("allotment.msg.noAppForPan");
     case "manual":
-      return `${registrarName ?? "This registrar"} needs a check on its own page`;
+      return registrarName != null ? t("allotment.msg.manualNamed", { registrar: registrarName }) : t("allotment.msg.manualThis");
     case "lookup_failed":
-      return "Could not check right now. Please try again.";
+      return t("allotment.msg.failedNow");
     default:
-      return "Result not available yet. We will keep checking.";
+      return t("allotment.msg.notYet");
   }
 }
 

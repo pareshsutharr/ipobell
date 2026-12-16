@@ -6,9 +6,10 @@ import { Platform, StyleSheet, TextInput, View } from "react-native";
 
 import { Button, FilterChip, PressableScale, Text } from "@/components/ui";
 import { FamilyError, InvalidPanError, PanLimitError, type UserPan } from "@/features/applications/api";
-import { canAddMember, cleanName, FAILURE_TEXT, memberCounter, PAN_HOLDER_CONSENT_TEXT, RELATIONS, suggestedName, type Relation } from "@/features/applications/family";
+import { canAddMember, cleanName, failureText, memberCounter, RELATIONS, suggestedName, type Relation } from "@/features/applications/family";
 import { useAddPan } from "@/features/applications/hooks";
-import { isValidPan, normalizePan, PAN_CONSENT_TEXT, panInputHint } from "@/features/applications/pan";
+import { isValidPan, normalizePan, panInputHint } from "@/features/applications/pan";
+import { useT } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
 interface Props {
@@ -21,9 +22,10 @@ interface Props {
 
 export function MemberForm({ count, onSaved, onCancel, autoFocus }: Props) {
   const { colors, radius, fonts } = useTheme();
+  const t = useT();
   const addPan = useAddPan();
   const [relation, setRelation] = useState<Relation>("self");
-  const [name, setName] = useState(suggestedName("self"));
+  const [name, setName] = useState(() => suggestedName("self", t));
   const [nameTouched, setNameTouched] = useState(false);
   const [pan, setPan] = useState("");
   const [showPan, setShowPan] = useState(true);
@@ -39,14 +41,14 @@ export function MemberForm({ count, onSaved, onCancel, autoFocus }: Props) {
     setRelation(r);
     setError(null);
     // fill the name from the relation until the user has typed one of their own
-    if (!nameTouched) setName(suggestedName(r));
+    if (!nameTouched) setName(suggestedName(r, t));
   };
 
   const onSave = useCallback(async () => {
     const label = cleanName(name);
-    if (!label) return setError(FAILURE_TEXT.invalid_name);
-    if (!isValidPan(pan)) return setError(FAILURE_TEXT.invalid_pan);
-    if (!confirmed) return setError(FAILURE_TEXT.consent);
+    if (!label) return setError(failureText("invalid_name", t));
+    if (!isValidPan(pan)) return setError(failureText("invalid_pan", t));
+    if (!confirmed) return setError(failureText("consent", t));
     setError(null);
     try {
       const saved = await addPan.mutateAsync({ label, pan: normalizePan(pan), relation, holderConfirmed: true });
@@ -54,17 +56,17 @@ export function MemberForm({ count, onSaved, onCancel, autoFocus }: Props) {
       setConfirmed(false);
       onSaved(saved);
     } catch (e) {
-      setError(e instanceof FamilyError || e instanceof PanLimitError || e instanceof InvalidPanError ? e.message : FAILURE_TEXT.failed);
+      setError(failureText(e instanceof FamilyError ? e.kind : e instanceof PanLimitError ? "limit" : e instanceof InvalidPanError ? "invalid_pan" : "failed", t));
     }
-  }, [addPan, confirmed, name, onSaved, pan, relation]);
+  }, [addPan, confirmed, name, onSaved, pan, relation, t]);
 
-  const hint = panInputHint(pan);
+  const hint = panInputHint(pan, t);
 
   return (
     <View style={{ gap: 12 }}>
       <View style={styles.headRow}>
         <Text variant="title" style={{ flex: 1 }}>
-          Add family member
+          {t("allotment.addMember")}
         </Text>
         <Text variant="caption" color={full ? "warning" : "textFaint"} numeric>
           {memberCounter(count)}
@@ -73,18 +75,18 @@ export function MemberForm({ count, onSaved, onCancel, autoFocus }: Props) {
 
       <View style={{ gap: 6 }}>
         <Text variant="caption" color="textMuted">
-          Relationship
+          {t("allotment.form.relationship")}
         </Text>
         <View style={styles.chips}>
           {RELATIONS.map((r) => (
-            <FilterChip key={r.key} label={r.label} selected={relation === r.key} onPress={() => pickRelation(r.key)} />
+            <FilterChip key={r.key} label={t(r.labelKey)} selected={relation === r.key} onPress={() => pickRelation(r.key)} />
           ))}
         </View>
       </View>
 
       <View style={{ gap: 6 }}>
         <Text variant="caption" color="textMuted">
-          Display name
+          {t("allotment.form.displayName")}
         </Text>
         <TextInput
           value={name}
@@ -93,12 +95,12 @@ export function MemberForm({ count, onSaved, onCancel, autoFocus }: Props) {
             setNameTouched(true);
             setError(null);
           }}
-          placeholder={relation === "custom" ? "For example Uncle, HUF, Partner" : "Name shown in the app"}
+          placeholder={relation === "custom" ? t("allotment.form.customPlaceholder") : t("allotment.form.namePlaceholder")}
           placeholderTextColor={colors.textFaint}
           style={inputStyle}
           maxLength={40}
           autoFocus={autoFocus}
-          accessibilityLabel="Display name"
+          accessibilityLabel={t("allotment.form.displayName")}
         />
       </View>
 
@@ -128,13 +130,13 @@ export function MemberForm({ count, onSaved, onCancel, autoFocus }: Props) {
             maxLength={10}
             accessibilityLabel="PAN"
           />
-          <PressableScale onPress={() => setShowPan((v) => !v)} hitSlop={10} accessibilityRole="button" accessibilityLabel={showPan ? "Hide PAN" : "Show PAN"} style={styles.eye}>
+          <PressableScale onPress={() => setShowPan((v) => !v)} hitSlop={10} accessibilityRole="button" accessibilityLabel={showPan ? t("allotment.form.hidePan") : t("allotment.form.showPan")} style={styles.eye}>
             <Ionicons name={showPan ? "eye-off-outline" : "eye-outline"} size={20} color={colors.textMuted} />
           </PressableScale>
         </View>
         {hint ? (
           <Text variant="caption" color={isValidPan(pan) ? "gain" : "textMuted"}>
-            {isValidPan(pan) ? "PAN format looks right" : hint}
+            {isValidPan(pan) ? t("allotment.form.panLooksRight") : hint}
           </Text>
         ) : null}
       </View>
@@ -142,11 +144,11 @@ export function MemberForm({ count, onSaved, onCancel, autoFocus }: Props) {
       <PressableScale onPress={() => { setConfirmed((v) => !v); setError(null); }} style={styles.consent} accessibilityRole="checkbox" accessibilityState={{ checked: confirmed }}>
         <Ionicons name={confirmed ? "checkbox" : "square-outline"} size={22} color={confirmed ? colors.text : colors.textFaint} />
         <Text variant="bodySm" style={{ flex: 1, lineHeight: 20 }}>
-          {PAN_HOLDER_CONSENT_TEXT}
+          {t("allotment.consent.holder")}
         </Text>
       </PressableScale>
       <Text variant="caption" color="textFaint" style={{ lineHeight: 17 }}>
-        {PAN_CONSENT_TEXT}
+        {t("allotment.pan.consent")}
       </Text>
 
       {error ? (
@@ -155,13 +157,13 @@ export function MemberForm({ count, onSaved, onCancel, autoFocus }: Props) {
         </Text>
       ) : full ? (
         <Text variant="bodySm" color="warning">
-          {FAILURE_TEXT.limit}
+          {failureText("limit", t)}
         </Text>
       ) : null}
 
       <View style={{ flexDirection: "row", gap: 10 }}>
-        <Button title="Save member" size="sm" variant="dark" loading={addPan.isPending} disabled={!canSave} onPress={() => void onSave()} />
-        <Button title="Cancel" size="sm" variant="secondary" onPress={onCancel} />
+        <Button title={t("allotment.form.saveMember")} size="sm" variant="dark" loading={addPan.isPending} disabled={!canSave} onPress={() => void onSave()} />
+        <Button title={t("allotment.cancel")} size="sm" variant="secondary" onPress={onCancel} />
       </View>
     </View>
   );

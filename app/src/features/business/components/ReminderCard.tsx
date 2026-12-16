@@ -5,10 +5,12 @@ import { Switch, View } from "react-native";
 
 import { Card, Text } from "@/components/ui";
 import { REMINDER_DAY, REMINDER_HOUR, reminderAvailable, reminderIsOn, turnReminderOff, turnReminderOn } from "@/features/business/reminder";
+import { useT } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
 export function ReminderCard() {
   const { colors } = useTheme();
+  const t = useT();
   const [on, setOn] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -21,15 +23,15 @@ export function ReminderCard() {
   const change = (next: boolean) => {
     setProblem(null);
     setOn(next);
-    void (next ? turnReminderOn() : turnReminderOff().then(() => true))
+    void (next ? turnReminderOn(t) : turnReminderOff().then(() => true))
       .then((ok) => {
         if (ok) return;
         setOn(false);
-        setProblem("Notifications are blocked for this app. Allow them in your phone's settings.");
+        setProblem(t("myBusiness.reminder.blocked"));
       })
       .catch(() => {
         setOn(!next);
-        setProblem("Could not change the reminder. Please try again.");
+        setProblem(t("myBusiness.reminder.failed"));
       });
   };
 
@@ -38,16 +40,16 @@ export function ReminderCard() {
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
         <Ionicons name="notifications-outline" size={20} color={colors.primary} />
         <View style={{ flex: 1 }}>
-          <Text variant="title">Monthly reminder</Text>
+          <Text variant="title">{t("myBusiness.reminder.title")}</Text>
           <Text variant="caption" color="textMuted">
-            On the {REMINDER_DAY}th of every month at {REMINDER_HOUR}:00
+            {t("myBusiness.reminder.when", { day: REMINDER_DAY, hour: REMINDER_HOUR })}
           </Text>
         </View>
-        <Switch value={on} onValueChange={change} disabled={!reminderAvailable} accessibilityLabel="Monthly reminder" />
+        <Switch value={on} onValueChange={change} disabled={!reminderAvailable} accessibilityLabel={t("myBusiness.reminder.title")} />
       </View>
       {!reminderAvailable ? (
         <Text variant="caption" color="textFaint">
-          Works in the installed app, not in Expo Go.
+          {t("myBusiness.reminder.expoGo")}
         </Text>
       ) : null}
       {problem ? (

@@ -1,7 +1,9 @@
 // Compare IPOs side by side (pure, unit-tested). Numbers are shown as the feed reports them; nothing here ranks
 // the IPOs or says which is better.
+import { english } from "@/features/ipos/countdownText";
 import type { FinancialRow, Ipo } from "@/features/ipos/types";
 import { crore, dateRange, inr, pct, times } from "@/lib/format";
+import type { Translate } from "@/lib/i18n";
 
 export const MAX_COMPARE = 3;
 export const MIN_COMPARE = 2;
@@ -32,15 +34,15 @@ export function canCompare(slugs: string[]): boolean {
 }
 
 /** The wording of the main button on the choosing screen. */
-export function compareButtonLabel(count: number): string {
-  if (count < 1) return "Choose 2 IPOs to compare";
-  if (count < MIN_COMPARE) return "Add one more IPO";
-  return `Compare ${count} IPOs`;
+export function compareButtonLabel(count: number, t: Translate = english): string {
+  if (count < 1) return t("ipoList.compare.choose2");
+  if (count < MIN_COMPARE) return t("ipoList.compare.addOneMore");
+  return t("ipoList.compare.compareN", { n: count });
 }
 
 /** The slots on the choosing screen: the first two are needed, the third is optional. */
-export function slotHint(index: number): string {
-  return index < MIN_COMPARE ? `IPO ${index + 1}` : `IPO ${index + 1} (optional)`;
+export function slotHint(index: number, t: Translate = english): string {
+  return index < MIN_COMPARE ? t("ipoList.compare.slot", { n: index + 1 }) : t("ipoList.compare.slotOptional", { n: index + 1 });
 }
 
 /** Width of one IPO's column in the result, so two or three fit the screen without scrolling sideways. */
@@ -80,6 +82,8 @@ export interface CompareRow {
 }
 
 export interface CompareSection {
+  /** Stays the same in every language. */
+  id: "issue" | "demand" | "valuation" | "financials" | "afterListing";
   title: string;
   rows: CompareRow[];
 }
@@ -90,63 +94,68 @@ export function unitOf(ipo: Ipo): string {
   return u ? u.replace(/^Rs\.?\s*/i, "₹ ") : "₹ crore";
 }
 
-export function buildComparison(items: CompareItem[]): { sections: CompareSection[]; unitsDiffer: boolean; periods: string[] } {
+export function buildComparison(items: CompareItem[], t: Translate = english): { sections: CompareSection[]; unitsDiffer: boolean; periods: string[] } {
   const years = items.map((it) => latestFullYear(it.financials));
   const units = items.map((it) => unitOf(it.ipo));
   const unitsDiffer = new Set(units.map((u) => u.toLowerCase())).size > 1;
   const fin = (pick: (r: FinancialRow) => number | null) => years.map((y, i) => (y ? `${amount(pick(y))}${unitsDiffer && pick(y) !== null ? ` (${units[i]})` : ""}` : "—"));
-  const unitNote = unitsDiffer ? "Units differ: see each figure" : units[0];
+  const unitNote = unitsDiffer ? t("ipoList.compare.unitsDiffer") : units[0];
 
   const sections: CompareSection[] = [
     {
-      title: "The issue",
+      id: "issue",
+      title: t("ipoList.compare.sec.issue"),
       rows: [
-        { label: "Board", values: items.map(({ ipo }) => (ipo.board === "sme" ? (ipo.sub_type ?? "SME") : "Mainboard")) },
-        { label: "Status", values: items.map(({ ipo }) => ipo.status.charAt(0).toUpperCase() + ipo.status.slice(1)) },
-        { label: "Dates", values: items.map(({ ipo }) => (ipo.dates_tba ? "To be announced" : dateRange(ipo.open_date, ipo.close_date))) },
-        { label: "Issue size", values: items.map(({ ipo }) => crore(ipo.issue_size_cr)) },
-        { label: "Price band", values: items.map(({ ipo }) => (ipo.price_band ? `₹${ipo.price_band}` : "—")) },
-        { label: "Lot size", note: "Shares in one application", values: items.map(({ ipo }) => (ipo.lot_size ? `${ipo.lot_size} shares` : "—")) },
-        { label: "Minimum investment", note: "For one retail lot", values: items.map(({ ipo }) => inr(ipo.min_investment)) },
+        { label: t("ipoList.compare.board"), values: items.map(({ ipo }) => (ipo.board === "sme" ? (ipo.sub_type ?? t("home.sme")) : t("home.mainboard"))) },
+        { label: t("ipoList.compare.status"), values: items.map(({ ipo }) => t(`status.${ipo.status}`)) },
+        { label: t("ipoList.compare.dates"), values: items.map(({ ipo }) => (ipo.dates_tba ? t("ipoList.compare.tba") : dateRange(ipo.open_date, ipo.close_date))) },
+        { label: t("ipoList.compare.issueSize"), values: items.map(({ ipo }) => crore(ipo.issue_size_cr)) },
+        { label: t("card.priceBand"), values: items.map(({ ipo }) => (ipo.price_band ? `₹${ipo.price_band}` : "—")) },
+        { label: t("ipoList.compare.lotSize"), note: t("ipoList.compare.lotSizeNote"), values: items.map(({ ipo }) => (ipo.lot_size ? t("ipoList.compare.shares", { n: ipo.lot_size }) : "—")) },
+        { label: t("ipoList.compare.minInvest"), note: t("ipoList.compare.minInvestNote"), values: items.map(({ ipo }) => inr(ipo.min_investment)) },
       ],
     },
     {
-      title: "Demand",
+      id: "demand",
+      title: t("ipoList.compare.sec.demand"),
       rows: [
-        { label: "Expected Premium", note: "Unofficial grey-market figure", values: items.map(({ ipo }) => (ipo.gmp === null ? "—" : `${inr(ipo.gmp)} (${pct(ipo.gmp_percent)})`)) },
-        { label: "Subscription, total", note: "Times the issue was applied for", values: items.map(({ ipo }) => times(ipo.sub_total)) },
-        { label: "Retail", note: "Small investors", values: items.map(({ ipo }) => times(ipo.sub_retail)) },
-        { label: "NII", note: "Large individual investors", values: items.map(({ ipo }) => times(ipo.sub_nii)) },
-        { label: "QIB", note: "Institutions", values: items.map(({ ipo }) => times(ipo.sub_qib)) },
+        { label: t("ipoList.compare.premium"), note: t("ipoList.compare.premiumNote"), values: items.map(({ ipo }) => (ipo.gmp === null ? "—" : `${inr(ipo.gmp)} (${pct(ipo.gmp_percent)})`)) },
+        { label: t("ipoList.compare.subTotal"), note: t("ipoList.compare.subTotalNote"), values: items.map(({ ipo }) => times(ipo.sub_total)) },
+        { label: t("ipoList.compare.retail"), note: t("ipoList.compare.retailNote"), values: items.map(({ ipo }) => times(ipo.sub_retail)) },
+        { label: "NII", note: t("ipoList.compare.niiNote"), values: items.map(({ ipo }) => times(ipo.sub_nii)) },
+        { label: "QIB", note: t("ipoList.compare.qibNote"), values: items.map(({ ipo }) => times(ipo.sub_qib)) },
       ],
     },
     {
-      title: "Valuation and returns",
+      id: "valuation",
+      title: t("ipoList.compare.sec.valuation"),
       rows: [
-        { label: "P/E ratio", note: "Price for each rupee of yearly profit", values: items.map(({ ipo }) => kpi(ipo, "pe") ?? "—") },
-        { label: "EPS (₹)", note: "Yearly profit per share", values: items.map(({ ipo }) => kpi(ipo, "eps") ?? "—") },
-        { label: "RoNW", note: "Profit on the owners' money", values: items.map(({ ipo }) => kpi(ipo, "ronw") ?? "—") },
-        { label: "RoCE", note: "Profit on all money used", values: items.map(({ ipo }) => kpi(ipo, "roce") ?? "—") },
-        { label: "PAT margin", note: "Profit kept from each ₹100 of sales", values: items.map(({ ipo }) => kpi(ipo, "pat_margin") ?? "—") },
-        { label: "Debt / equity", note: "Borrowing for each rupee of owners' money", values: items.map(({ ipo }) => kpi(ipo, "debt_equity") ?? "—") },
+        { label: t("ipoList.compare.pe"), note: t("ipoList.compare.peNote"), values: items.map(({ ipo }) => kpi(ipo, "pe") ?? "—") },
+        { label: "EPS (₹)", note: t("ipoList.compare.epsNote"), values: items.map(({ ipo }) => kpi(ipo, "eps") ?? "—") },
+        { label: "RoNW", note: t("ipoList.compare.ronwNote"), values: items.map(({ ipo }) => kpi(ipo, "ronw") ?? "—") },
+        { label: "RoCE", note: t("ipoList.compare.roceNote"), values: items.map(({ ipo }) => kpi(ipo, "roce") ?? "—") },
+        { label: t("ipoList.compare.pat"), note: t("ipoList.compare.patNote"), values: items.map(({ ipo }) => kpi(ipo, "pat_margin") ?? "—") },
+        { label: t("ipoList.compare.de"), note: t("ipoList.compare.deNote"), values: items.map(({ ipo }) => kpi(ipo, "debt_equity") ?? "—") },
       ],
     },
     {
-      title: "Financials",
+      id: "financials",
+      title: t("ipoList.compare.sec.financials"),
       rows: [
-        { label: "Period", values: years.map((y) => y?.period ?? "—") },
-        { label: "Revenue", note: unitNote, values: fin((r) => r.revenue ?? r.total_income) },
-        { label: "Profit after tax", note: unitNote, values: fin((r) => r.profit) },
-        { label: "Net worth", note: unitNote, values: fin((r) => r.net_worth) },
-        { label: "Total borrowing", note: unitNote, values: fin((r) => r.total_borrowing) },
+        { label: t("ipoList.compare.period"), values: years.map((y) => y?.period ?? "—") },
+        { label: t("ipoList.compare.revenue"), note: unitNote, values: fin((r) => r.revenue ?? r.total_income) },
+        { label: t("ipoList.compare.profit"), note: unitNote, values: fin((r) => r.profit) },
+        { label: t("ipoList.compare.netWorth"), note: unitNote, values: fin((r) => r.net_worth) },
+        { label: t("ipoList.compare.borrowing"), note: unitNote, values: fin((r) => r.total_borrowing) },
       ],
     },
     {
-      title: "After listing",
+      id: "afterListing",
+      title: t("ipoList.compare.sec.after"),
       rows: [
-        { label: "Listing price", values: items.map(({ ipo }) => inr(ipo.listing_price)) },
-        { label: "Listing-day gain", note: "Against the issue price", values: items.map(({ ipo }) => pct(ipo.listing_gain_percent)) },
-        { label: "Gain at today's price", values: items.map(({ ipo }) => pct(ipo.current_gain_percent)) },
+        { label: t("ipoList.compare.listingPrice"), values: items.map(({ ipo }) => inr(ipo.listing_price)) },
+        { label: t("ipoList.compare.listingDayGain"), note: t("ipoList.compare.listingDayGainNote"), values: items.map(({ ipo }) => pct(ipo.listing_gain_percent)) },
+        { label: t("ipoList.compare.gainToday"), values: items.map(({ ipo }) => pct(ipo.current_gain_percent)) },
       ],
     },
   ];
@@ -154,6 +163,6 @@ export function buildComparison(items: CompareItem[]): { sections: CompareSectio
   // A row where no IPO has a value adds nothing; a section with no rows left is dropped.
   const trimmed = sections
     .map((s) => ({ ...s, rows: s.rows.filter((r) => r.values.some((v) => v !== "—")) }))
-    .filter((s) => s.rows.length > 0 && !(s.title === "Financials" && s.rows.length === 1));
+    .filter((s) => s.rows.length > 0 && !(s.id === "financials" && s.rows.length === 1));
   return { sections: trimmed, unitsDiffer, periods: years.map((y) => y?.period ?? "") };
 }

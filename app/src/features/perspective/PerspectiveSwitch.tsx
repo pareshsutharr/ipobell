@@ -10,15 +10,17 @@ import { GradientFill } from "@/components/ui/GradientFill";
 import { Text } from "@/components/ui/Text";
 import { usePerspective, type Perspective } from "@/features/perspective/store";
 import { track } from "@/lib/analytics";
+import { useT, type TranslationKey } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
-const OPTIONS: { value: Perspective; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
-  { value: "investor", label: "Investor", icon: "trending-up" },
-  { value: "business", label: "Business", icon: "briefcase" },
+const OPTIONS: { value: Perspective; label: TranslationKey; icon: keyof typeof Ionicons.glyphMap }[] = [
+  { value: "investor", label: "shell.perspective.investor", icon: "trending-up" },
+  { value: "business", label: "shell.perspective.business", icon: "briefcase" },
 ];
 
 export function PerspectiveSwitch({ compact }: { compact?: boolean }) {
   const { colors, radius } = useTheme();
+  const t = useT();
   const perspective = usePerspective((s) => s.perspective);
   const setPerspective = usePerspective((s) => s.setPerspective);
   const [width, setWidth] = useState(0);
@@ -62,7 +64,7 @@ export function PerspectiveSwitch({ compact }: { compact?: boolean }) {
           >
             <Ionicons name={o.icon} size={16} color={fg} />
             <Text variant="title" color={fg} weight={selected ? "bold" : "medium"}>
-              {o.label}
+              {t(o.label)}
             </Text>
           </Pressable>
         );

@@ -163,8 +163,8 @@ export default function HomeScreen() {
   }, [swipe, segment]);
 
   const onWatchlistLimit = useCallback(() => {
-    Alert.alert("Watchlist is full", "You can watch up to 50 IPOs. Remove one to add another.");
-  }, []);
+    Alert.alert(t("ipoList.home.watchFullTitle"), t("ipoList.home.watchFullBody"));
+  }, [t]);
 
   const renderItem = useCallback(
     ({ item }: { item: Row }) => <IpoCard ipo={item.ipo} index={item.index} onWatchlistLimit={onWatchlistLimit} />,
@@ -203,12 +203,12 @@ export default function HomeScreen() {
         <FilterChip label={t("home.compare")} icon="git-compare-outline" onPress={() => router.push("/compare")} />
       </ScrollView>
       {segment === "listed" ? (
-        <PressableScale onPress={() => router.push("/listing-stats")} accessibilityRole="button" accessibilityLabel="Open listing statistics" style={[styles.statsLink, { marginHorizontal: spacing.lg, borderColor: colors.border, backgroundColor: colors.surface }]}>
+        <PressableScale onPress={() => router.push("/listing-stats")} accessibilityRole="button" accessibilityLabel={t("ipoList.home.openStats")} style={[styles.statsLink, { marginHorizontal: spacing.lg, borderColor: colors.border, backgroundColor: colors.surface }]}>
           <Ionicons name="stats-chart-outline" size={18} color={colors.primary} />
           <View style={{ flex: 1 }}>
             <Text variant="title">{t("home.listingStats")}</Text>
             <Text variant="caption" color="textMuted">
-              Average listing gain and hit rate, SME against Mainboard
+              {t("ipoList.home.statsSub")}
             </Text>
           </View>
           <Ionicons name="chevron-forward" size={16} color={colors.textFaint} />
@@ -221,16 +221,16 @@ export default function HomeScreen() {
     <View style={{ paddingVertical: spacing.xl, gap: spacing.md }}>
       {paged ? (
         isFetchingNextPage ? (
-          <ActivityIndicator color={colors.primary} accessibilityLabel="Loading more IPOs" />
+          <ActivityIndicator color={colors.primary} accessibilityLabel={t("ipoList.home.loadingMore")} />
         ) : paged.isFetchNextPageError ? (
           <PressableScale onPress={loadMore} accessibilityRole="button" style={styles.attribution}>
             <Text variant="caption" color="primary" weight="semibold">
-              Could not load more. Tap to try again.
+              {t("ipoList.home.loadMoreFailed")}
             </Text>
           </PressableScale>
         ) : !hasNextPage && rows.length > 0 ? (
           <Text variant="caption" color="textFaint" align="center">
-            All {activeTotal ?? rows.length} shown
+            {t("ipoList.home.allShown", { n: activeTotal ?? rows.length })}
           </Text>
         ) : null
       ) : null}
@@ -238,7 +238,7 @@ export default function HomeScreen() {
       <Disclaimer compact />
       <PressableScale onPress={() => openExternal(env.links.dataAttribution, "IPO Guru attribution")} style={styles.attribution} accessibilityRole="link">
         <Text variant="caption" color="textFaint">
-          Data by{" "}
+          {t("ipoList.home.dataBy")}{" "}
         </Text>
         <Text variant="caption" color="primary" weight="semibold">
           IPO Guru
@@ -298,10 +298,10 @@ export default function HomeScreen() {
             <BrandLogo height={38} onDark={headerDark} />
           </View>
           <View style={styles.actions}>
-            <IconButton icon="search-outline" color={colors.headerText} accessibilityLabel="Search IPOs" onPress={() => router.push("/search")} />
-            <IconButton icon="bookmark-outline" color={colors.headerText} accessibilityLabel="Open my watchlist" onPress={() => router.push("/watchlist")} />
+            <IconButton icon="search-outline" color={colors.headerText} accessibilityLabel={t("ipoList.home.search")} onPress={() => router.push("/search")} />
+            <IconButton icon="bookmark-outline" color={colors.headerText} accessibilityLabel={t("ipoList.home.openWatchlist")} onPress={() => router.push("/watchlist")} />
             <View>
-              <IconButton icon="notifications-outline" color={colors.headerText} accessibilityLabel={unread ? `Notifications, ${unread} new` : "Notifications"} onPress={() => router.push("/alerts")} />
+              <IconButton icon="notifications-outline" color={colors.headerText} accessibilityLabel={unread ? t("ipoList.home.notificationsNew", { n: unread }) : t("ipoList.home.notifications")} onPress={() => router.push("/alerts")} />
               {unread ? <View style={[styles.unread, { borderColor: colors.headerFrom }]} pointerEvents="none" /> : null}
             </View>
           </View>

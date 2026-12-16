@@ -15,6 +15,9 @@ export interface Countdown {
   text: string;
   /** "Wed 18 Nov, 10:00 am" (or just the day for allotment, which has no fixed time). */
   when: string;
+  /** The day `when` is about (yyyy-mm-dd) and the time of day, if any ("10:00"), so `when` can be written in another language. */
+  whenDay: string;
+  whenTime?: string;
   icon: "time-outline" | "hourglass-outline" | "ribbon-outline" | "trending-up-outline";
   /** Which sentence `text` is, so it can be written in another language. */
   code: CountdownCode;
@@ -74,7 +77,7 @@ function dayLabel(day: string): string {
   const d = new Date(`${day.slice(0, 10)}T00:00:00Z`);
   return `${DAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
 }
-const clock = (time: string) => {
+export const clock = (time: string) => {
   const [h, m] = time.split(":").map(Number);
   return `${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`;
 };
@@ -91,29 +94,32 @@ export function ipoCountdown(ipo: Row, nowMs: number): Countdown | null {
     if (ipo.dates_tba || !isDay(ipo.open_date) || !soon(ipo.open_date)) return null;
     const left = istInstant(ipo.open_date, OPEN_TIME) - nowMs;
     const when = `${dayLabel(ipo.open_date)}, ${clock(OPEN_TIME)}`;
-    if (left <= 0) return daysBetween(today, ipo.open_date) === 0 ? { kind: "opens", tone: "gain", text: "Opening now", when, icon: "time-outline", code: "openingNow" } : null;
-    return { kind: "opens", tone: "gain", text: `Opens in ${durationText(left)}`, when, icon: "time-outline", code: "opensIn", leftMs: left };
+    const at = { when, whenDay: ipo.open_date.slice(0, 10), whenTime: OPEN_TIME };
+    if (left <= 0) return daysBetween(today, ipo.open_date) === 0 ? { kind: "opens", tone: "gain", text: "Opening now", ...at, icon: "time-outline", code: "openingNow" } : null;
+    return { kind: "opens", tone: "gain", text: `Opens in ${durationText(left)}`, ...at, icon: "time-outline", code: "opensIn", leftMs: left };
   }
 
   if (ipo.status === "open") {
     if (!isDay(ipo.close_date) || !soon(ipo.close_date)) return null;
     const left = istInstant(ipo.close_date, CLOSE_TIME) - nowMs;
     const when = `${dayLabel(ipo.close_date)}, ${clock(CLOSE_TIME)}`;
-    if (left <= 0) return daysBetween(today, ipo.close_date) === 0 ? { kind: "closes", tone: "loss", text: "Bidding has closed", when, icon: "hourglass-outline", code: "biddingClosed" } : null;
-    return { kind: "closes", tone: left <= URGENT_HOURS * HOUR ? "loss" : "warning", text: `Closes in ${durationText(left)}`, when, icon: "hourglass-outline", code: "closesIn", leftMs: left };
+    const at = { when, whenDay: ipo.close_date.slice(0, 10), whenTime: CLOSE_TIME };
+    if (left <= 0) return daysBetween(today, ipo.close_date) === 0 ? { kind: "closes", tone: "loss", text: "Bidding has closed", ...at, icon: "hourglass-outline", code: "biddingClosed" } : null;
+    return { kind: "closes", tone: left <= URGENT_HOURS * HOUR ? "loss" : "warning", text: `Closes in ${durationText(left)}`, ...at, icon: "hourglass-outline", code: "closesIn", leftMs: left };
   }
 
   if (ipo.status === "closed") {
     // allotment has no fixed time of day, so it is counted in days
     if (isDay(ipo.allotment_date)) {
       const d = daysBetween(today, ipo.allotment_date);
-      if (d >= 0 && d <= SHOW_WITHIN_DAYS) return { kind: "allotment", tone: "info", text: d === 0 ? "Allotment today" : d === 1 ? "Allotment tomorrow" : `Allotment in ${d} days`, when: dayLabel(ipo.allotment_date), icon: "ribbon-outline", code: d === 0 ? "allotmentToday" : d === 1 ? "allotmentTomorrow" : "allotmentIn", days: d };
+      if (d >= 0 && d <= SHOW_WITHIN_DAYS) return { kind: "allotment", tone: "info", text: d === 0 ? "Allotment today" : d === 1 ? "Allotment tomorrow" : `Allotment in ${d} days`, when: dayLabel(ipo.allotment_date), whenDay: ipo.allotment_date.slice(0, 10), icon: "ribbon-outline", code: d === 0 ? "allotmentToday" : d === 1 ? "allotmentTomorrow" : "allotmentIn", days: d };
     }
     if (!isDay(ipo.listing_date) || !soon(ipo.listing_date)) return null;
     const left = istInstant(ipo.listing_date, LISTING_TIME) - nowMs;
     const when = `${dayLabel(ipo.listing_date)}, ${clock(LISTING_TIME)}`;
-    if (left <= 0) return daysBetween(today, ipo.listing_date) === 0 ? { kind: "lists", tone: "info", text: "Listing today", when, icon: "trending-up-outline", code: "listingToday" } : null;
-    return { kind: "lists", tone: "info", text: `Lists in ${durationText(left)}`, when, icon: "trending-up-outline", code: "listsIn", leftMs: left };
+    const at = { when, whenDay: ipo.listing_date.slice(0, 10), whenTime: LISTING_TIME };
+    if (left <= 0) return daysBetween(today, ipo.listing_date) === 0 ? { kind: "lists", tone: "info", text: "Listing today", ...at, icon: "trending-up-outline", code: "listingToday" } : null;
+    return { kind: "lists", tone: "info", text: `Lists in ${durationText(left)}`, ...at, icon: "trending-up-outline", code: "listsIn", leftMs: left };
   }
   return null;
 }

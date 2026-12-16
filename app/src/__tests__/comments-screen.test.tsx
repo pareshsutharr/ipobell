@@ -21,6 +21,7 @@ const mockState: { user: { is_anonymous?: boolean; email?: string } | null; ipo:
 const mockPush = jest.fn();
 const mockTrack = jest.fn();
 
+jest.mock("@react-native-async-storage/async-storage", () => ({ getItem: jest.fn(async () => null), setItem: jest.fn(async () => undefined) })); // the language store
 jest.mock("expo-router", () => ({ router: { push: (...a: unknown[]) => mockPush(...a), back: jest.fn(), replace: jest.fn(), canGoBack: () => true }, useLocalSearchParams: () => ({ slug: "jio-platforms" }) }));
 jest.mock("@expo/vector-icons", () => {
   const ReactLib = jest.requireActual<typeof import("react")>("react");

@@ -10,12 +10,14 @@ import { InsightEmpty, InsightSection } from "@/features/insights/components/Ins
 import { useInsight } from "@/features/insights/hooks";
 import { useIpo } from "@/features/ipos/hooks";
 import { PageHeader } from "@/features/shell/components/PageHeader";
+import { useT } from "@/lib/i18n";
 import { errorMessage } from "@/lib/supabase";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
 export default function InsightScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const { colors, spacing, radius } = useTheme();
+  const t = useT();
   const { data: ipo, isLoading, isError, error, refetch } = useIpo(slug);
   const insight = useInsight(ipo?.id);
   const [refreshing, setRefreshing] = useState(false);
@@ -34,7 +36,7 @@ export default function InsightScreen() {
 
   return (
     <Screen>
-      <PageHeader title={name ?? "Business insight"} subtitle={name ? "Business insight" : undefined} />
+      <PageHeader title={name ?? t("ipoList.insights.title")} subtitle={name ? t("ipoList.insights.title") : undefined} />
       {loading ? (
         <View style={{ paddingHorizontal: spacing.lg, gap: 14 }}>
           <Skeleton height={190} radius={radius.lg} />
@@ -55,16 +57,16 @@ export default function InsightScreen() {
           <PressableScale
             onPress={() => router.push({ pathname: "/ipo/[slug]", params: { slug: ipo.slug } })}
             accessibilityRole="button"
-            accessibilityLabel={`Open the IPO details for ${name}`}
+            accessibilityLabel={t("ipoList.insights.openDetails", { name: name ?? "" })}
             style={[styles.ipoLink, { marginHorizontal: spacing.lg, borderRadius: radius.md, borderColor: colors.border, backgroundColor: colors.surface }]}
           >
             <View style={[styles.ipoIcon, { backgroundColor: colors.brandSoft }]}>
               <Ionicons name="stats-chart-outline" size={18} color={colors.brand} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text variant="title">IPO details</Text>
+              <Text variant="title">{t("ipoList.insights.ipoDetails")}</Text>
               <Text variant="caption" color="textMuted">
-                Price, dates, subscription and financials
+                {t("ipoList.insights.ipoDetailsSub")}
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={colors.textFaint} />

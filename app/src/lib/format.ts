@@ -3,10 +3,20 @@ import dayjs from "dayjs";
 import customParseFormat from "dayjs/plugin/customParseFormat";
 import relativeTime from "dayjs/plugin/relativeTime";
 import utc from "dayjs/plugin/utc";
+// Hindi, Gujarati and Marathi wording for "5 minutes ago". Loading them does not change the default (English).
+import gu from "dayjs/locale/gu";
+import hi from "dayjs/locale/hi";
+import mr from "dayjs/locale/mr";
+
+import { currentLanguage, say } from "@/lib/wording";
 
 dayjs.extend(relativeTime);
 dayjs.extend(customParseFormat);
 dayjs.extend(utc);
+// registered on this dayjs (not the global default), so the web bundle finds them too
+// dayjs's Marathi has no "ago" wording of its own, so it is added here
+const mrRelative = { future: "%s मध्ये", past: "%s पूर्वी", s: "काही सेकंद", m: "एक मिनिट", mm: "%d मिनिटे", h: "एक तास", hh: "%d तास", d: "एक दिवस", dd: "%d दिवस", M: "एक महिना", MM: "%d महिने", y: "एक वर्ष", yy: "%d वर्षे" };
+for (const l of [gu, hi, { ...mr, relativeTime: mrRelative }]) dayjs.locale(l, undefined, true);
 
 const IST_OFFSET_MIN = 330;
 
@@ -73,21 +83,22 @@ export function compactNumber(n: number | null | undefined): string {
 }
 
 export function dateShort(d: string | null | undefined): string {
-  if (!d) return "TBA";
-  return dayjs(d, "YYYY-MM-DD").format("D MMM");
+  if (!d) return say("shell.common.tba");
+  return dayjs(d, "YYYY-MM-DD").locale(currentLanguage()).format("D MMM");
 }
 
 export function dateLong(d: string | null | undefined): string {
-  if (!d) return "To be announced";
-  return dayjs(d, "YYYY-MM-DD").format("ddd, D MMM YYYY");
+  if (!d) return say("shell.format.toBeAnnounced");
+  return dayjs(d, "YYYY-MM-DD").locale(currentLanguage()).format("ddd, D MMM YYYY");
 }
 
 export function dateRange(a: string | null | undefined, b: string | null | undefined): string {
-  if (!a && !b) return "Dates TBA";
-  if (!a) return `Till ${dateShort(b)}`;
-  if (!b) return `From ${dateShort(a)}`;
-  const da = dayjs(a, "YYYY-MM-DD");
-  const db = dayjs(b, "YYYY-MM-DD");
+  if (!a && !b) return say("shell.format.datesTba");
+  if (!a) return say("shell.format.till", { date: dateShort(b) });
+  if (!b) return say("shell.format.from", { date: dateShort(a) });
+  // month names in the chosen language ("12 दिस॰"); English is unchanged
+  const da = dayjs(a, "YYYY-MM-DD").locale(currentLanguage());
+  const db = dayjs(b, "YYYY-MM-DD").locale(currentLanguage());
   if (da.month() === db.month()) return `${da.format("D")}–${db.format("D MMM")}`;
   return `${da.format("D MMM")} – ${db.format("D MMM")}`;
 }
@@ -100,22 +111,23 @@ export function daysUntil(d: string | null | undefined): number | null {
 
 export function relativeDay(d: string | null | undefined): string {
   const n = daysUntil(d);
-  if (n === null) return "TBA";
-  if (n === 0) return "Today";
-  if (n === 1) return "Tomorrow";
-  if (n === -1) return "Yesterday";
-  if (n > 1) return `In ${n} days`;
-  return `${-n} days ago`;
+  if (n === null) return say("shell.common.tba");
+  if (n === 0) return say("shell.format.today");
+  if (n === 1) return say("shell.format.tomorrow");
+  if (n === -1) return say("shell.format.yesterday");
+  if (n > 1) return say("shell.format.inDays", { n });
+  return say("shell.format.daysAgo", { n: -n });
 }
 
 export function timeAgo(iso: string | null | undefined): string {
   if (!iso) return "";
-  return dayjs(iso).fromNow();
+  // "5 minutes ago" in the chosen language; English stays exactly as before.
+  return dayjs(iso).locale(currentLanguage()).fromNow();
 }
 
 export function dateTimeIST(iso: string | null | undefined): string {
   if (!iso) return "";
-  return dayjs(iso).utcOffset(IST_OFFSET_MIN).format("D MMM, h:mm A") + " IST";
+  return dayjs(iso).utcOffset(IST_OFFSET_MIN).locale(currentLanguage()).format("D MMM, h:mm A") + " IST";
 }
 
 export function initials(name: string): string {

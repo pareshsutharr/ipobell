@@ -8,17 +8,19 @@ import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { Card, Disclaimer, EmptyState, ErrorState, FilterChip, KeyValueRow, PressableScale, Screen, Section, Skeleton, Stat, Text } from "@/components/ui";
 import { CompanyLogo, GainText } from "@/features/ipos/components/IpoBits";
 import { useListed, useListingStats } from "@/features/ipos/hooks";
-import { periodLabel, STAT_PERIODS, summarise } from "@/features/ipos/stats";
+import { periodChip, periodLabel, STAT_PERIODS, summarise } from "@/features/ipos/stats";
 import type { Board, ListingStats } from "@/features/ipos/types";
 import { PageHeader } from "@/features/shell/components/PageHeader";
 import { crore, dateShort, pct } from "@/lib/format";
+import { useT } from "@/lib/i18n";
 import { useSignedColor, useTheme } from "@/lib/theme/ThemeProvider";
 
 const RECENT_SHOWN = 25;
 
 function BoardCard({ title, tone, stats, loading }: { title: string; tone: string; stats: ListingStats | undefined; loading: boolean }) {
   const signed = useSignedColor();
-  const s = summarise(stats);
+  const t = useT();
+  const s = summarise(stats, t);
   return (
     <Card style={{ flex: 1 }}>
       <View style={styles.boardHead}>
@@ -33,16 +35,16 @@ function BoardCard({ title, tone, stats, loading }: { title: string; tone: strin
         </View>
       ) : s.count === 0 ? (
         <Text variant="bodySm" color="textMuted" style={{ marginTop: 12 }}>
-          No listings in this period.
+          {t("ipoList.stats.noListingsDot")}
         </Text>
       ) : (
         <View style={{ marginTop: 12, gap: 12 }}>
-          <Stat label="Average listing gain" value={pct(s.avgListingGain)} valueColor={signed(s.avgListingGain)} />
-          <Stat label="Listed above issue price" value={s.hitRate === null ? "—" : `${s.hitRate}%`} sub={`${stats?.positive_count ?? 0} of ${s.count}`} />
-          <Stat label="Typical (median) gain" value={pct(s.medianListingGain)} valueColor={signed(s.medianListingGain)} />
+          <Stat label={t("ipoList.stats.avgGain")} value={pct(s.avgListingGain)} valueColor={signed(s.avgListingGain)} />
+          <Stat label={t("ipoList.stats.aboveIssue")} value={s.hitRate === null ? "—" : `${s.hitRate}%`} sub={t("ipoList.stats.xOfY", { x: stats?.positive_count ?? 0, y: s.count })} />
+          <Stat label={t("ipoList.stats.medianGain")} value={pct(s.medianListingGain)} valueColor={signed(s.medianListingGain)} />
           {s.smallSample ? (
             <Text variant="caption" color="textFaint">
-              Only {s.count} {s.count === 1 ? "listing" : "listings"}: read with care.
+              {t(s.count === 1 ? "ipoList.stats.smallOne" : "ipoList.stats.smallMany", { n: s.count })}
             </Text>
           ) : null}
         </View>
@@ -54,6 +56,7 @@ function BoardCard({ title, tone, stats, loading }: { title: string; tone: strin
 export default function ListingStatsScreen() {
   const { colors, spacing } = useTheme();
   const signed = useSignedColor();
+  const t = useT();
   const [months, setMonths] = useState<number>(12);
   const [board, setBoard] = useState<Board | null>(null);
 
@@ -67,16 +70,16 @@ export default function ListingStatsScreen() {
     void Promise.all([all.refetch(), sme.refetch(), main.refetch(), listed.refetch()]);
   }, [all, sme, main, listed]);
 
-  const total = summarise(all.data);
+  const total = summarise(all.data, t);
   const openIpo = (slug: string) => router.push({ pathname: "/ipo/[slug]", params: { slug } });
 
   return (
     <Screen>
-      <PageHeader title="Listing statistics" subtitle="How IPOs performed once they listed" />
+      <PageHeader title={t("home.listingStats")} subtitle={t("ipoList.stats.subtitle")} />
       <ScrollView contentContainerStyle={{ paddingBottom: 40 }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />} showsVerticalScrollIndicator={false}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: spacing.md }}>
           {STAT_PERIODS.map((p) => (
-            <FilterChip key={p.months} label={p.label} selected={months === p.months} onPress={() => setMonths(p.months)} />
+            <FilterChip key={p.months} label={periodChip(p.months, t)} selected={months === p.months} onPress={() => setMonths(p.months)} />
           ))}
         </ScrollView>
 
@@ -87,7 +90,7 @@ export default function ListingStatsScreen() {
             <View style={{ paddingHorizontal: spacing.lg }}>
               <Card variant="alt">
                 <Text variant="overline" color="textFaint">
-                  All IPOs · {periodLabel(months)}
+                  {t("ipoList.stats.allIpos")} · {periodLabel(months, t)}
                 </Text>
                 {all.isLoading && !all.data ? (
                   <View style={{ gap: 10, marginTop: 12 }}>
@@ -96,24 +99,24 @@ export default function ListingStatsScreen() {
                   </View>
                 ) : total.count === 0 ? (
                   <Text variant="bodySm" color="textMuted" style={{ marginTop: 10 }}>
-                    No IPOs listed in this period.
+                    {t("ipoList.stats.noIpos")}
                   </Text>
                 ) : (
                   <>
                     <View style={styles.headline}>
                       <View style={{ flex: 1 }}>
-                        <Stat label="Average listing gain" value={pct(total.avgListingGain)} valueColor={signed(total.avgListingGain)} />
+                        <Stat label={t("ipoList.stats.avgGain")} value={pct(total.avgListingGain)} valueColor={signed(total.avgListingGain)} />
                       </View>
                       <View style={{ flex: 1 }}>
-                        <Stat label="Listed above issue price" value={total.hitRate === null ? "—" : `${total.hitRate}%`} align="right" />
+                        <Stat label={t("ipoList.stats.aboveIssue")} value={total.hitRate === null ? "—" : `${total.hitRate}%`} align="right" />
                       </View>
                     </View>
                     <View style={{ marginTop: 6 }}>
-                      <KeyValueRow label="IPOs listed" value={String(total.count)} />
-                      <KeyValueRow label="Above / below / at issue price" value={`${all.data?.positive_count ?? 0} / ${all.data?.negative_count ?? 0} / ${all.data?.flat_count ?? 0}`} />
-                      <KeyValueRow label="Typical (median) listing gain" value={pct(total.medianListingGain)} valueColor={signed(total.medianListingGain)} />
-                      <KeyValueRow label="Average gain at today's price" value={pct(total.avgCurrentGain)} valueColor={signed(total.avgCurrentGain)} />
-                      <KeyValueRow label="Money raised" value={crore(total.totalRaisedCr)} last />
+                      <KeyValueRow label={t("ipoList.stats.iposListed")} value={String(total.count)} />
+                      <KeyValueRow label={t("ipoList.stats.aboveBelowAt")} value={`${all.data?.positive_count ?? 0} / ${all.data?.negative_count ?? 0} / ${all.data?.flat_count ?? 0}`} />
+                      <KeyValueRow label={t("ipoList.stats.medianListingGain")} value={pct(total.medianListingGain)} valueColor={signed(total.medianListingGain)} />
+                      <KeyValueRow label={t("ipoList.stats.avgToday")} value={pct(total.avgCurrentGain)} valueColor={signed(total.avgCurrentGain)} />
+                      <KeyValueRow label={t("ipoList.stats.raised")} value={crore(total.totalRaisedCr)} last />
                     </View>
                   </>
                 )}
@@ -121,12 +124,12 @@ export default function ListingStatsScreen() {
             </View>
 
             <View style={[styles.boards, { paddingHorizontal: spacing.lg, marginTop: spacing.md }]}>
-              <BoardCard title="SME" tone={colors.sme} stats={sme.data} loading={sme.isLoading && !sme.data} />
-              <BoardCard title="Mainboard" tone={colors.primary} stats={main.data} loading={main.isLoading && !main.data} />
+              <BoardCard title={t("home.sme")} tone={colors.sme} stats={sme.data} loading={sme.isLoading && !sme.data} />
+              <BoardCard title={t("home.mainboard")} tone={colors.primary} stats={main.data} loading={main.isLoading && !main.data} />
             </View>
 
             {all.data?.best || all.data?.worst ? (
-              <Section title="Best and worst listing" subtitle={`In ${periodLabel(months)}`}>
+              <Section title={t("ipoList.stats.bestWorst")} subtitle={t("ipoList.stats.inPeriod", { period: periodLabel(months, t) })}>
                 {[all.data?.best, all.data?.worst].map((x, i) =>
                   x ? (
                     <PressableScale key={`${i}-${x.slug}`} onPress={() => openIpo(x.slug)} accessibilityRole="button" style={[styles.row, i === 0 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }]}>
@@ -141,11 +144,11 @@ export default function ListingStatsScreen() {
               </Section>
             ) : null}
 
-            <Section title="Listings in this period" subtitle="Listing-day gain, then gain at today's price">
+            <Section title={t("ipoList.stats.listingsTitle")} subtitle={t("ipoList.stats.listingsSub")}>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm, paddingBottom: spacing.sm }}>
-                <FilterChip label="All" selected={board === null} onPress={() => setBoard(null)} />
-                <FilterChip label="SME" selected={board === "sme"} onPress={() => setBoard("sme")} />
-                <FilterChip label="Mainboard" selected={board === "mainboard"} onPress={() => setBoard("mainboard")} />
+                <FilterChip label={t("home.all")} selected={board === null} onPress={() => setBoard(null)} />
+                <FilterChip label={t("home.sme")} selected={board === "sme"} onPress={() => setBoard("sme")} />
+                <FilterChip label={t("home.mainboard")} selected={board === "mainboard"} onPress={() => setBoard("mainboard")} />
               </ScrollView>
               {listed.isLoading && !listed.data ? (
                 <View style={{ gap: 14, paddingVertical: 8 }}>
@@ -156,7 +159,7 @@ export default function ListingStatsScreen() {
               ) : listed.isError && !listed.data ? (
                 <ErrorState onRetry={() => listed.refetch()} />
               ) : (listed.data ?? []).length === 0 ? (
-                <EmptyState compact icon="stats-chart-outline" title="No listings in this period" message="Try a longer period." />
+                <EmptyState compact icon="stats-chart-outline" title={t("ipoList.stats.noListings")} message={t("ipoList.stats.tryLonger")} />
               ) : (
                 <>
                   {(listed.data ?? []).slice(0, RECENT_SHOWN).map((ipo, i, arr) => (
@@ -167,20 +170,20 @@ export default function ListingStatsScreen() {
                           {ipo.display_name ?? ipo.name}
                         </Text>
                         <Text variant="caption" color="textFaint" numberOfLines={1}>
-                          {ipo.board === "sme" ? "SME" : "Mainboard"} · listed {dateShort(ipo.listing_date)}
+                          {ipo.board === "sme" ? t("home.sme") : t("home.mainboard")} · {t("ipoList.stats.listedOn", { date: dateShort(ipo.listing_date) })}
                         </Text>
                       </View>
                       <View style={{ alignItems: "flex-end" }}>
                         <GainText value={ipo.listing_gain_percent} variant="numSm" />
                         <Text variant="caption" color="textFaint" numeric>
-                          now {pct(ipo.current_gain_percent)}
+                          {t("ipoList.stats.now", { value: pct(ipo.current_gain_percent) })}
                         </Text>
                       </View>
                     </PressableScale>
                   ))}
                   {(listed.data ?? []).length > RECENT_SHOWN ? (
                     <Text variant="caption" color="textFaint" style={{ marginTop: 10 }}>
-                      Showing the {RECENT_SHOWN} most recent of {(listed.data ?? []).length}. The averages above use every listing in the period.
+                      {t("ipoList.stats.showing", { n: RECENT_SHOWN, total: (listed.data ?? []).length })}
                     </Text>
                   ) : null}
                 </>
@@ -188,7 +191,7 @@ export default function ListingStatsScreen() {
             </Section>
 
             <Text variant="caption" color="textFaint" style={{ paddingHorizontal: spacing.lg, paddingTop: 16, lineHeight: 17 }}>
-              Listing gain compares the listing price with the issue price. Past listings say nothing certain about future ones.
+              {t("ipoList.stats.note")}
             </Text>
             <Disclaimer compact />
           </>

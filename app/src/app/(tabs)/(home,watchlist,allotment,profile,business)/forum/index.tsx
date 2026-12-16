@@ -6,14 +6,16 @@ import { FlatList, RefreshControl, ScrollView, StyleSheet, View } from "react-na
 
 import { Button, Chip, EmptyState, ErrorState, FilterChip, ListSkeleton, PressableScale, Screen, Text } from "@/components/ui";
 import { ForumError, useForumTopics } from "@/features/forum/api";
-import { categoryLabel, FORUM_CATEGORIES, FORUM_FAILURE_TEXT, FORUM_NOTE, repliesText, type ForumCategory, type ForumTopic } from "@/features/forum/forum";
+import { categoryLabel, FORUM_CATEGORIES, forumFailureText, repliesText, type ForumCategory, type ForumTopic } from "@/features/forum/forum";
 import { Avatar } from "@/features/profile/Avatar";
 import { PageHeader } from "@/features/shell/components/PageHeader";
 import { timeAgo } from "@/lib/format";
+import { useT } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
 export default function ForumScreen() {
   const { colors, spacing, radius } = useTheme();
+  const t = useT();
   const [category, setCategory] = useState<ForumCategory | null>(null);
   const query = useForumTopics(category);
   const topics = useMemo(() => (query.data?.pages ?? []).flat(), [query.data]);
@@ -23,13 +25,13 @@ export default function ForumScreen() {
     <PressableScale
       onPress={() => router.push({ pathname: "/forum/[id]", params: { id: item.id } })}
       accessibilityRole="button"
-      accessibilityLabel={`${item.title}. ${repliesText(item.replies)}. By ${item.authorName}.`}
+      accessibilityLabel={t("news.forum.rowA11y", { title: item.title, replies: repliesText(item.replies, t), name: item.authorName })}
       scaleTo={0.99}
       style={[styles.card, { borderRadius: radius.md, borderColor: colors.border, backgroundColor: colors.surface, opacity: item.hidden ? 0.6 : 1 }]}
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-        <Chip label={categoryLabel(item.category)} tone="info" size="sm" variant="soft" />
-        {item.hidden ? <Chip label="Hidden after reports" tone="warning" size="sm" variant="soft" /> : null}
+        <Chip label={categoryLabel(item.category, t)} tone="info" size="sm" variant="soft" />
+        {item.hidden ? <Chip label={t("news.forum.hiddenChip")} tone="warning" size="sm" variant="soft" /> : null}
       </View>
       <Text variant="title" numberOfLines={2}>
         {item.title}
@@ -52,12 +54,12 @@ export default function ForumScreen() {
 
   return (
     <Screen>
-      <PageHeader title="Forum" subtitle="Ask and discuss with other app users" />
+      <PageHeader title={t("news.forum.title")} subtitle={t("news.forum.subtitle")} />
       <View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: spacing.sm }}>
-          <FilterChip label="All" selected={category === null} onPress={() => setCategory(null)} />
+          <FilterChip label={t("home.all")} selected={category === null} onPress={() => setCategory(null)} />
           {FORUM_CATEGORIES.map((c) => (
-            <FilterChip key={c.key} label={c.label} selected={category === c.key} onPress={() => setCategory(c.key)} />
+            <FilterChip key={c.key} label={categoryLabel(c.key, t)} selected={category === c.key} onPress={() => setCategory(c.key)} />
           ))}
         </ScrollView>
       </View>
@@ -73,9 +75,9 @@ export default function ForumScreen() {
         }}
         ListHeaderComponent={
           <View style={{ gap: spacing.md }}>
-            <Button title="Start a topic" icon="create-outline" onPress={() => router.push(category ? { pathname: "/forum/new", params: { category } } : "/forum/new")} testID="forum-new" />
+            <Button title={t("news.forum.start")} icon="create-outline" onPress={() => router.push(category ? { pathname: "/forum/new", params: { category } } : "/forum/new")} testID="forum-new" />
             <Text variant="caption" color="textFaint">
-              {FORUM_NOTE}
+              {t("news.forum.note")}
             </Text>
           </View>
         }
@@ -83,9 +85,9 @@ export default function ForumScreen() {
           query.isLoading ? (
             <ListSkeleton />
           ) : failure ? (
-            failure === "not_set_up" ? <EmptyState icon="chatbubbles-outline" title="The forum is being set up" message="Please check back soon." /> : <ErrorState message={FORUM_FAILURE_TEXT[failure]} onRetry={() => void query.refetch()} />
+            failure === "not_set_up" ? <EmptyState icon="chatbubbles-outline" title={t("news.forum.notSetUpTitle")} message={t("news.common.checkBack")} /> : <ErrorState message={forumFailureText(failure, t)} onRetry={() => void query.refetch()} />
           ) : (
-            <EmptyState icon="chatbubbles-outline" title="No topics yet" message={category ? `Nobody has started a topic in ${categoryLabel(category)} yet. Be the first.` : "Be the first to start a topic."} />
+            <EmptyState icon="chatbubbles-outline" title={t("news.forum.emptyTitle")} message={category ? t("news.forum.emptyCategory", { category: categoryLabel(category, t) }) : t("news.forum.emptyAll")} />
           )
         }
       />

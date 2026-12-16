@@ -5,6 +5,7 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
 import { useTheme } from "@/lib/theme/ThemeProvider";
+import { useSay } from "@/lib/wording";
 
 interface SectionProps {
   title: string;
@@ -63,7 +64,8 @@ export function EmptyState({ icon = "file-tray-outline", title, message, actionL
 }
 
 export function ErrorState({ message, onRetry }: { message?: string; onRetry?: () => void }) {
-  return <EmptyState icon="cloud-offline-outline" title="Couldn't load" message={message ?? "Check your connection and try again."} actionLabel={onRetry ? "Retry" : undefined} onAction={onRetry} />;
+  const t = useSay();
+  return <EmptyState icon="cloud-offline-outline" title={t("shell.ui.couldntLoad")} message={message ?? t("shell.ui.checkConnection")} actionLabel={onRetry ? t("shell.ui.retry") : undefined} onAction={onRetry} />;
 }
 
 /** Label / value row with a hairline under it (used for key details). */
@@ -103,9 +105,10 @@ export function Stat({ label, value, sub, valueColor, align = "left" }: { label:
 
 export function Disclaimer({ compact }: { compact?: boolean }) {
   const { spacing } = useTheme();
+  const t = useSay();
   return (
     <Text variant="caption" color="textFaint" style={{ paddingHorizontal: spacing.lg, paddingVertical: compact ? 10 : 16, lineHeight: 17 }}>
-      Information only, not investment advice. Be IPO Ready is not a SEBI-registered advisor. Expected Premium is an unofficial grey-market indicator and may be inaccurate. Data by IPO Guru.
+      {t("shell.ui.disclaimer")}
     </Text>
   );
 }

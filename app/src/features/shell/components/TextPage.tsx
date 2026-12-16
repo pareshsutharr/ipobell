@@ -15,18 +15,25 @@ export interface TextBlock {
 interface Props {
   title: string;
   subtitle?: string;
+  /** A short line above the text, e.g. that a legal page is shown in English. */
+  notice?: string;
   blocks: TextBlock[];
   links?: { label: string; url: string }[];
   children?: React.ReactNode;
 }
 
 /** Long-form legal / about page. */
-export function TextPage({ title, subtitle, blocks, links, children }: Props) {
+export function TextPage({ title, subtitle, notice, blocks, links, children }: Props) {
   const { spacing, colors } = useTheme();
   return (
     <Screen>
       <PageHeader title={title} subtitle={subtitle} />
       <ScrollView contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: 48, gap: spacing.xl }}>
+        {notice ? (
+          <Text variant="bodySm" color="textMuted" style={[styles.notice, { borderColor: colors.border, backgroundColor: colors.surfaceAlt }]}>
+            {notice}
+          </Text>
+        ) : null}
         {children}
         {blocks.map((b, i) => (
           <View key={i} style={{ gap: 8 }}>
@@ -63,6 +70,7 @@ export function TextPage({ title, subtitle, blocks, links, children }: Props) {
 }
 
 const styles = StyleSheet.create({
+  notice: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10 },
   bullet: { flexDirection: "row", gap: 10, alignItems: "flex-start" },
   dot: { width: 6, height: 6, borderRadius: 3, marginTop: 8 },
 });

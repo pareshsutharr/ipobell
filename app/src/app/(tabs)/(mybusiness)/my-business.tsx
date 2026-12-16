@@ -21,12 +21,14 @@ import { CompanyList } from "@/features/business/components/CompanyList";
 import { HeroBox } from "@/features/business/components/HeroBox";
 import { IndustryLogo } from "@/features/business/components/IndustryLogo";
 import { industryOf } from "@/features/business/industries";
-import { CAPACITY, capacityUse, changeOf, exampleMonths, formatKpi, KPI_SETS, MONEY, moneyOf, monthKey, monthLabel, shiftMonth, type Change, type Kpi, type Months } from "@/features/business/kpi";
+import { CAPACITY, capacityUse, changeOf, exampleMonths, formatKpi, KPI_SETS, MONEY, moneyOf, monthKey, monthLabel, say, shiftMonth, type Change, type Kpi, type Months } from "@/features/business/kpi";
 import { highlightsFor, insightsFor, lakhText, moneySummary, reportText, targetStatus, yearView } from "@/features/business/owner";
 import { useDriveSync, useKpiData, useLogo, useTargets, useWatched } from "@/features/business/useKpi";
 import { PageHeader } from "@/features/shell/components/PageHeader";
 import { InstallAppCard } from "@/features/shell/components/InstallAppCard";
+import { IndustryStory } from "@/features/stories/IndustryStory";
 import { dateShort } from "@/lib/format";
+import { useT } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 import { palette } from "@/lib/theme/tokens";
 
@@ -36,6 +38,7 @@ const valueIn = (kpi: Kpi, months: Months, key: string) => (months[key] ? kpi.va
 
 export default function DashboardScreen() {
   const { colors, spacing, radius } = useTheme();
+  const t = useT();
   const { ready, selection, months: saved, companies, company, switchCompany, removeCompany, reload } = useKpiData();
   const syncProblem = useDriveSync(company.id, selection?.industry, reload);
   const { targets, saveTarget } = useTargets(company.id, selection?.industry);
@@ -72,7 +75,8 @@ export default function DashboardScreen() {
   const watching = useWatched(company.id, selection?.industry);
   const [exampleWatched, setExampleWatched] = useState<string[]>([]);
   const capacity = CAPACITY[industryKey];
-  const labels = MONEY[industryKey];
+  const labels = { incomeLabel: say(t, MONEY[industryKey].incomeLabel), costLabel: say(t, MONEY[industryKey].costLabel) };
+  const industryLabel = say(t, industry?.label ?? "");
   const months = example ? exampleMonths(industryKey, lastFullMonth) : saved;
   const hasData = Object.keys(months).length > 0;
   const month = picked ?? Object.keys(months).sort().reverse()[0] ?? lastFullMonth;
@@ -82,20 +86,20 @@ export default function DashboardScreen() {
   const trendOf = (kpi: Kpi): Point[] => Array.from({ length: SPAN }, (_, i) => shiftMonth(month, i - SPAN + 1)).map((m) => ({ month: m, value: valueIn(kpi, months, m) }));
   const cards = set.kpis.map((kpi) => {
     const now = valueIn(kpi, months, month);
-    return { kpi, now, change: changeOf(now, valueIn(kpi, months, shiftMonth(month, -1)), kpi), trend: trendOf(kpi), target: targetStatus(now, mine[kpi.key], kpi) };
+    return { kpi, now, change: changeOf(now, valueIn(kpi, months, shiftMonth(month, -1)), kpi, t), trend: trendOf(kpi), target: targetStatus(now, mine[kpi.key], kpi, t) };
   });
   const chart = cards.find((c) => c.kpi.key === chartKey) ?? cards[0];
   const summary = moneySummary(industryKey, months, month);
   const use = capacityUse(industryKey, months[month]);
-  const insights = insightsFor(industryKey, months, month);
+  const insights = insightsFor(industryKey, months, month, t);
   const watch = insights.filter((i) => !i.good);
   const improved = insights.filter((i) => i.good);
   const year = yearView(industryKey, months, month);
-  const highlights = highlightsFor(industryKey, months, month);
+  const highlights = highlightsFor(industryKey, months, month, t);
   const targeted = cards.filter((c) => c.target);
   const score = [
-    ...(insights.length ? [{ icon: "arrow-up-circle" as const, text: `${improved.length} better`, color: palette.gainBright }, { icon: "alert-circle" as const, text: `${watch.length} to check`, color: watch.length ? palette.lossBright : palette.gainBright }] : []),
-    ...(targeted.length ? [{ icon: "flag" as const, text: `${targeted.filter((c) => c.target?.met).length} of ${targeted.length} on target`, color: look.glow }] : []),
+    ...(insights.length ? [{ icon: "arrow-up-circle" as const, text: t("myBusiness.dash.better", { n: improved.length }), color: palette.gainBright }, { icon: "alert-circle" as const, text: t("myBusiness.dash.toCheck", { n: watch.length }), color: watch.length ? palette.lossBright : palette.gainBright }] : []),
+    ...(targeted.length ? [{ icon: "flag" as const, text: t("myBusiness.dash.onTarget", { met: targeted.filter((c) => c.target?.met).length, n: targeted.length }), color: look.glow }] : []),
   ];
   const money = Array.from({ length: SPAN }, (_, i) => shiftMonth(month, i - SPAN + 1)).map((m) => ({ month: m, ...moneyOf(industryKey, months[m]) }));
   const earliest = Object.keys(saved).sort()[0] ?? month;
@@ -123,7 +127,7 @@ export default function DashboardScreen() {
   const given = set.inputs.filter((i) => months[month]?.[i.key] !== undefined).length;
   const waiting = months[month]?.receivables;
   const waitingDays = cards.find((c) => c.kpi.key === "collectionDays")?.now ?? null;
-  const share = () => void Share.share({ message: reportText(industryKey, selection ? `${industry?.label} (${selection.category})` : (industry?.label ?? ""), months, month, mine) }).catch(() => undefined);
+  const share = () => void Share.share({ message: reportText(industryKey, selection ? `${industryLabel} (${say(t, selection.category)})` : industryLabel, months, month, mine, t) }).catch(() => undefined);
 
   const tone = (c: Change | null) => (c?.good === true ? colors.gain : c?.good === false ? colors.loss : colors.textMuted);
   const toneBg = (c: Change | null) => (c?.good === true ? colors.gainSoft : c?.good === false ? colors.lossSoft : colors.surfaceAlt);
@@ -131,34 +135,35 @@ export default function DashboardScreen() {
   const heading = (icon: keyof typeof Ionicons.glyphMap, title: string, note?: string) => <CardHeading icon={icon} title={title} note={note} accent={look.accent} soft={look.soft} />;
 
   const actions: Action[] = [
-    { icon: saved[month] ? "create-outline" : "add-circle-outline", title: saved[month] ? "Edit figures" : "Add figures", hint: monthLabel(month), onPress: () => (saved[month] ? edit() : ask(month)) },
-    { icon: "cloud-upload-outline", title: "File or Drive", hint: "Excel, CSV or a Google Sheet", onPress: () => router.push("/business-import") },
-    { icon: "time-outline", title: "Add an earlier month", hint: monthLabel(shiftMonth(earliest, -1)), onPress: () => ask(shiftMonth(earliest, -1)) },
-    { icon: "chatbubble-ellipses-outline", title: "Text summary", hint: "Send by message", onPress: share },
-    { icon: "business-outline", title: "Change industry", hint: industry?.label ?? "", onPress: () => router.push("/business/industry") },
-    { icon: "call-outline", title: "Talk to an advisor", hint: "About your IPO plans", onPress: () => router.push("/business/book-call") },
+    { icon: saved[month] ? "create-outline" : "add-circle-outline", title: saved[month] ? t("myBusiness.dash.editFigures") : t("myBusiness.dash.addFigures"), hint: monthLabel(month, false, t), onPress: () => (saved[month] ? edit() : ask(month)) },
+    { icon: "cloud-upload-outline", title: t("myBusiness.dash.fileDrive"), hint: t("myBusiness.dash.fileDriveHint"), onPress: () => router.push("/business-import") },
+    { icon: "time-outline", title: t("myBusiness.dash.earlier"), hint: monthLabel(shiftMonth(earliest, -1), false, t), onPress: () => ask(shiftMonth(earliest, -1)) },
+    { icon: "chatbubble-ellipses-outline", title: t("myBusiness.dash.textSummary"), hint: t("myBusiness.dash.sendMessage"), onPress: share },
+    { icon: "business-outline", title: t("myBusiness.dash.changeIndustry"), hint: industryLabel, onPress: () => router.push("/business/industry") },
+    { icon: "call-outline", title: t("myBusiness.dash.advisor"), hint: t("myBusiness.dash.advisorHint"), onPress: () => router.push("/business/book-call") },
   ];
 
   return (
     <Screen>
       {ready && hasData ? (
         <DashboardHeader
-          company={example || !selection ? "Example company" : company.name}
-          detail={`${example || !selection ? (industry?.label ?? "") : selection.category} · figures for ${monthLabel(month)}`}
+          company={example || !selection ? t("myBusiness.dash.example") : company.name}
+          detail={t("myBusiness.dash.figuresFor", { detail: example || !selection ? industryLabel : say(t, selection.category), month: monthLabel(month, false, t) })}
           industry={industryKey}
           logo={example ? null : logo}
         />
       ) : (
-        <PageHeader noBack title="My business" subtitle={companies.length > 1 ? company.name : "Your numbers, month by month"} />
+        <PageHeader noBack title={t("myBusiness.dash.title")} subtitle={companies.length > 1 ? company.name : t("myBusiness.dash.subtitle")} />
       )}
       <ScrollView key={`${company.id}:${example ? exampleIndustry : "own"}:${hasData}`} ref={scroller} contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: 48, gap: spacing.md }} keyboardShouldPersistTaps="handled">
         <InstallAppCard flush />
+        <IndustryStory />
         {ready && companies.length > 1 ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
             {companies.map((c) => {
               const on = c.id === company.id;
               return (
-                <PressableScale key={c.id} onPress={() => { if (!on) { fresh(); void switchCompany(c.id).catch(() => undefined); } }} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`Show ${c.name}`} style={[styles.sample, { borderRadius: 999, borderColor: on ? colors.text : colors.border, backgroundColor: on ? colors.surfaceAlt : colors.surface }]}>
+                <PressableScale key={c.id} onPress={() => { if (!on) { fresh(); void switchCompany(c.id).catch(() => undefined); } }} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={t("myBusiness.company.show", { name: c.name })} style={[styles.sample, { borderRadius: 999, borderColor: on ? colors.text : colors.border, backgroundColor: on ? colors.surfaceAlt : colors.surface }]}>
                   <IndustryLogo industry={c.selection?.industry} size={22} />
                   <Text variant="label">{c.name}</Text>
                 </PressableScale>
@@ -179,8 +184,8 @@ export default function DashboardScreen() {
           <>
             {example ? (
               <Card variant="alt" style={{ gap: 8 }}>
-                <Text variant="bodySm">These are made-up figures, to show what your dashboard looks like.</Text>
-                <Button title="Use my own figures" iconRight="arrow-forward" onPress={() => { setExample(false); setPicked(null); ask(); }} />
+                <Text variant="bodySm">{t("myBusiness.dash.madeUp")}</Text>
+                <Button title={t("myBusiness.dash.useOwn")} iconRight="arrow-forward" onPress={() => { setExample(false); setPicked(null); ask(); }} />
               </Card>
             ) : null}
 
@@ -188,7 +193,7 @@ export default function DashboardScreen() {
               <PressableScale onPress={() => router.push("/business-import")} accessibilityRole="button" style={[styles.nudge, { backgroundColor: colors.lossSoft, borderRadius: radius.md }]}>
                 <Ionicons name="cloud-offline-outline" size={18} color={colors.loss} />
                 <Text variant="caption" style={{ flex: 1 }}>
-                  Your Google sheet was not updated. {syncProblem}
+                  {t("myBusiness.dash.syncProblem", { problem: say(t, syncProblem) })}
                 </Text>
               </PressableScale>
             ) : null}
@@ -197,9 +202,9 @@ export default function DashboardScreen() {
               <PressableScale onPress={() => { setPicked(null); ask(lastFullMonth); }} accessibilityRole="button" style={[styles.nudge, { backgroundColor: look.soft, borderRadius: radius.md }]}>
                 <Ionicons name="calendar-outline" size={20} color={look.accent} />
                 <View style={{ flex: 1 }}>
-                  <Text variant="title">{monthLabel(lastFullMonth)} is due</Text>
+                  <Text variant="title">{t("myBusiness.dash.due", { month: monthLabel(lastFullMonth, false, t) })}</Text>
                   <Text variant="caption" color="textMuted">
-                    Add it to see where you stand now. About 3 minutes.
+                    {t("myBusiness.dash.dueHint")}
                   </Text>
                 </View>
                 <Ionicons name="chevron-forward" size={16} color={colors.textFaint} />
@@ -208,7 +213,7 @@ export default function DashboardScreen() {
 
             <HeroBox
               industry={industryKey}
-              business={example || !selection ? (industry?.label ?? "") : company.name}
+              business={example || !selection ? industryLabel : company.name}
               example={example}
               month={month}
               canGoNext={month < thisMonth}
@@ -228,15 +233,15 @@ export default function DashboardScreen() {
                 accent={look.accent}
                 soft={look.soft}
                 items={[
-                  { icon: saved[month] ? "create-outline" : "add", label: "Update", onPress: () => (saved[month] ? edit() : ask(month)) },
-                  { icon: "cloud-upload-outline", label: "Upload", onPress: () => router.push("/business-import") },
-                  { icon: "document-text-outline", label: "Report", onPress: () => showSection("report") },
-                  { icon: "call-outline", label: "Advisor", onPress: () => router.push("/business/book-call") },
+                  { icon: saved[month] ? "create-outline" : "add", label: t("myBusiness.dash.update"), onPress: () => (saved[month] ? edit() : ask(month)) },
+                  { icon: "cloud-upload-outline", label: t("myBusiness.dash.upload"), onPress: () => router.push("/business-import") },
+                  { icon: "document-text-outline", label: t("myBusiness.dash.report"), onPress: () => showSection("report") },
+                  { icon: "call-outline", label: t("myBusiness.dash.advisorShort"), onPress: () => router.push("/business/book-call") },
                 ]}
               />
             ) : null}
 
-            <BriefingCard lines={briefing(industryKey, months, month, mine)} streak={streakOf(months)} accent={look.accent} soft={look.soft} />
+            <BriefingCard lines={briefing(industryKey, months, month, mine, t)} streak={streakOf(months)} accent={look.accent} soft={look.soft} />
 
             <WatchCard
               all={cards.map((c) => ({ kpi: c.kpi, now: c.now, change: c.change, trend: c.trend }))}
@@ -250,23 +255,23 @@ export default function DashboardScreen() {
               <PressableScale onPress={() => router.push({ pathname: "/business-missing", params: { months: month } })} accessibilityRole="button" style={[styles.nudge, { backgroundColor: colors.warningSoft, borderRadius: radius.md }]}>
                 <Ionicons name="create-outline" size={18} color={colors.warning} />
                 <Text variant="bodySm" style={{ flex: 1 }}>
-                  {set.inputs.length - given} {set.inputs.length - given === 1 ? "question is" : "questions are"} not answered for this month. Tap to answer.
+                  {t(set.inputs.length - given === 1 ? "myBusiness.dash.unansweredOne" : "myBusiness.dash.unansweredMany", { n: set.inputs.length - given })}
                 </Text>
                 <Ionicons name="chevron-forward" size={16} color={colors.textFaint} />
               </PressableScale>
             ) : null}
 
-            <SectionTitle accent={look.accent} title={`Your ${look.noun} this month`} subtitle="What changed, and what to check" onLayout={(e) => { places.current.month = e.nativeEvent.layout.y; }} />
+            <SectionTitle accent={look.accent} title={t("myBusiness.dash.thisMonth", { noun: say(t, look.noun) })} subtitle={t("myBusiness.dash.thisMonthSub")} onLayout={(e) => { places.current.month = e.nativeEvent.layout.y; }} />
 
             {/* The beds, rooms or units themselves, not only the percentage */}
             {use && capacity ? (
               <Card style={{ gap: 10 }}>
-                {heading("speedometer", capacity.title, `${use.percent.toFixed(0)}% ${capacity.usedWord}`)}
+                {heading("speedometer", say(t, capacity.title), `${use.percent.toFixed(0)}% ${say(t, capacity.usedWord)}`)}
                 <View style={styles.heroStats}>
                   {[
-                    { label: `Total ${capacity.unit}`, value: use.total },
-                    { label: capacity.usedWord, value: use.used },
-                    { label: capacity.freeWord, value: use.free },
+                    { label: t("myBusiness.cap.total", { unit: say(t, capacity.unit) }), value: use.total },
+                    { label: say(t, capacity.usedWord), value: use.used },
+                    { label: say(t, capacity.freeWord), value: use.free },
                   ].map((s) => (
                     <View key={s.label} style={{ flex: 1 }}>
                       <Text variant="h2" numeric>
@@ -287,15 +292,15 @@ export default function DashboardScreen() {
             {/* 2. What changed, and what to check */}
             {insights.length === 0 ? (
               <Card variant="alt" style={{ gap: 4 }}>
-                <Text variant="title">What changed</Text>
+                <Text variant="title">{t("myBusiness.dash.whatChanged")}</Text>
                 <Text variant="bodySm" color="textMuted">
-                  Add the month before, and this shows what improved and what to check.
+                  {t("myBusiness.dash.addBefore")}
                 </Text>
               </Card>
             ) : null}
             {insights.length > 0 ? (
               <Card style={{ gap: 12 }}>
-                {heading("pulse", "What changed", `${improved.length} better · ${watch.length} to check`)}
+                {heading("pulse", t("myBusiness.dash.whatChanged"), t("myBusiness.dash.changedNote", { better: improved.length, check: watch.length }))}
                 {insights.map((i) => (
                   <View key={i.key} style={styles.insight}>
                     <Ionicons name={i.good ? "checkmark-circle" : "alert-circle"} size={20} color={i.good ? colors.gain : colors.loss} />
@@ -303,7 +308,7 @@ export default function DashboardScreen() {
                       <Text variant="bodySm">{i.text}</Text>
                       {i.check ? (
                         <Text variant="caption" color="textMuted">
-                          Check: {i.check}
+                          {t("myBusiness.dash.check", { text: i.check })}
                         </Text>
                       ) : null}
                     </View>
@@ -312,15 +317,15 @@ export default function DashboardScreen() {
               </Card>
             ) : null}
 
-            <SectionTitle accent={look.accent} open={Boolean(opened.analyse)} onPress={() => toggle("analyse")} title="Analyse" subtitle="Three-month trends and a what-if calculator" onLayout={(e) => { places.current.analyse = e.nativeEvent.layout.y; }} />
+            <SectionTitle accent={look.accent} open={Boolean(opened.analyse)} onPress={() => toggle("analyse")} title={t("myBusiness.dash.analyse")} subtitle={t("myBusiness.dash.analyseSub")} onLayout={(e) => { places.current.analyse = e.nativeEvent.layout.y; }} />
             {opened.analyse ? (
               <>
-                <TrendsCard trends={trendsFor(industryKey, months, month)} accent={look.accent} soft={look.soft} />
+                <TrendsCard trends={trendsFor(industryKey, months, month, t)} accent={look.accent} soft={look.soft} />
                 <WhatIfCard income={moneyOf(industryKey, months[month]).income} cost={moneyOf(industryKey, months[month]).cost} incomeLabel={labels.incomeLabel} costLabel={labels.costLabel} accent={look.accent} soft={look.soft} />
               </>
             ) : null}
 
-            <SectionTitle accent={look.accent} open={Boolean(opened.measures)} onPress={() => toggle("measures")} title="Your measures" subtitle="Against last month, your targets and the industry" onLayout={(e) => { places.current.measures = e.nativeEvent.layout.y; }} />
+            <SectionTitle accent={look.accent} open={Boolean(opened.measures)} onPress={() => toggle("measures")} title={t("myBusiness.dash.measures")} subtitle={t("myBusiness.dash.measuresSub")} onLayout={(e) => { places.current.measures = e.nativeEvent.layout.y; }} />
             {opened.measures ? (
               <>
 
@@ -330,9 +335,9 @@ export default function DashboardScreen() {
             {/* 3. The measures, against the owner's targets */}
             <View style={styles.grid}>
               {cards.map((c) => (
-                <PressableScale key={c.kpi.key} onPress={() => { setChartKey(c.kpi.key); setTargetText(null); }} accessibilityRole="button" accessibilityState={{ selected: chart.kpi.key === c.kpi.key }} accessibilityLabel={`${c.kpi.label}: ${formatKpi(c.now, c.kpi.unit)}`} style={[styles.tile, { borderRadius: radius.md, borderColor: chart.kpi.key === c.kpi.key ? look.accent : colors.border, borderWidth: chart.kpi.key === c.kpi.key ? 2 : 1, backgroundColor: colors.surface }]}>
+                <PressableScale key={c.kpi.key} onPress={() => { setChartKey(c.kpi.key); setTargetText(null); }} accessibilityRole="button" accessibilityState={{ selected: chart.kpi.key === c.kpi.key }} accessibilityLabel={`${say(t, c.kpi.label)}: ${formatKpi(c.now, c.kpi.unit)}`} style={[styles.tile, { borderRadius: radius.md, borderColor: chart.kpi.key === c.kpi.key ? look.accent : colors.border, borderWidth: chart.kpi.key === c.kpi.key ? 2 : 1, backgroundColor: colors.surface }]}>
                   <Text variant="caption" color="textMuted" numberOfLines={2} style={{ minHeight: 34 }}>
-                    {c.kpi.label}
+                    {say(t, c.kpi.label)}
                   </Text>
                   {c.kpi.unit === "percent" ? (
                     <View style={{ alignItems: "center" }}>
@@ -349,7 +354,7 @@ export default function DashboardScreen() {
                       </Text>
                       {c.now === null ? (
                         <Text variant="caption" color="textFaint">
-                          Figure not given
+                          {t("myBusiness.dash.notGiven")}
                         </Text>
                       ) : (
                         <Sparkline points={c.trend} color={look.accent} />
@@ -374,24 +379,24 @@ export default function DashboardScreen() {
             </View>
 
             <Card style={{ gap: 12 }}>
-              {heading("trending-up", chart.kpi.label, "Tap a month")}
+              {heading("trending-up", say(t, chart.kpi.label), t("myBusiness.dash.tapMonth"))}
               <TrendChart color={look.accent} points={chart.trend} unit={chart.kpi.unit} selected={month} onSelect={setPicked} />
               <Text variant="caption" color="textFaint">
-                How it is worked out: {chart.kpi.how}.
+                {t("myBusiness.dash.how", { how: say(t, chart.kpi.how) })}
               </Text>
               {!example ? (
                 <View style={{ gap: 8 }}>
-                  <Text variant="label">My target</Text>
+                  <Text variant="label">{t("myBusiness.dash.myTarget")}</Text>
                   <NumberField
                     key={chart.kpi.key}
                     value={targetText?.key === chart.kpi.key ? targetText.text : targets[chart.kpi.key] !== undefined ? String(targets[chart.kpi.key]) : ""}
                     onChange={(text, value) => setTargetText({ key: chart.kpi.key, text, value })}
                     prefix={chart.kpi.unit === "rupees" || chart.kpi.unit === "lakh" ? "₹" : ""}
-                    suffix={chart.kpi.unit === "percent" ? "%" : chart.kpi.unit === "lakh" ? "lakh" : chart.kpi.unit === "times" ? "×" : ""}
-                    placeholder="What are you aiming for?"
+                    suffix={chart.kpi.unit === "percent" ? "%" : chart.kpi.unit === "lakh" ? t("myBusiness.dash.lakh") : chart.kpi.unit === "times" ? "×" : ""}
+                    placeholder={t("myBusiness.dash.aiming")}
                   />
                   {targetText?.key === chart.kpi.key ? (
-                    <Button title={targetText.value === null ? "Remove target" : "Save target"} variant="secondary" onPress={() => { void saveTarget(chart.kpi.key, targetText.value).catch(() => undefined); setTargetText(null); }} />
+                    <Button title={targetText.value === null ? t("myBusiness.dash.removeTarget") : t("myBusiness.dash.saveTarget")} variant="secondary" onPress={() => { void saveTarget(chart.kpi.key, targetText.value).catch(() => undefined); setTargetText(null); }} />
                   ) : null}
                 </View>
               ) : null}
@@ -400,7 +405,7 @@ export default function DashboardScreen() {
               </>
             ) : null}
 
-            <SectionTitle accent={look.accent} open={Boolean(opened.money)} onPress={() => toggle("money")} title="Your money" subtitle="Coming in, going out and the yearly picture" onLayout={(e) => { places.current.money = e.nativeEvent.layout.y; }} />
+            <SectionTitle accent={look.accent} open={Boolean(opened.money)} onPress={() => toggle("money")} title={t("myBusiness.group.money")} subtitle={t("myBusiness.dash.moneySub")} onLayout={(e) => { places.current.money = e.nativeEvent.layout.y; }} />
             {opened.money ? (
               <>
             {highlights.length > 0 ? (
@@ -423,33 +428,33 @@ export default function DashboardScreen() {
             {/* 4. Month against month */}
             {waiting !== undefined ? (
               <Card style={{ gap: 4 }}>
-                {heading("hourglass", "Money waiting to be received")}
+                {heading("hourglass", t("myBusiness.dash.waiting"))}
                 <Text variant="h1" numeric>
                   {lakhText(waiting)}
                 </Text>
                 {waitingDays !== null ? (
                   <Text variant="bodySm" color="textMuted">
-                    About {waitingDays.toFixed(0)} days of {labels.incomeLabel.toLowerCase()}. Chase the oldest first.
+                    {t("myBusiness.dash.waitingDays", { days: waitingDays.toFixed(0), income: labels.incomeLabel.toLowerCase() })}
                   </Text>
                 ) : null}
               </Card>
             ) : null}
             <Card style={{ gap: 12 }}>
-              {heading("bar-chart", `${labels.incomeLabel} and ${labels.costLabel.toLowerCase()}`)}
+              {heading("bar-chart", t("myBusiness.dash.inAndOut", { income: labels.incomeLabel, cost: labels.costLabel.toLowerCase() }))}
               <MoneyBars months={money} selected={month} onSelect={setPicked} incomeLabel={labels.incomeLabel} costLabel={labels.costLabel} />
             </Card>
 
             {/* 5. The year, which is how an IPO looks at a company */}
             {year.months > 0 ? (
               <Card style={{ gap: 10 }}>
-                {heading("rocket", "Towards an IPO")}
+                {heading("rocket", t("myBusiness.dash.towardsIpo"))}
                 <Text variant="caption" color="textMuted">
-                  An IPO looks at full years. From {year.months} {year.months === 1 ? "month" : "months"} entered, a year at the same pace would be:
+                  {t(year.months === 1 ? "myBusiness.dash.fullYearsOne" : "myBusiness.dash.fullYearsMany", { n: year.months })}
                 </Text>
                 <View style={styles.heroStats}>
                   <View style={{ flex: 1 }}>
                     <Text variant="caption" color="textMuted">
-                      {labels.incomeLabel} a year
+                      {t("myBusiness.dash.aYear", { income: labels.incomeLabel })}
                     </Text>
                     <Text variant="h2" numeric>
                       {lakhText(year.yearlyIncome)}
@@ -457,7 +462,7 @@ export default function DashboardScreen() {
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text variant="caption" color="textMuted">
-                      Left over a year
+                      {t("myBusiness.dash.leftOverYear")}
                     </Text>
                     <Text variant="h2" numeric color={(year.yearlyProfit ?? 0) < 0 ? "loss" : "text"}>
                       {lakhText(year.yearlyProfit)}
@@ -465,16 +470,16 @@ export default function DashboardScreen() {
                   </View>
                 </View>
                 <Text variant="caption" color="textFaint">
-                  A simple projection, not audited profit. Listing rules use audited accounts.
+                  {t("myBusiness.dash.projection")}
                 </Text>
-                <Button title="Check my IPO eligibility" icon="git-compare-outline" variant="secondary" onPress={() => router.push("/business/eligibility")} />
+                <Button title={t("myBusiness.dash.eligibility")} icon="git-compare-outline" variant="secondary" onPress={() => router.push("/business/eligibility")} />
               </Card>
             ) : null}
 
               </>
             ) : null}
 
-            <SectionTitle accent={look.accent} open={Boolean(opened.report)} onPress={() => toggle("report")} title="Your report" subtitle="Share it with your partner, bank or CA" onLayout={(e) => { places.current.report = e.nativeEvent.layout.y; }} />
+            <SectionTitle accent={look.accent} open={Boolean(opened.report)} onPress={() => toggle("report")} title={t("myBusiness.dash.yourReport")} subtitle={t("myBusiness.dash.yourReportSub")} onLayout={(e) => { places.current.report = e.nativeEvent.layout.y; }} />
             {opened.report ? (
               <>
 
@@ -482,9 +487,9 @@ export default function DashboardScreen() {
               companyId={company.id}
               report={{
                 industry: industryKey,
-                industryLabel: industry?.label ?? "",
-                category: example || !selection ? "Example business" : selection.category,
-                company: example || !selection ? "Example company" : company.name,
+                industryLabel,
+                category: example || !selection ? t("myBusiness.dash.exampleBusiness") : say(t, selection.category),
+                company: example || !selection ? t("myBusiness.dash.example") : company.name,
                 logo: null,
                 months,
                 month,
@@ -498,11 +503,11 @@ export default function DashboardScreen() {
               </>
             ) : null}
 
-            <SectionTitle accent={look.accent} open={Boolean(opened.manage)} onPress={() => toggle("manage")} title="Manage" subtitle="Update figures, reminders and companies" onLayout={(e) => { places.current.manage = e.nativeEvent.layout.y; }} />
+            <SectionTitle accent={look.accent} open={Boolean(opened.manage)} onPress={() => toggle("manage")} title={t("myBusiness.dash.manage")} subtitle={t("myBusiness.dash.manageSub")} onLayout={(e) => { places.current.manage = e.nativeEvent.layout.y; }} />
             {opened.manage ? (
               <>
             {example ? (
-              <Button title="Close the example" variant="secondary" onPress={() => { setExample(false); setExampleIndustry(null); setPicked(null); }} />
+              <Button title={t("myBusiness.dash.closeExample")} variant="secondary" onPress={() => { setExample(false); setExampleIndustry(null); setPicked(null); }} />
             ) : (
               <ActionGrid actions={actions} accent={look.accent} soft={look.soft} />
             )}
@@ -514,7 +519,7 @@ export default function DashboardScreen() {
         )}
         {hasData ? (
           <Text variant="caption" color="textFaint">
-            Worked out from the figures you enter; not verified and not advice. Your figures stay on this phone.
+            {t("myBusiness.dash.foot")}
           </Text>
         ) : null}
       </ScrollView>

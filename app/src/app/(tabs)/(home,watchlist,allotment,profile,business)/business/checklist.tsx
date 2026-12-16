@@ -9,10 +9,11 @@ import { Card, PressableScale, Screen, Text } from "@/components/ui";
 import { decideOnOpen, parseLocal, sameDone, type Done } from "@/features/business/checklistSync";
 import { ScoreBar } from "@/features/business/components/Fields";
 import { LeadForm } from "@/features/business/components/LeadForm";
-import { CHECKLIST, checklistKey, checklistProgress } from "@/features/business/tools";
+import { CHECKLIST, checklistItemText, checklistKey, checklistPhaseTitle, checklistProgress } from "@/features/business/tools";
 import { PageHeader } from "@/features/shell/components/PageHeader";
 import { trackTool } from "@/lib/analytics";
 import { useAuth } from "@/lib/auth/store";
+import { useT } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
@@ -23,6 +24,7 @@ type SyncState = "local" | "saving" | "saved" | "failed";
 
 export default function ChecklistScreen() {
   const { colors, spacing, radius } = useTheme();
+  const t = useT();
   const [done, setDone] = useState<Done>({});
   const [hydrated, setHydrated] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -90,12 +92,12 @@ export default function ChecklistScreen() {
     setDirty(true);
   };
   const savedNote = !userId
-    ? "Tick items off as you go. Saved on this device."
+    ? t("businessTools.cl.note.local")
     : sync === "failed"
-      ? "Saved on this device. We could not reach your account; it will be retried."
+      ? t("businessTools.cl.note.failed")
       : isGuest
-        ? "Tick items off as you go. Saved on this device. Sign in to keep your progress across devices."
-        : "Tick items off as you go. Saved to your account, so it follows you to another device.";
+        ? t("businessTools.cl.note.guest")
+        : t("businessTools.cl.note.account");
   useEffect(() => {
     trackTool("checklist", "start");
   }, []);
@@ -109,11 +111,11 @@ export default function ChecklistScreen() {
 
   return (
     <Screen>
-      <PageHeader title="SME IPO checklist" subtitle="Eligibility to post-listing, in order" />
+      <PageHeader title={t("businessTools.cl.title")} subtitle={t("businessTools.cl.subtitle")} />
       <ScrollView contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: 48, gap: spacing.xl }} keyboardShouldPersistTaps="handled">
         <Card style={{ gap: 10 }}>
           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end" }}>
-            <Text variant="h3">Your progress</Text>
+            <Text variant="h3">{t("businessTools.cl.progress")}</Text>
             <Text variant="numMd" numeric>
               {progress.done} / {progress.total}
             </Text>
@@ -135,21 +137,21 @@ export default function ChecklistScreen() {
                   </Text>
                 </View>
                 <Text variant="h3" style={{ flex: 1 }}>
-                  {phase.title}
+                  {checklistPhaseTitle(t, phase)}
                 </Text>
                 <Text variant="caption" color="textFaint" numeric>
                   {ph.done}/{ph.total}
                 </Text>
               </View>
               <Card padding={0}>
-                {phase.items.map((item, i) => {
+                {phase.items.map((_, i) => {
                   const k = checklistKey(phase.key, i);
                   const checked = Boolean(done[k]);
                   return (
                     <PressableScale key={k} onPress={() => toggle(k)} accessibilityRole="checkbox" accessibilityState={{ checked }} scaleTo={0.995} style={[styles.item, i < phase.items.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }]}>
                       <Ionicons name={checked ? "checkbox" : "square-outline"} size={22} color={checked ? colors.gain : colors.textFaint} />
                       <Text variant="bodySm" color={checked ? "textMuted" : "text"} style={[{ flex: 1 }, checked && { textDecorationLine: "line-through" }]}>
-                        {item}
+                        {checklistItemText(t, phase, i)}
                       </Text>
                     </PressableScale>
                   );
@@ -161,14 +163,14 @@ export default function ChecklistScreen() {
 
         <LeadForm
           source="sme-ipo-checklist"
-          title="Get the checklist by email"
-          subtitle="We'll send the full checklist to work through with your team, and can walk you through the steps you haven't ticked."
-          cta="Email me the checklist"
+          title={t("businessTools.cl.lead.title")}
+          subtitle={t("businessTools.cl.lead.subtitle")}
+          cta={t("businessTools.cl.lead.cta")}
           message={`Requested the SME IPO Listing Checklist (self-assessed progress: ${progress.done}/${progress.total}).`}
           payload={{ Progress: `${progress.done}/${progress.total}`, ...Object.fromEntries(progress.byPhase.map((p) => [p.title, `${p.done}/${p.total} done`])) }}
         />
         <Text variant="caption" color="textFaint" style={{ borderRadius: radius.sm }}>
-          Criteria and process steps change with SEBI and exchange circulars. Treat this as a map, not the regulation.
+          {t("businessTools.cl.footnote")}
         </Text>
       </ScrollView>
     </Screen>

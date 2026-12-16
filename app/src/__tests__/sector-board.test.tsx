@@ -8,6 +8,7 @@ import renderer, { act, type ReactTestRenderer } from "react-test-renderer";
 
 import { blockDetail, boardHeight, HEAT_LEGEND, heatColor, heatLevel, sectorIcon, sectorShortName, treemap } from "@/features/ipos/sectorMap";
 import type { SectorStat } from "@/features/ipos/sectors";
+import { en } from "@/lib/i18n/en";
 
 jest.mock("@/lib/theme/ThemeProvider", () => {
   const tokens = jest.requireActual<typeof import("@/lib/theme/tokens")>("@/lib/theme/tokens");
@@ -26,6 +27,9 @@ jest.mock("react-native-reanimated", () => {
   const A = { View, createAnimatedComponent: (c: unknown) => c };
   return { __esModule: true, default: A, ...A, useSharedValue: shared, useAnimatedStyle: () => ({}), withSpring: (v: unknown) => v, withTiming: (v: unknown) => v, Easing: { out: (x: unknown) => x, cubic: 0 }, createElement: R.createElement };
 });
+
+// the component reads the chosen language (lib/i18n), which keeps it on the phone
+jest.mock("@react-native-async-storage/async-storage", () => ({ getItem: jest.fn(async () => null), setItem: jest.fn(async () => undefined) }));
 
 // eslint-disable-next-line import/first
 import { SectorBoard } from "@/features/ipos/components/SectorBoard";
@@ -153,7 +157,9 @@ describe("drawn on screen", () => {
     const screen = readFileSync(join(ROOT, "app", "src", "app", "(tabs)", "(home,watchlist,allotment,profile,business)", "sectors", "index.tsx"), "utf8");
     expect(screen).toContain("<SectorBoard width={boardWidth} sectors={sectors} onPress={(s) => open(s)} />");
     expect(screen).toContain("HEAT_LEGEND.map");
-    expect(screen).toContain("Bigger block = more IPOs. Greener = higher average gain on listing day.");
-    expect(screen).toContain("Past listings in a sector say nothing certain about the next one.");
+    expect(screen).toContain('{t("ipoList.sectors.boardHelp")}');
+    expect(screen).toContain('{t("ipoList.sectors.note")}');
+    expect(en["ipoList.sectors.boardHelp"]).toMatch(/^Bigger block = more IPOs\. Greener = higher average gain on listing day\./);
+    expect(en["ipoList.sectors.note"]).toBe("Past listings in a sector say nothing certain about the next one.");
   });
 });

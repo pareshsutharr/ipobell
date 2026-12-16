@@ -81,7 +81,7 @@ describe("rules", () => {
       expect(body.slice(0, 1200)).toContain("private.require_full_account()");
     }
     const screen = read("app", "src", "app", "(tabs)", "(home,watchlist,allotment,profile,business)", "comments", "[slug].tsx");
-    expect(screen).toContain("{SIGN_IN_TO_COMMENT}");
+    expect(screen).toContain('{t("news.comments.signIn")}');
     expect(screen).toContain("isGuestUser(user)");
   });
 
@@ -130,7 +130,7 @@ describe("the screens", () => {
     const screen = read("app", "src", "app", "(tabs)", "(home,watchlist,allotment,profile,business)", "comments", "[slug].tsx");
     expect(screen).toMatch(/<Avatar\s+value=\{item\.authorAvatar\}\s+name=\{item\.authorName\}\s+size=\{36\}\s*\/>/);
     expect(screen).toContain("item.mine ? confirmDelete(item) : askReport(item)");
-    expect(screen).toContain("{COMMENTS_NOTE}");
+    expect(screen).toContain('{t("news.comments.note")}');
   });
 
   it("analytics never carry the text of a comment", () => {

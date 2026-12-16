@@ -4,6 +4,8 @@
 // - Share.share: uses the phone's share sheet where the browser has one; otherwise copies the text and says so.
 import { Alert, Dimensions, Platform, Share, type AlertButton } from "react-native";
 
+import { say } from "@/lib/wording";
+
 /** On screens wider than WIDE_FROM, the app is a centred column this wide (see public/index.html). */
 export const WEB_COLUMN = 480;
 const WIDE_FROM = 600;
@@ -49,10 +51,10 @@ if (Platform.OS === "web" && typeof window !== "undefined") {
     }
     try {
       await navigator.clipboard.writeText(text);
-      window.alert("Copied. Paste it into WhatsApp, a message or an email.");
+      window.alert(say("shell.web.copied"));
       return { action: Share.sharedAction, activityType: undefined };
     } catch {
-      window.prompt("Copy this text:", text);
+      window.prompt(say("shell.web.copyThis"), text);
       return { action: Share.sharedAction, activityType: undefined };
     }
   };

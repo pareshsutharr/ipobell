@@ -3,6 +3,7 @@
 //
 // A quarter is named by the Indian financial year it belongs to: `fy` is the calendar year in which the
 // financial year ENDS (FY 2026-27 → 2027), and `quarter` 1..4 is Apr–Jun, Jul–Sep, Oct–Dec, Jan–Mar.
+import type { Translate, TranslationKey } from "@/lib/i18n";
 
 export type QuarterNo = 1 | 2 | 3 | 4;
 
@@ -67,10 +68,11 @@ export function quarterShort(q: QuarterRef): string {
   return `Q${q.quarter} '${String(q.fy % 100).padStart(2, "0")}`;
 }
 
-/** "Jul to Sep 2026" */
-export function quarterMonths(q: QuarterRef): string {
+/** "Jul to Sep 2026". With `t`, in the chosen language. */
+export function quarterMonths(q: QuarterRef, t?: Translate): string {
   const first = q.quarter === 4 ? 0 : q.quarter * 3; // month index: Q1 Apr(3), Q2 Jul(6), Q3 Oct(9), Q4 Jan(0)
   const year = q.quarter === 4 ? q.fy : q.fy - 1;
+  if (t) return t("myBusiness.tracker.months", { from: t(`myBusiness.mon.${first + 1}` as TranslationKey), to: t(`myBusiness.mon.${first + 3}` as TranslationKey), year });
   return `${MONTHS[first]} to ${MONTHS[first + 2]} ${year}`;
 }
 
@@ -112,6 +114,18 @@ export interface EntryInput {
 }
 
 export type EntryProblem = "quarter" | "future" | "too_old" | "revenue" | "pat" | "too_large" | "ebitda_over_revenue" | "pat_over_revenue";
+
+/** The same sentences in the app's wording tables, for the screen. */
+export const ENTRY_PROBLEM_KEY: Record<EntryProblem, TranslationKey> = {
+  quarter: "myBusiness.tracker.p.quarter",
+  future: "myBusiness.tracker.p.future",
+  too_old: "myBusiness.tracker.p.tooOld",
+  revenue: "myBusiness.tracker.p.revenue",
+  pat: "myBusiness.tracker.p.pat",
+  too_large: "myBusiness.tracker.p.tooLarge",
+  ebitda_over_revenue: "myBusiness.tracker.p.ebitda",
+  pat_over_revenue: "myBusiness.tracker.p.patRevenue",
+};
 
 export const ENTRY_PROBLEM_TEXT: Record<EntryProblem, string> = {
   quarter: "Choose the quarter these figures are for.",

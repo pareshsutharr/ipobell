@@ -5,10 +5,12 @@ import { Section, Stat, Text } from "@/components/ui";
 import { useAnchors } from "@/features/ipos/hooks";
 import type { Ipo } from "@/features/ipos/types";
 import { crore, pct } from "@/lib/format";
+import { useT } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
 export function AnchorsSection({ ipo }: { ipo: Ipo }) {
   const { colors } = useTheme();
+  const t = useT();
   const { data } = useAnchors(ipo.anchor_total_count ? ipo.id : undefined);
   if (!ipo.anchor_total_count) return null;
 
@@ -17,16 +19,16 @@ export function AnchorsSection({ ipo }: { ipo: Ipo }) {
   const maxPct = Math.max(1, ...rows.map((r) => r.pct_allocated ?? 0));
 
   return (
-    <Section title="Anchor investors" subtitle="Allotted a day before the issue opened">
+    <Section title={t("ipoDetail.anchors.title")} subtitle={t("ipoDetail.anchors.subtitle")}>
       <View style={styles.summaries}>
         <View style={{ flex: 1 }}>
-          <Stat label="Anchors" value={String(ipo.anchor_total_count)} />
+          <Stat label={t("ipoDetail.anchors.count")} value={String(ipo.anchor_total_count)} />
         </View>
         <View style={{ flex: 1 }}>
-          <Stat label="Anchor book" value={crore(ipo.anchor_total_cr)} />
+          <Stat label={t("ipoDetail.anchors.book")} value={crore(ipo.anchor_total_cr)} />
         </View>
         <View style={{ flex: 1 }}>
-          <Stat label="Mutual funds" value={ipo.anchor_mf_count !== null ? String(ipo.anchor_mf_count) : "—"} align="right" />
+          <Stat label={t("ipoDetail.anchors.mf")} value={ipo.anchor_mf_count !== null ? String(ipo.anchor_mf_count) : "—"} align="right" />
         </View>
       </View>
       {visible.length ? (
@@ -46,7 +48,7 @@ export function AnchorsSection({ ipo }: { ipo: Ipo }) {
                   {a.group_entity ?? ""}
                 </Text>
                 <Text variant="caption" color="textFaint" numeric>
-                  {pct(a.pct_allocated, { sign: false, decimals: 1 })} of book
+                  {t("ipoDetail.anchors.ofBook", { pct: pct(a.pct_allocated, { sign: false, decimals: 1 }) })}
                 </Text>
               </View>
               <View style={[styles.track, { backgroundColor: colors.surfaceAlt }]}>

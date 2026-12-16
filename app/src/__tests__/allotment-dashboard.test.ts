@@ -47,8 +47,8 @@ describe("which IPOs can be checked", () => {
   it("the picker shows results-out IPOs first and upcoming ones in their own section", () => {
     const add = read("app", "(tabs)", "(home,watchlist,allotment,profile,business)", "applications", "add.tsx");
     expect(add).toContain("splitByStage(list)");
-    expect(add.indexOf("Allotment out · check now")).toBeGreaterThan(0);
-    expect(add.indexOf("Allotment out · check now")).toBeLessThan(add.indexOf("Not out yet · track for later"));
+    expect(add.indexOf('t("allotment.add.outCheckNow")')).toBeGreaterThan(0);
+    expect(add.indexOf('t("allotment.add.outCheckNow")')).toBeLessThan(add.indexOf('t("allotment.add.notOutTrack")'));
   });
 });
 
@@ -89,7 +89,7 @@ describe("dashboard", () => {
     const stack = read("app", "(tabs)", "(home,watchlist,allotment,profile,business)", "_layout.tsx");
     expect(stack).toContain('allotment: { anchor: "allotment" }');
     const screen = read("app", "(tabs)", "(allotment)", "allotment.tsx");
-    for (const label of ['label="Members"', 'label="Applied"', 'label="Allotted"', 'label="Not allotted"']) expect(screen).toContain(label);
+    for (const label of ['label={t("allotment.tile.members")}', 'label={t("allotment.tile.applied")}', 'label={t("allotment.status.allotted")}', 'label={t("allotment.status.notAllotted")}']) expect(screen).toContain(label);
     expect(screen).toContain("noBack");
     expect(screen).toContain("dashboardStats(");
   });
@@ -145,7 +145,7 @@ describe("while the server only has the older single check", () => {
 
   it("the app falls back to this path only when the server does not have the family check", () => {
     const api = read("features", "applications", "api.ts");
-    expect(api).toContain('if (e instanceof FamilyError && e.kind === "not_set_up") return await checkFamilyOneByOne(ipoId, panIds);');
+    expect(api).toContain('if (e instanceof FamilyError && e.kind === "not_set_up") return await checkFamilyOneByOne(ipoId, panIds, t);');
     const legacy = api.slice(api.indexOf("async function checkFamilyOneByOne"), api.indexOf("async function checkFamilyOnServer"));
     expect(legacy).toContain('throw new FamilyError("consent", unconfirmed)'); // permission is still required
     expect(legacy).not.toMatch(/revealPan|p_pan\b/); // a PAN never leaves the phone here either

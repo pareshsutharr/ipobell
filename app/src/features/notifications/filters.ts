@@ -2,6 +2,8 @@
 // recipients (private.notification_recipients in supabase/migrations/20261114000900_notification_filters.sql).
 import { SECTOR_PE } from "@/features/business/tools";
 import type { Board, NotificationPreferences } from "@/features/ipos/types";
+import type { Translate } from "@/lib/i18n";
+import { say } from "@/lib/wording";
 
 export type NotificationFilters = Pick<NotificationPreferences, "filter_board" | "filter_sectors" | "filter_min_issue_cr" | "filter_max_issue_cr">;
 
@@ -58,20 +60,34 @@ export function hasFilters(f: NotificationFilters): boolean {
 
 export const NO_FILTERS: NotificationFilters = { filter_board: null, filter_sectors: null, filter_min_issue_cr: null, filter_max_issue_cr: null };
 
+/** A size band's label in the person's language ("Up to ₹25 Cr"). */
+export function sizeLabel(p: SizePreset, t: Translate = say): string {
+  switch (p.key) {
+    case "any":
+      return t("shell.notif.size.any");
+    case "small":
+      return t("shell.notif.size.upTo", { max: p.max ?? 0 });
+    case "xl":
+      return t("shell.notif.size.above", { min: p.min ?? 0 });
+    default:
+      return p.label;
+  }
+}
+
 /** One sentence describing who the alerts are now limited to, e.g. "SME IPOs · 2 sectors · ₹25 – 100 Cr". */
-export function filterSummary(f: NotificationFilters): string {
-  if (!hasFilters(f)) return "All IPOs";
+export function filterSummary(f: NotificationFilters, t: Translate = say): string {
+  if (!hasFilters(f)) return t("shell.notif.allIpos");
   const parts: string[] = [];
-  parts.push(f.filter_board === "sme" ? "SME IPOs" : f.filter_board === "mainboard" ? "Mainboard IPOs" : "SME and Mainboard");
+  parts.push(f.filter_board === "sme" ? t("shell.notif.smeIpos") : f.filter_board === "mainboard" ? t("shell.notif.mainboardIpos") : t("shell.notif.smeAndMainboard"));
   const n = f.filter_sectors?.length ?? 0;
   if (n === 1) parts.push((f.filter_sectors as string[])[0]);
-  else if (n > 1) parts.push(`${n} sectors`);
+  else if (n > 1) parts.push(t("shell.notif.nSectors", { n }));
   const preset = presetOf(f);
-  if (preset && preset.key !== "any") parts.push(preset.label);
+  if (preset && preset.key !== "any") parts.push(sizeLabel(preset, t));
   else if (!preset) {
     const min = num(f.filter_min_issue_cr);
     const max = num(f.filter_max_issue_cr);
-    parts.push(min !== null && max !== null ? `₹${min} – ${max} Cr` : min !== null ? `Above ₹${min} Cr` : `Up to ₹${max} Cr`);
+    parts.push(min !== null && max !== null ? `₹${min} – ${max} Cr` : min !== null ? t("shell.notif.size.above", { min }) : t("shell.notif.size.upTo", { max: max ?? 0 }));
   }
   return parts.join(" · ");
 }

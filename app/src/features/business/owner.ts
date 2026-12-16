@@ -1,7 +1,8 @@
 // The dashboard from the owner's side: money first, what changed in plain words and what to check, their own
 // targets, a yearly view and a report to send. Pure. It describes the owner's figures; it does not grade the
 // business or advise on investments.
-import { changeOf, formatKpi, KPI_SETS, MONEY, moneyOf, monthLabel, shiftMonth, type Kpi, type Months, type Unit } from "@/features/business/kpi";
+import { changeOf, englishT, formatKpi, KPI_SETS, MONEY, moneyOf, monthLabel, say, shiftMonth, type Kpi, type Months, type Unit } from "@/features/business/kpi";
+import type { Translate } from "@/lib/i18n";
 
 export interface MoneySummary {
   income: number | null;
@@ -95,20 +96,21 @@ export interface Insight {
 const valueIn = (kpi: Kpi, months: Months, month: string) => (months[month] ? kpi.value(months[month], months[shiftMonth(month, -1)] ?? null) : null);
 
 /** What moved since the month before: the unwelcome first, then the welcome. */
-export function insightsFor(industry: string, months: Months, month: string): Insight[] {
+export function insightsFor(industry: string, months: Months, month: string, t: Translate = englishT): Insight[] {
   const beforeKey = shiftMonth(month, -1);
   const out: Insight[] = [];
   for (const kpi of KPI_SETS[industry]?.kpis ?? []) {
     const now = valueIn(kpi, months, month);
     const before = valueIn(kpi, months, beforeKey);
-    const change = changeOf(now, before, kpi);
+    const change = changeOf(now, before, kpi, t);
     if (!change || change.good === null) continue;
+    const check = change.good ? null : (CHECKS[industry]?.[kpi.key] ?? null);
     out.push({
       key: kpi.key,
-      label: kpi.label,
+      label: say(t, kpi.label),
       good: change.good,
-      text: `${kpi.label} went ${change.direction} from ${formatKpi(before, kpi.unit)} to ${formatKpi(now, kpi.unit)}.`,
-      check: change.good ? null : (CHECKS[industry]?.[kpi.key] ?? null),
+      text: t(change.direction === "up" ? "myBusiness.insight.up" : "myBusiness.insight.down", { label: say(t, kpi.label), from: formatKpi(before, kpi.unit), to: formatKpi(now, kpi.unit) }),
+      check: check === null ? null : say(t, check),
     });
   }
   return out.sort((a, b) => Number(a.good) - Number(b.good));
@@ -120,12 +122,13 @@ export interface TargetStatus {
 }
 
 /** The owner's own target for a measure. "Down" measures are met at or below it. */
-export function targetStatus(value: number | null, target: number | undefined, kpi: Pick<Kpi, "unit" | "better">): TargetStatus | null {
+export function targetStatus(value: number | null, target: number | undefined, kpi: Pick<Kpi, "unit" | "better">, t: Translate = englishT): TargetStatus | null {
   if (value === null || target === undefined) return null;
   const met = kpi.better === "down" ? value <= target : value >= target;
   const gap = Math.abs(value - target);
-  const size = kpi.unit === "percent" ? `${gap.toLocaleString("en-IN", { maximumFractionDigits: 1 })} ${gap.toFixed(1) === "1.0" ? "point" : "points"}` : formatKpi(gap, kpi.unit);
-  return { met, text: met ? `On target (${formatKpi(target, kpi.unit)})` : `${size} ${kpi.better === "down" ? "above" : "short of"} target ${formatKpi(target, kpi.unit)}` };
+  const size = kpi.unit === "percent" ? t(gap.toFixed(1) === "1.0" ? "myBusiness.target.point" : "myBusiness.target.points", { n: gap.toLocaleString("en-IN", { maximumFractionDigits: 1 }) }) : formatKpi(gap, kpi.unit);
+  const goal = formatKpi(target, kpi.unit);
+  return { met, text: met ? t("myBusiness.target.on", { target: goal }) : t(kpi.better === "down" ? "myBusiness.target.above" : "myBusiness.target.short", { size, target: goal }) };
 }
 
 export interface YearView {
@@ -151,28 +154,28 @@ export function yearView(industry: string, months: Months, month: string): YearV
 export const lakhText = (v: number | null): string => (v !== null && Math.abs(v) >= 100 ? `₹${(v / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 })} Cr` : formatKpi(v, "lakh"));
 
 /** Read back what was typed, and catch rupees typed where lakh were asked. */
-export function readBack(unit: "rupees" | "lakh" | "count", value: number | null): { text: string; warning: boolean } | null {
+export function readBack(unit: "rupees" | "lakh" | "count", value: number | null, t: Translate = englishT): { text: string; warning: boolean } | null {
   if (value === null) return null;
   const n = (v: number) => v.toLocaleString("en-IN", { maximumFractionDigits: 0 });
   if (unit === "count") return { text: n(value), warning: false };
   if (unit === "rupees") return { text: `₹${n(value)}`, warning: false };
   const warning = value >= 10_000; // ₹100 crore in one month
-  return { text: `${lakhText(value)} = ₹${n(value * 100_000)}${warning ? ". Very large: did you type rupees instead of lakh?" : ""}`, warning };
+  return { text: `${lakhText(value)} = ₹${n(value * 100_000)}${warning ? `. ${t("myBusiness.readBack.large")}` : ""}`, warning };
 }
 
 /** A plain-text report the owner can send to a partner or accountant. */
-export function reportText(industry: string, label: string, months: Months, month: string, targets: Record<string, number>): string {
+export function reportText(industry: string, label: string, months: Months, month: string, targets: Record<string, number>, t: Translate = englishT): string {
   const money = moneySummary(industry, months, month);
   const names = MONEY[industry];
-  const lines = [`${label}: ${monthLabel(month)}`, ""];
-  lines.push(`${names.incomeLabel}: ${lakhText(money.income)}`, `${names.costLabel}: ${lakhText(money.cost)}`, `Left over: ${lakhText(money.profit)}`, "");
+  const lines = [`${label}: ${monthLabel(month, false, t)}`, ""];
+  lines.push(`${say(t, names.incomeLabel)}: ${lakhText(money.income)}`, `${say(t, names.costLabel)}: ${lakhText(money.cost)}`, t("myBusiness.share.leftOver", { amount: lakhText(money.profit) }), "");
   for (const kpi of KPI_SETS[industry].kpis) {
     const now = valueIn(kpi, months, month);
-    const change = changeOf(now, valueIn(kpi, months, shiftMonth(month, -1)), kpi);
-    const target = targetStatus(now, targets[kpi.key], kpi);
-    lines.push(`${kpi.label}: ${formatKpi(now, kpi.unit as Unit)}${change ? ` (${change.text})` : ""}${target ? ` — ${target.text}` : ""}`);
+    const change = changeOf(now, valueIn(kpi, months, shiftMonth(month, -1)), kpi, t);
+    const target = targetStatus(now, targets[kpi.key], kpi, t);
+    lines.push(`${say(t, kpi.label)}: ${formatKpi(now, kpi.unit as Unit)}${change ? ` (${change.text})` : ""}${target ? ` — ${target.text}` : ""}`);
   }
-  lines.push("", "From figures entered by the business; not verified. Be IPO Ready.");
+  lines.push("", t("myBusiness.share.foot"));
   return lines.join("\n");
 }
 
@@ -183,7 +186,7 @@ export interface Highlight {
 }
 
 /** A few things an owner likes to know at a glance, over the six months ending with `month`. */
-export function highlightsFor(industry: string, months: Months, month: string): Highlight[] {
+export function highlightsFor(industry: string, months: Months, month: string, t: Translate = englishT): Highlight[] {
   const window = Array.from({ length: 6 }, (_, i) => shiftMonth(month, i - 5))
     .map((m) => ({ month: m, ...left(industry, months, m) }))
     .filter((m): m is { month: string; income: number; cost: number; profit: number } => m.profit !== null);
@@ -191,12 +194,12 @@ export function highlightsFor(industry: string, months: Months, month: string): 
   const best = window.reduce((a, b) => (b.profit > a.profit ? b : a));
   const first = window[0];
   const last = window[window.length - 1];
-  const out: Highlight[] = [{ icon: "trophy", label: `Best month: ${monthLabel(best.month, true)}`, value: lakhText(best.profit) }];
+  const out: Highlight[] = [{ icon: "trophy", label: t("myBusiness.high.best", { month: monthLabel(best.month, true, t) }), value: lakhText(best.profit) }];
   if (first.income > 0) {
     const growth = ((last.income - first.income) / first.income) * 100;
-    out.push({ icon: growth < 0 ? "trending-down" : "trending-up", label: `${MONEY[industry].incomeLabel} since ${monthLabel(first.month, true)}`, value: `${growth >= 0 ? "+" : "−"}${Math.abs(growth).toFixed(1)}%` });
+    out.push({ icon: growth < 0 ? "trending-down" : "trending-up", label: t("myBusiness.high.since", { income: say(t, MONEY[industry].incomeLabel), month: monthLabel(first.month, true, t) }), value: `${growth >= 0 ? "+" : "−"}${Math.abs(growth).toFixed(1)}%` });
   }
-  out.push({ icon: "calculator", label: "Average monthly profit", value: lakhText(window.reduce((a, m) => a + m.profit, 0) / window.length) });
-  out.push({ icon: "checkmark-done", label: "Months in profit", value: `${window.filter((m) => m.profit > 0).length} of ${window.length}` });
+  out.push({ icon: "calculator", label: t("myBusiness.high.average"), value: lakhText(window.reduce((a, m) => a + m.profit, 0) / window.length) });
+  out.push({ icon: "checkmark-done", label: t("myBusiness.high.inProfit"), value: t("myBusiness.high.of", { n: window.filter((m) => m.profit > 0).length, total: window.length }) });
   return out;
 }

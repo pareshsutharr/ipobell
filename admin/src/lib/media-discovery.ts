@@ -1,5 +1,5 @@
 // Find real photos and videos for an insight: images on the company's own website (home, about, team,
-// management, gallery pages), the lead image of each press article Gemini grounded on, plus any URLs Gemini
+// management, gallery pages), the lead image of each press article Claude cited, plus any URLs Claude
 // itself quoted. Every candidate is verified with a real request before it is shown to the admin, so nothing
 // hallucinated gets through. Nothing here generates images: promoters are real people.
 
@@ -18,7 +18,7 @@ export interface MediaVideo {
   title: string;
   author: string | null;
   thumbnail: string | null;
-  /** How the video was found: a YouTube search for the company, a page embed, or quoted by Gemini. */
+  /** How the video was found: a YouTube search for the company, a page embed, or quoted by Claude. */
   from: "youtube search" | "page" | "ai";
 }
 
@@ -261,7 +261,7 @@ export async function discoverMedia(input: { companyName: string; website: strin
   };
 
   // 1. Company website: home page, then up to six "about / team / gallery" style pages linked from it.
-  // The feed's web_url is used only when it is the company's own domain; otherwise fall back to the site Gemini found.
+  // The feed's web_url is used only when it is the company's own domain; otherwise fall back to the site Claude found.
   const normalise = (u: string | null) => (u && u.trim() ? absolute(/^https?:\/\//i.test(u.trim()) ? u.trim() : `https://${u.trim()}`, "https://example.invalid/") : null);
   const site = [normalise(input.website), normalise(input.websiteHint)].find((u) => u && !isAggregator(u)) ?? null;
   if (site) {
@@ -278,7 +278,7 @@ export async function discoverMedia(input: { companyName: string; website: strin
     }
   }
 
-  // 2. Press coverage Gemini grounded on: lead image and any embedded YouTube video.
+  // 2. Press coverage Claude cited: lead image and any embedded YouTube video.
   const press = await Promise.allSettled(input.sourcePages.slice(0, 8).map((u) => fetchHtml(u, 6000)));
   for (const r of press) {
     if (r.status !== "fulfilled" || !r.value) continue;
@@ -288,7 +288,7 @@ export async function discoverMedia(input: { companyName: string; website: strin
     pageVideos(r.value.html).forEach((v) => addVideo(v, "page"));
   }
 
-  // 3. URLs Gemini quoted directly (least trusted, verified like everything else).
+  // 3. URLs Claude quoted directly (least trusted, verified like everything else).
   input.hintedImages.forEach((u) => {
     const a = absolute(u, "https://example.invalid/");
     if (a && !SKIP_NAME.test(a) && !isAggregator(a)) add(a, host(a), "ai");
@@ -303,7 +303,7 @@ export async function discoverMedia(input: { companyName: string; website: strin
     if (images.length >= 24) break;
   }
 
-  // Videos: the company's own embeds first, then YouTube search hits by relevance, then anything Gemini quoted.
+  // Videos: the company's own embeds first, then YouTube search hits by relevance, then anything Claude quoted.
   const searched = await searchPromise;
   const orderedVideos: { url: string; from: MediaVideo["from"] }[] = [];
   for (const [id, from] of videoFrom) if (from === "page") orderedVideos.push({ url: `https://www.youtube.com/watch?v=${id}`, from });

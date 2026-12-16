@@ -140,7 +140,7 @@ export function InsightEditor({ ipo, initial, canPublish = true }: Props & { can
         if (replace || d.highlights.filter((h) => h.label.trim()).length === 0) next.highlights = g.highlights;
         return next;
       });
-      setAi({ sources: json.sources ?? [], model: json.model ?? "gemini", grounded: Boolean(json.grounded), research_error: json.research_error ?? null, website: json.website ?? null });
+      setAi({ sources: json.sources ?? [], model: json.model ?? "claude", grounded: Boolean(json.grounded), research_error: json.research_error ?? null, website: json.website ?? null });
       setMedia(json.media && (json.media.images.length || json.media.videos.length) ? json.media : null);
       setSaved("AI draft filled in. Nothing is saved yet: read it, fix the facts, then save or publish.");
     } catch (e) {
@@ -242,7 +242,7 @@ export function InsightEditor({ ipo, initial, canPublish = true }: Props & { can
                 {busy === "unpublish" ? "Working…" : "Unpublish"}
               </Button>
             ) : null}
-            <Button variant="secondary" size="sm" onClick={generate} disabled={busy !== null || generating} title="Research the company with Gemini and fill the text fields. You review before saving.">
+            <Button variant="secondary" size="sm" onClick={generate} disabled={busy !== null || generating} title="Research the company with Claude and fill the text fields. You review before saving.">
               <Sparkles size={14} /> {generating ? "Researching…" : "Draft with AI"}
             </Button>
             <Button variant="secondary" size="sm" onClick={() => persist("draft")} disabled={busy !== null || generating}>

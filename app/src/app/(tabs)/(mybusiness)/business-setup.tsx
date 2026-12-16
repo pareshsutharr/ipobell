@@ -14,11 +14,12 @@ import { LogoPicker } from "@/features/business/components/LogoPicker";
 import { FigureField, type Typed } from "@/features/business/components/FigureField";
 import { IndustryLogo } from "@/features/business/components/IndustryLogo";
 import { industryOf, KPI_INDUSTRIES } from "@/features/business/industries";
-import { CAPACITY, capacityUse, carriedForward, figuresProblem, GROUPS, KPI_SETS, monthKey, monthLabel, QUESTIONS, shiftMonth, type Figures } from "@/features/business/kpi";
+import { CAPACITY, capacityUse, carriedForward, figuresProblem, GROUPS, KPI_SETS, monthKey, monthLabel, QUESTIONS, say, shiftMonth, type Figures } from "@/features/business/kpi";
 import { readBack } from "@/features/business/owner";
 import { addCompany, saveFigures, saveSelection, useKpiData } from "@/features/business/useKpi";
 import { PageHeader } from "@/features/shell/components/PageHeader";
 import { useAuth } from "@/lib/auth/store";
+import { useT } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
 const ABOUT: Record<string, string> = {
@@ -33,6 +34,7 @@ type Stage = "name" | "industry" | "category" | "questions" | "review" | "before
 
 export default function DashboardSetupScreen() {
   const { colors, spacing, radius } = useTheme();
+  const t = useT();
   const params = useLocalSearchParams<{ month?: string; edit?: string; add?: string; industry?: string }>();
   const asked = industryOf(params.industry)?.value ?? null;
   const userId = useAuth((s) => s.user?.id ?? null) ?? "none";
@@ -85,7 +87,7 @@ export default function DashboardSetupScreen() {
     if (!key || !group) return;
     if (skip) setTyped((t) => ({ ...t, ...Object.fromEntries(group.keys.map((k) => [k, { text: "", value: null }])) }));
     const figures = collect(skip ? group.keys : []);
-    const wrong = Object.keys(figures).length ? figuresProblem(key, figures) : null;
+    const wrong = Object.keys(figures).length ? figuresProblem(key, figures, t) : null;
     setProblem(wrong);
     if (wrong) return;
     if (!fixing && index < groups.length - 1) setIndex(index + 1);
@@ -98,7 +100,7 @@ export default function DashboardSetupScreen() {
   const save = () => {
     if (!key) return;
     const figures = collect();
-    const wrong = figuresProblem(key, figures);
+    const wrong = figuresProblem(key, figures, t);
     setProblem(wrong);
     if (wrong) return;
     setSaving(true);
@@ -108,7 +110,7 @@ export default function DashboardSetupScreen() {
         if (!params.edit && month === firstMonth && !months[shiftMonth(month, -1)]) setStage("before");
         else finish();
       })
-      .catch(() => setProblem("Could not save on this phone. Please try again."))
+      .catch(() => setProblem(t("myBusiness.err.savePhone")))
       .finally(() => setSaving(false));
   };
 
@@ -136,11 +138,12 @@ export default function DashboardSetupScreen() {
   const total = groups.length + 3;
   const done = current === "name" || current === "industry" ? 0 : current === "category" ? 1 : current === "questions" ? index + 2 : current === "review" ? groups.length + 2 : total;
   const use = key ? capacityUse(key, collect()) : null;
-  const title = current === "questions" || current === "review" ? monthLabel(month) : "Set up your dashboard";
+  const title = current === "questions" || current === "review" ? monthLabel(month, false, t) : t("myBusiness.setup.title");
+  const industryLabel = industry ? say(t, industry.label) : undefined;
 
   return (
     <Screen>
-      <PageHeader title={title} subtitle={current === "questions" && group ? `Step ${index + 1} of ${groups.length} · ${industry?.label}` : industry?.label} onBack={back} />
+      <PageHeader title={title} subtitle={current === "questions" && group ? t("myBusiness.setup.step", { n: index + 1, total: groups.length, industry: industryLabel ?? "" }) : industryLabel} onBack={back} />
       <View style={[styles.track, { backgroundColor: colors.surfaceAlt, marginHorizontal: spacing.lg }]} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: total, now: done }}>
         <View style={{ width: `${(done / total) * 100}%`, height: "100%", backgroundColor: look.accent, borderRadius: 3 }} />
       </View>
@@ -148,22 +151,22 @@ export default function DashboardSetupScreen() {
         <ScrollView key={`${current}:${index}:${month}`} contentContainerStyle={{ padding: spacing.lg, paddingBottom: 96, gap: spacing.lg }} keyboardShouldPersistTaps="handled">
           {!ready ? null : current === "name" ? (
             <>
-              <Text variant="h1">What is the company called?</Text>
-              <TextField value={companyName} onChangeText={setCompanyName} placeholder="Company name" maxLength={60} autoCapitalize="words" />
-              <Button title="Next" iconRight="arrow-forward" disabled={!cleanName(companyName)} onPress={() => setStage("industry")} />
+              <Text variant="h1">{t("myBusiness.setup.name")}</Text>
+              <TextField value={companyName} onChangeText={setCompanyName} placeholder={t("myBusiness.setup.namePlaceholder")} maxLength={60} autoCapitalize="words" />
+              <Button title={t("myBusiness.setup.next")} iconRight="arrow-forward" disabled={!cleanName(companyName)} onPress={() => setStage("industry")} />
             </>
           ) : current === "industry" ? (
             <>
-              <Text variant="h1">What does your business do?</Text>
+              <Text variant="h1">{t("myBusiness.setup.industry")}</Text>
               <View style={styles.grid}>
                 {KPI_INDUSTRIES.map((i) => (
                   <PressableScale key={i.value} onPress={() => { setIndustryKey(i.value); setTyped({}); setIndex(0); setStage("category"); }} accessibilityRole="button" style={[styles.tile, { borderRadius: radius.lg, borderColor: key === i.value ? colors.brand : colors.border, backgroundColor: colors.surface }]}>
                     <IndustryLogo industry={i.value} size={60} />
                     <Text variant="title" style={styles.centred}>
-                      {i.label}
+                      {say(t, i.label)}
                     </Text>
                     <Text variant="caption" color="textMuted" style={styles.centred}>
-                      {ABOUT[i.value]}
+                      {say(t, ABOUT[i.value])}
                     </Text>
                   </PressableScale>
                 ))}
@@ -171,9 +174,9 @@ export default function DashboardSetupScreen() {
             </>
           ) : current === "category" && industry ? (
             <>
-              <Text variant="h1">Which kind of business is it?</Text>
+              <Text variant="h1">{t("myBusiness.setup.category")}</Text>
               <OptionList
-                options={industry.categories.map((c) => ({ value: c, label: c }))}
+                options={industry.categories.map((c) => ({ value: c, label: say(t, c) }))}
                 value={selection?.industry === industry.value ? selection.category : null}
                 onChange={(category) => {
                   const chosen = { industry: industry.value, category };
@@ -183,7 +186,7 @@ export default function DashboardSetupScreen() {
                       setIndex(0);
                       setStage("questions");
                     })
-                    .catch(() => setProblem("Could not save on this phone. Please try again."));
+                    .catch(() => setProblem(t("myBusiness.err.savePhone")));
                 }}
               />
             </>
@@ -194,54 +197,54 @@ export default function DashboardSetupScreen() {
                   <Ionicons name={group.icon as keyof typeof Ionicons.glyphMap} size={26} color={look.accent} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text variant="h2">{group.title}</Text>
+                  <Text variant="h2">{say(t, group.title)}</Text>
                   <Text variant="caption" color="textMuted">
-                    {group.optional ? "Optional, but it shows where cash gets stuck." : "Leave blank anything you don't know."}
+                    {group.optional ? t("myBusiness.setup.optional") : t("myBusiness.setup.blank")}
                   </Text>
                 </View>
               </View>
               {group.keys.map((k) => {
                 const input = inputs.find((i) => i.key === k);
                 return input ? (
-                  <FigureField key={`${month}-${k}`} input={input} question={QUESTIONS[key][k]} value={valueOf(k)} typed={typed[k]} earlier={before?.[k]} earlierLabel={monthLabel(shiftMonth(month, -1))} onChange={(t) => { setProblem(null); setTyped((all) => ({ ...all, [k]: t })); }} />
+                  <FigureField key={`${month}-${k}`} input={{ ...input, label: say(t, input.label) }} question={say(t, QUESTIONS[key][k])} value={valueOf(k)} typed={typed[k]} earlier={before?.[k]} earlierLabel={monthLabel(shiftMonth(month, -1), false, t)} onChange={(t) => { setProblem(null); setTyped((all) => ({ ...all, [k]: t })); }} />
                 ) : null;
               })}
               {capacity && use && group.keys.includes(capacity.used) && use.used <= use.total ? (
                 <Card variant="alt" style={{ gap: 2 }}>
                   <Text variant="h2" numeric>
-                    {use.percent.toFixed(0)}% {capacity.usedWord}
+                    {use.percent.toFixed(0)}% {say(t, capacity.usedWord)}
                   </Text>
                   <Text variant="caption" color="textMuted">
-                    {use.free.toLocaleString("en-IN")} {capacity.freeWord}
+                    {use.free.toLocaleString("en-IN")} {say(t, capacity.freeWord)}
                   </Text>
                 </Card>
               ) : null}
-              <Button title={fixing || index === groups.length - 1 ? "Check my answers" : "Next"} iconRight="arrow-forward" onPress={() => next()} />
-              {!fixing ? <Button title={group.optional ? "Skip these" : "I don't know — skip"} variant="secondary" onPress={() => next(true)} /> : null}
+              <Button title={fixing || index === groups.length - 1 ? t("myBusiness.setup.checkAnswers") : t("myBusiness.setup.next")} iconRight="arrow-forward" onPress={() => next()} />
+              {!fixing ? <Button title={group.optional ? t("myBusiness.setup.skipThese") : t("myBusiness.setup.dontKnow")} variant="secondary" onPress={() => next(true)} /> : null}
             </>
           ) : current === "review" && key ? (
             <>
-              <Text variant="h1">Is everything right?</Text>
+              <Text variant="h1">{t("myBusiness.setup.right")}</Text>
               {groups.map((g, n) => (
-                <PressableScale key={g.title} onPress={() => { setIndex(n); setFixing(true); setStage("questions"); }} accessibilityRole="button" accessibilityLabel={`Change ${g.title}`} scaleTo={0.99}>
+                <PressableScale key={g.title} onPress={() => { setIndex(n); setFixing(true); setStage("questions"); }} accessibilityRole="button" accessibilityLabel={t("myBusiness.setup.change", { title: say(t, g.title) })} scaleTo={0.99}>
                   <Card style={{ gap: 8 }}>
                     <View style={styles.head}>
                       <Ionicons name={g.icon as keyof typeof Ionicons.glyphMap} size={18} color={look.accent} />
                       <Text variant="title" style={{ flex: 1 }}>
-                        {g.title}
+                        {say(t, g.title)}
                       </Text>
                       <Ionicons name="create-outline" size={18} color={colors.textFaint} />
                     </View>
                     {g.keys.map((k) => {
                       const input = inputs.find((i) => i.key === k);
-                      const shown = input ? readBack(input.unit, valueOf(k)) : null;
+                      const shown = input ? readBack(input.unit, valueOf(k), t) : null;
                       return (
                         <View key={k} style={styles.answer}>
                           <Text variant="caption" color="textMuted" style={{ flex: 1 }}>
-                            {input?.label}
+                            {input ? say(t, input.label) : null}
                           </Text>
                           <Text variant="label" color={shown?.warning ? "loss" : shown ? "text" : "textFaint"} style={styles.answerValue}>
-                            {shown?.text ?? "Not given"}
+                            {shown?.text ?? t("myBusiness.setup.notGiven")}
                           </Text>
                         </View>
                       );
@@ -252,17 +255,17 @@ export default function DashboardSetupScreen() {
               <Card>
                 <LogoPicker companyId={companyId} />
               </Card>
-              <Button title="Save and see my dashboard" icon="checkmark" loading={saving} onPress={save} />
+              <Button title={t("myBusiness.setup.save")} icon="checkmark" loading={saving} onPress={save} />
             </>
           ) : current === "before" ? (
             <>
               <Ionicons name="checkmark-circle" size={56} color={colors.gain} />
-              <Text variant="h1">Saved. Add {monthLabel(shiftMonth(month, -1))} too?</Text>
+              <Text variant="h1">{t("myBusiness.setup.savedAdd", { month: monthLabel(shiftMonth(month, -1), false, t) })}</Text>
               <Text variant="bodySm" color="textMuted">
-                With two months you can see what improved and what to check. It takes about 2 minutes.
+                {t("myBusiness.setup.twoMonths")}
               </Text>
-              <Button title={`Yes, add ${monthLabel(shiftMonth(month, -1))}`} iconRight="arrow-forward" onPress={addBefore} />
-              <Button title="Show my dashboard" variant="secondary" onPress={finish} />
+              <Button title={t("myBusiness.setup.yesAdd", { month: monthLabel(shiftMonth(month, -1), false, t) })} iconRight="arrow-forward" onPress={addBefore} />
+              <Button title={t("myBusiness.setup.show")} variant="secondary" onPress={finish} />
             </>
           ) : null}
           {problem ? (

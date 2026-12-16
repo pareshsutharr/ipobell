@@ -1,4 +1,7 @@
 // The IPO calendar: a month laid out in weeks, and what happens to which IPO on each date. Pure.
+// Words come from `t` (the person's language); without one they are in English.
+import { english, MONTH_SHORT_KEYS, WEEKDAY_KEYS } from "@/features/ipos/countdownText";
+import type { Translate, TranslationKey } from "@/lib/i18n";
 
 export type EventKind = "opens" | "closes" | "allotment" | "listing";
 
@@ -27,7 +30,25 @@ export const KINDS: KindInfo[] = [
 
 export const DATE_FIELDS = KINDS.map((k) => k.field);
 export const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+const MONTH_KEYS: TranslationKey[] = ["ipoList.cal.month.jan", "ipoList.cal.month.feb", "ipoList.cal.month.mar", "ipoList.cal.month.apr", "ipoList.cal.month.may", "ipoList.cal.month.jun", "ipoList.cal.month.jul", "ipoList.cal.month.aug", "ipoList.cal.month.sep", "ipoList.cal.month.oct", "ipoList.cal.month.nov", "ipoList.cal.month.dec"];
+const KIND_LABEL_KEYS: Record<EventKind, TranslationKey> = { opens: "ipoList.cal.kind.opens", closes: "ipoList.cal.kind.closes", allotment: "ipoList.cal.kind.allotment", listing: "ipoList.cal.kind.listing" };
+const KIND_HINT_KEYS: Record<EventKind, TranslationKey> = { opens: "ipoList.cal.hint.opens", closes: "ipoList.cal.hint.closes", allotment: "ipoList.cal.hint.allotment", listing: "ipoList.cal.hint.listing" };
+
+/** "Mon" … in the person's language; index 0 is Sunday, as in WEEKDAYS. */
+export function weekdayShort(index: number, t: Translate = english): string {
+  return t(WEEKDAY_KEYS[index]);
+}
+
+/** "Opens", "Closes", "Allotment", "Listing" in the person's language. */
+export function kindLabel(kind: EventKind, t: Translate = english): string {
+  return t(KIND_LABEL_KEYS[kind]);
+}
+
+/** What happens on that date, as a short plain sentence, in the person's language. */
+export function kindHint(kind: EventKind, t: Translate = english): string {
+  return t(KIND_HINT_KEYS[kind]);
+}
 
 export interface CalendarIpo {
   id: string;
@@ -54,8 +75,8 @@ const pad = (n: number) => String(n).padStart(2, "0");
 export const iso = (y: number, m0: number, d: number) => `${y}-${pad(m0 + 1)}-${pad(d)}`;
 
 /** "November 2026" */
-export function monthTitle(year: number, month0: number): string {
-  return `${MONTHS[month0]} ${year}`;
+export function monthTitle(year: number, month0: number, t: Translate = english): string {
+  return `${t(MONTH_KEYS[month0])} ${year}`;
 }
 
 /** The month before or after, across year ends. */
@@ -137,26 +158,29 @@ export function kindInfo(kind: EventKind): KindInfo {
 }
 
 /** "Today", "Tomorrow", or "Mon, 23 Nov". */
-export function friendlyDay(date: string, today: string): string {
-  if (date === today) return "Today";
-  const t = new Date(`${today.slice(0, 10)}T00:00:00Z`);
-  t.setUTCDate(t.getUTCDate() + 1);
-  if (date === t.toISOString().slice(0, 10)) return "Tomorrow";
-  return dayTitle(date);
+export function friendlyDay(date: string, today: string, t: Translate = english): string {
+  if (date === today) return t("ipoList.cal.today");
+  const next = new Date(`${today.slice(0, 10)}T00:00:00Z`);
+  next.setUTCDate(next.getUTCDate() + 1);
+  if (date === next.toISOString().slice(0, 10)) return t("ipoList.cal.tomorrow");
+  return dayTitle(date, t);
 }
 
 /** "Mon, 23 Nov" */
-export function dayTitle(date: string): string {
+export function dayTitle(date: string, t: Translate = english): string {
   const d = new Date(`${date.slice(0, 10)}T00:00:00Z`);
-  return `${WEEKDAYS[d.getUTCDay()]}, ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()].slice(0, 3)}`;
+  return `${t(WEEKDAY_KEYS[d.getUTCDay()])}, ${d.getUTCDate()} ${t(MONTH_SHORT_KEYS[d.getUTCMonth()])}`;
 }
 
 /** "3 events" for a screen reader, with what kinds. */
-export function daySpoken(date: string, events: CalendarEvent[] | undefined): string {
+export function daySpoken(date: string, events: CalendarEvent[] | undefined, t: Translate = english): string {
   const n = events?.length ?? 0;
-  if (!n) return `${dayTitle(date)}, nothing`;
-  const kinds = kindsOn(events).map((k) => kindInfo(k).label.toLowerCase());
-  return `${dayTitle(date)}, ${n} ${n === 1 ? "event" : "events"}: ${kinds.join(", ")}`;
+  const day = dayTitle(date, t);
+  if (!n) return t("ipoList.cal.spokenNothing", { day });
+  const kinds = kindsOn(events)
+    .map((k) => kindLabel(k, t).toLowerCase())
+    .join(", ");
+  return t(n === 1 ? "ipoList.cal.spokenOne" : "ipoList.cal.spokenMany", { day, n, kinds });
 }
 
 /** The server filter for IPOs with any dated step inside a range. */

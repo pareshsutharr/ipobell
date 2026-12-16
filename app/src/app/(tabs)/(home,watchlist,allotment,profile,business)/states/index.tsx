@@ -10,25 +10,28 @@ import { Disclaimer, EmptyState, ErrorState, FilterChip, ListSkeleton, Pressable
 import { IndiaMap } from "@/features/ipos/components/IndiaMap";
 import { useStateCounts } from "@/features/ipos/hooks";
 import { MAP_CREDIT } from "@/features/ipos/indiaMapData";
-import { isNotSetUpError, NOT_SPECIFIED, splitStateCounts, stateToParam, statusBreakdown, type StateCount } from "@/features/ipos/states";
+import { isNotSetUpError, splitStateCounts, stateLabel, stateToParam, statusBreakdown, type StateCount } from "@/features/ipos/states";
 import type { Board } from "@/features/ipos/types";
 import { PageHeader } from "@/features/shell/components/PageHeader";
+import { useT } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
 export default function StatesScreen() {
   const { colors, spacing } = useTheme();
+  const t = useT();
+  const notSpecifiedLabel = stateLabel(null, t);
   const [board, setBoard] = useState<Board | null>(null);
   const counts = useStateCounts(board);
   const { states, notSpecified, totalIpos, withState } = splitStateCounts(counts.data);
   const max = states[0]?.total ?? 1;
   const { width } = useWindowDimensions();
   const mapWidth = Math.min(width, 560) - spacing.lg * 2;
-  const byName = useMemo(() => Object.fromEntries(states.map((s) => [s.state as string, s.total])), [states]);
+  const byName = useMemo(() => Object.fromEntries(splitStateCounts(counts.data).states.map((s) => [s.state as string, s.total])), [counts.data]);
 
   const open = (state: string | null) => router.push({ pathname: "/states/[state]", params: { state: stateToParam(state) } });
 
   const renderItem = ({ item }: { item: StateCount }) => (
-    <PressableScale onPress={() => open(item.state)} accessibilityRole="button" accessibilityLabel={`${item.state}, ${item.total} IPOs`} style={[styles.row, { paddingHorizontal: spacing.lg, borderBottomColor: colors.border }]}>
+    <PressableScale onPress={() => open(item.state)} accessibilityRole="button" accessibilityLabel={t("ipoList.list.nameCount", { name: item.state ?? notSpecifiedLabel, n: item.total })} style={[styles.row, { paddingHorizontal: spacing.lg, borderBottomColor: colors.border }]}>
       <View style={{ flex: 1, minWidth: 0 }}>
         <View style={styles.rowHead}>
           <Text variant="title" numberOfLines={1} style={{ flex: 1 }}>
@@ -42,7 +45,7 @@ export default function StatesScreen() {
           <View style={[styles.fill, { backgroundColor: colors.primary, width: `${Math.max(4, Math.round((item.total / max) * 100))}%` }]} />
         </View>
         <Text variant="caption" color="textMuted" style={{ marginTop: 6 }}>
-          {statusBreakdown(item)}
+          {statusBreakdown(item, t)}
         </Text>
       </View>
       <Ionicons name="chevron-forward" size={16} color={colors.textFaint} />
@@ -52,9 +55,9 @@ export default function StatesScreen() {
   const Header = (
     <View style={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.sm, gap: spacing.md }}>
       <View style={styles.chips}>
-        <FilterChip label="All" selected={board === null} onPress={() => setBoard(null)} />
-        <FilterChip label="SME" selected={board === "sme"} onPress={() => setBoard("sme")} />
-        <FilterChip label="Mainboard" selected={board === "mainboard"} onPress={() => setBoard("mainboard")} />
+        <FilterChip label={t("home.all")} selected={board === null} onPress={() => setBoard(null)} />
+        <FilterChip label={t("home.sme")} selected={board === "sme"} onPress={() => setBoard("sme")} />
+        <FilterChip label={t("home.mainboard")} selected={board === "mainboard"} onPress={() => setBoard("mainboard")} />
       </View>
       {/* The map: tap a state to see its IPOs of the last 12 months */}
       <View style={{ alignItems: "center" }}>
@@ -62,18 +65,18 @@ export default function StatesScreen() {
       </View>
       <View style={styles.legend}>
         <Text variant="caption" color="textMuted">
-          Fewer IPOs
+          {t("ipoList.states.fewer")}
         </Text>
         {["#EFEBE0", "#F0DFAE", "#E7C97A", "#D9B04E", "#B98A22"].map((c) => (
           <View key={c} style={[styles.swatch, { backgroundColor: c, borderColor: colors.border }]} />
         ))}
         <Text variant="caption" color="textMuted">
-          More
+          {t("ipoList.states.more")}
         </Text>
       </View>
       <Text variant="caption" color="textMuted" style={{ lineHeight: 17 }}>
-        Tap a state on the map, or in the list below, to see its IPOs of the last 12 months.
-        {totalIpos > 0 ? ` ${withState} of ${totalIpos} IPOs have a state; it is the state of the company's registered office.` : ""}
+        {t("ipoList.states.mapHelp")}
+        {totalIpos > 0 ? ` ${t("ipoList.states.coverage", { n: withState, total: totalIpos })}` : ""}
       </Text>
       <Text variant="caption" color="textFaint" style={{ fontSize: 10.5 }}>
         {MAP_CREDIT}
@@ -84,18 +87,18 @@ export default function StatesScreen() {
   const Footer = (
     <View style={{ paddingBottom: 32 }}>
       {notSpecified ? (
-        <PressableScale onPress={() => open(null)} accessibilityRole="button" accessibilityLabel={`${NOT_SPECIFIED}, ${notSpecified.total} IPOs`} style={[styles.row, { paddingHorizontal: spacing.lg, borderBottomColor: colors.border }]}>
+        <PressableScale onPress={() => open(null)} accessibilityRole="button" accessibilityLabel={t("ipoList.list.nameCount", { name: notSpecifiedLabel, n: notSpecified.total })} style={[styles.row, { paddingHorizontal: spacing.lg, borderBottomColor: colors.border }]}>
           <View style={{ flex: 1 }}>
             <View style={styles.rowHead}>
               <Text variant="title" color="textMuted" style={{ flex: 1 }}>
-                {NOT_SPECIFIED}
+                {notSpecifiedLabel}
               </Text>
               <Text variant="numMd" color="textMuted" numeric>
                 {notSpecified.total}
               </Text>
             </View>
             <Text variant="caption" color="textFaint" style={{ marginTop: 4 }}>
-              Registered office not known yet
+              {t("ipoList.states.unknown")}
             </Text>
           </View>
           <Ionicons name="chevron-forward" size={16} color={colors.textFaint} />
@@ -109,7 +112,7 @@ export default function StatesScreen() {
   if (counts.isLoading && !counts.data) body = <ListSkeleton count={6} />;
   else if (counts.isError && !counts.data) {
     body = isNotSetUpError(counts.error) ? (
-      <EmptyState icon="map-outline" title="State-wise view is being set up" message="This view will appear once our servers are updated. Please check back soon." />
+      <EmptyState icon="map-outline" title={t("ipoList.states.setupTitle")} message={t("ipoList.list.setupMsg")} />
     ) : (
       <ErrorState message={counts.error instanceof Error ? counts.error.message : undefined} onRetry={() => counts.refetch()} />
     );
@@ -122,7 +125,7 @@ export default function StatesScreen() {
         ListHeaderComponent={Header}
         ListFooterComponent={Footer}
         ListEmptyComponent={
-          <EmptyState icon="map-outline" title="No states yet" message={notSpecified ? `The state comes from each company's registered office address. ${notSpecified.total} IPOs do not have one yet.` : "No IPOs match this filter."} compact />
+          <EmptyState icon="map-outline" title={t("ipoList.states.none")} message={notSpecified ? t("ipoList.states.noneMsg", { n: notSpecified.total }) : t("ipoList.list.noMatch")} compact />
         }
         refreshControl={<RefreshControl refreshing={counts.isRefetching} onRefresh={() => void counts.refetch()} tintColor={colors.primary} colors={[colors.primary]} />}
         showsVerticalScrollIndicator={false}
@@ -132,7 +135,7 @@ export default function StatesScreen() {
 
   return (
     <Screen>
-      <PageHeader title="IPOs by state" subtitle="Where the companies are based" />
+      <PageHeader title={t("ipoList.states.title")} subtitle={t("ipoList.states.subtitle")} />
       <View style={{ flex: 1 }}>{body}</View>
     </Screen>
   );

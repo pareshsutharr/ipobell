@@ -2,11 +2,16 @@ import React from "react";
 
 import { TextPage } from "@/features/shell/components/TextPage";
 import { env } from "@/lib/env";
+import { useLanguage, useT } from "@/lib/i18n";
 
+// The policy itself stays in English: only the title and a line saying the English text applies are translated.
 export default function PrivacyScreen() {
+  const t = useT();
+  const english = useLanguage((s) => s.lang) === "en";
   return (
     <TextPage
-      title="Privacy policy"
+      title={t("shell.legal.privacyTitle")}
+      notice={english ? undefined : t("shell.legal.englishOnly")}
       subtitle="Last updated 27 November 2026"
       blocks={[
         {
@@ -58,7 +63,7 @@ export default function PrivacyScreen() {
             "IPO registrars: receive a PAN you saved, only to look up allotment status. These lookups use the registrars' own allotment status services; we are not affiliated with or endorsed by any registrar.",
             "Allotment notifications: sent through Google's Firebase Cloud Messaging. They name the IPO and the family member by the name you entered, and never contain a PAN.",
             "Our website and e-mail provider: carry the enquiries you send to our advisory team.",
-            "Google Gemini: when you ask a question in the IPO chat, your question, with the IPO's information or pages of its public offer document, is sent to Google's Gemini service to write the answer. We do not add your name, e-mail, phone number or PAN, so please do not type them in a question.",
+            "Anthropic (Claude): when you ask a question in the IPO chat, your question, with the IPO's information or pages of its public offer document, is sent to Anthropic's Claude service to write the answer. We do not add your name, e-mail, phone number or PAN, so please do not type them in a question.",
             "IPO Guru (ipoguru.in): the source of IPO, Expected Premium and subscription data. No personal data is sent to IPO Guru.",
           ],
         },

@@ -1,29 +1,71 @@
-// "Ask about this IPO" on every IPO page: tap a ready question, or open the chat and type your own.
+// "Ask AI" on every IPO page: tap a ready question (the ones that matter at this stage of the issue first), or tap
+// the box to type your own. Opens the chat (/ask-drhp).
+import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import React from "react";
 import { StyleSheet, View } from "react-native";
 
-import { Button, FilterChip, Section } from "@/components/ui";
-import { CHAT_NOTICE_SHORT, SUGGESTED_QUESTIONS } from "@/features/ipos/ask";
+import { PressableScale, Text } from "@/components/ui";
+import { GradientFill } from "@/components/ui/GradientFill";
+import { cardQuestions, questionLabel } from "@/features/ipos/askInstant";
+import { AI_FROM, AI_TO, AiMark } from "@/features/ipos/components/ask/AskParts";
 import type { Ipo } from "@/features/ipos/types";
-
-const SHOWN = 4;
+import { useT } from "@/lib/i18n";
+import { useTheme } from "@/lib/theme/ThemeProvider";
 
 export function AskIpoSection({ ipo }: { ipo: Ipo }) {
+  const { colors, radius } = useTheme();
+  const t = useT();
   const open = (q?: string) => router.push({ pathname: "/ask-drhp", params: q ? { slug: ipo.slug, q } : { slug: ipo.slug } });
   return (
-    <Section title="Ask about this IPO" subtitle={CHAT_NOTICE_SHORT}>
-      <View style={styles.chips}>
-        {SUGGESTED_QUESTIONS.slice(0, SHOWN).map((q) => (
-          <FilterChip key={q} label={q} onPress={() => open(q)} />
-        ))}
+    <View style={[styles.outer, { borderRadius: radius.lg + 1 }]}>
+      <GradientFill from={AI_FROM} to={AI_TO} horizontal />
+      <View style={[styles.inner, { backgroundColor: colors.surface, borderRadius: radius.lg }]}>
+        <View style={styles.head}>
+          <AiMark size={32} />
+          <View style={{ flex: 1 }}>
+            <Text variant="h3">{t("ipoDetail.ask.title")}</Text>
+            <Text variant="caption" color="textMuted">
+              {t("ipoDetail.ask.sub")}
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.chips}>
+          {cardQuestions(ipo.status).map((q) => (
+            <PressableScale key={q} onPress={() => open(q)} accessibilityRole="button" accessibilityLabel={t("ipoDetail.ask.chip", { q: questionLabel(q, t) })} style={[styles.chip, { backgroundColor: colors.surfaceAlt, borderRadius: radius.pill }]}>
+              <Text variant="label" numberOfLines={1} style={{ flexShrink: 1 }}>
+                {questionLabel(q, t)}
+              </Text>
+            </PressableScale>
+          ))}
+        </View>
+
+        <PressableScale onPress={() => open()} accessibilityRole="button" accessibilityLabel={t("ipoDetail.ask.own")} style={[styles.box, { borderColor: colors.borderStrong, borderRadius: 24 }]}>
+          <Ionicons name="sparkles-outline" size={16} color={colors.textFaint} />
+          <Text variant="body" color="textFaint" style={{ flex: 1 }} numberOfLines={1}>
+            {t("ipoDetail.ask.placeholder", { name: ipo.display_name ?? ipo.name })}
+          </Text>
+          <View style={styles.go}>
+            <GradientFill from={AI_FROM} to={AI_TO} />
+            <Ionicons name="arrow-forward" size={16} color="#FFFFFF" />
+          </View>
+        </PressableScale>
+
+        <Text variant="caption" color="textFaint" style={{ fontSize: 11, lineHeight: 15 }}>
+          {t("ipoDetail.ask.noticeShort")}
+        </Text>
       </View>
-      <Button title="Ask your own question" icon="chatbubble-ellipses-outline" size="sm" variant="secondary" onPress={() => open()} style={styles.own} />
-    </Section>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  outer: { overflow: "hidden", padding: 1.5, marginHorizontal: 16, marginVertical: 8 },
+  inner: { padding: 16, gap: 12 },
+  head: { flexDirection: "row", alignItems: "center", gap: 10 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  own: { marginTop: 12 },
+  chip: { paddingHorizontal: 12, paddingVertical: 8, maxWidth: "100%" },
+  box: { flexDirection: "row", alignItems: "center", gap: 8, borderWidth: StyleSheet.hairlineWidth, paddingLeft: 14, paddingRight: 4, height: 48 },
+  go: { width: 38, height: 38, borderRadius: 19, overflow: "hidden", alignItems: "center", justifyContent: "center" },
 });

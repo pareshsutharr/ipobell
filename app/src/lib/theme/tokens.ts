@@ -201,8 +201,8 @@ export const darkColors: ThemeColors = {
 
 // ---------------------------------------------------------------------------------------------------------
 // TRIAL (23 Nov 2026): the two sides of the app look different, after the owner's two reference screens.
-//   Investor: blue. A deep navy header band, cool white page, navy/blue buttons, blue active tab.
-//   Business: white and gold under a black header (the owner's pick). A white page, thin sand lines, gold
+//   Investor: blue. A deep navy header band, a clean white page (11 Dec 2026: pure white, cool grey panels), navy/blue buttons, blue active tab.
+//   Business: white and gold under a black header (the owner's pick). A clean white page and cards, cool grey lines, gold
 //             buttons and gold active tab; the header is black with the gold Business pill on it. On a phone set to dark mode it is the black-and-gold set instead.
 // Green/red for numbers and the SME/Mainboard colours are the same on both sides.
 // To switch the trial off, set ROLE_LOOK_TRIAL to false: everyone gets the earlier look (the two sets above).
@@ -216,12 +216,12 @@ const blueBright = "#6AA5FF";
 
 export const investorLightColors: ThemeColors = {
   ...lightColors,
-  background: "#F3F6FC",
+  background: "#FFFFFF",
   surface: "#FFFFFF",
-  surfaceAlt: "#EAF0FA",
+  surfaceAlt: "#F3F5F9",
   surfaceElevated: "#FFFFFF",
-  border: "#E0E7F3",
-  borderStrong: "#C9D5EA",
+  border: "#E8EBF1",
+  borderStrong: "#D5DAE3",
   text: "#0E1B33",
   textMuted: "#5B6780",
   textFaint: "#93A0B8",
@@ -231,12 +231,12 @@ export const investorLightColors: ThemeColors = {
   brandSoft: "rgba(15,45,82,0.07)",
   brandDeep: blue,
   neutral: "#5B6780",
-  neutralSoft: "#EAF0FA",
-  skeleton: "#E3EAF6",
-  skeletonHighlight: "#F0F4FB",
+  neutralSoft: "#F3F5F9",
+  skeleton: "#EEF1F5",
+  skeletonHighlight: "#F7F8FA",
   overlay: "rgba(6,20,51,0.5)",
   tabBar: "#FFFFFF",
-  chartGrid: "#E0E7F3",
+  chartGrid: "#E8EBF1",
   cta: "#123A7A",
   ctaText: "#FFFFFF",
   ctaFrom: "#1D4F9E",
@@ -303,14 +303,14 @@ const blackGold = "#0A0906";
 export const businessLightColors: ThemeColors = {
   ...lightColors,
   background: "#FFFFFF",
-  surface: "#FCFAF6",
-  surfaceAlt: "#F6F1E6",
+  surface: "#FFFFFF",
+  surfaceAlt: "#F5F5F7",
   surfaceElevated: "#FFFFFF",
-  border: "#EEE8DA",
-  borderStrong: "#DDD2BA",
+  border: "#ECECEF",
+  borderStrong: "#DADBE0",
   text: "#1E1A12",
-  textMuted: "#6E6657",
-  textFaint: "#A39B8A",
+  textMuted: "#6B6B73",
+  textFaint: "#A0A0A8",
   textOnPrimary: "#FFFFFF",
   textOnBrand: "#FFFFFF",
   primary: "#9A7118",
@@ -318,15 +318,15 @@ export const businessLightColors: ThemeColors = {
   brand: "#8A6410",
   brandSoft: "rgba(138,100,16,0.09)",
   brandDeep: "#9A7118",
-  neutral: "#6E6657",
-  neutralSoft: "#F6F1E6",
+  neutral: "#6B6B73",
+  neutralSoft: "#F5F5F7",
   info: "#9A7118",
   infoSoft: "rgba(154,113,24,0.10)",
-  skeleton: "#F1EBDD",
-  skeletonHighlight: "#F9F5EC",
+  skeleton: "#F0F0F2",
+  skeletonHighlight: "#F8F8FA",
   overlay: "rgba(30,26,18,0.5)",
-  tabBar: "#FCFAF6",
-  chartGrid: "#EEE8DA",
+  tabBar: "#FFFFFF",
+  chartGrid: "#ECECEF",
   cta: "#D9AE4A",
   ctaText: "#1E1A12",
   ctaFrom: "#E9C56C",

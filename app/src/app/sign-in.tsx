@@ -7,12 +7,14 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text
 import { Button, Card, Screen, Text } from "@/components/ui";
 import { PageHeader } from "@/features/shell/components/PageHeader";
 import { authErrorMessage, useAuth } from "@/lib/auth/store";
+import { useT } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
 type Mode = "signin" | "signup" | "reset";
 
 export default function SignInScreen() {
   const { colors, spacing, radius, fonts } = useTheme();
+  const t = useT();
   const params = useLocalSearchParams<{ link?: string; mode?: string }>();
   const linking = params.link === "1";
   const [mode, setMode] = useState<Mode>(params.mode === "signup" || linking ? "signup" : "signin");
@@ -45,7 +47,7 @@ export default function SignInScreen() {
         router.replace("/");
       }
     } catch (e) {
-      setError(authErrorMessage(e));
+      setError(authErrorMessage(e, t));
     } finally {
       setBusy(false);
     }
@@ -56,24 +58,24 @@ export default function SignInScreen() {
   if (sent) {
     return (
       <Screen>
-        <PageHeader title={sent === "confirm" ? "Check your inbox" : "Reset link sent"} />
+        <PageHeader title={sent === "confirm" ? t("shell.signIn.checkInbox") : t("shell.signIn.resetSent")} />
         <View style={{ paddingHorizontal: spacing.lg, gap: 14 }}>
           <Ionicons name="mail-unread-outline" size={40} color={colors.brand} />
-          <Text variant="h2">{sent === "confirm" ? `We emailed ${email.trim()}` : `We emailed a reset link to ${email.trim()}`}</Text>
+          <Text variant="h2">{sent === "confirm" ? t("shell.signIn.emailed", { email: email.trim() }) : t("shell.signIn.emailedReset", { email: email.trim() })}</Text>
           <Text variant="body" color="textMuted">
             {sent === "confirm"
-              ? "Open the link in that email on this phone to confirm your account. It opens straight back into the app."
-              : "Open the link on this phone to choose a new password."}
+              ? t("shell.signIn.confirmHelp")
+              : t("shell.signIn.resetHelp")}
           </Text>
-          <Button title="Back to sign in" variant="secondary" onPress={() => { setSent(null); setMode("signin"); }} />
-          {linking ? <Button title="Continue as guest for now" variant="ghost" onPress={() => router.replace("/")} /> : null}
+          <Button title={t("shell.signIn.backToSignIn")} variant="secondary" onPress={() => { setSent(null); setMode("signin"); }} />
+          {linking ? <Button title={t("shell.signIn.guestForNow")} variant="ghost" onPress={() => router.replace("/")} /> : null}
         </View>
       </Screen>
     );
   }
 
-  const title = mode === "reset" ? "Reset password" : mode === "signup" ? (linking ? "Create your account" : "Create account") : "Sign in";
-  const subtitle = linking ? "Your watchlist, PANs and settings stay exactly as they are." : mode === "signup" ? "Your watchlist and alerts follow you to any phone." : "Welcome back.";
+  const title = mode === "reset" ? t("shell.signIn.resetTitle") : mode === "signup" ? (linking ? t("shell.signIn.createYourAccount") : t("shell.signIn.createAccount")) : t("shell.signIn.signIn");
+  const subtitle = linking ? t("shell.signIn.linkSub") : mode === "signup" ? t("shell.signIn.signupSub") : t("shell.signIn.welcomeBack");
 
   return (
     <Screen>
@@ -84,25 +86,25 @@ export default function SignInScreen() {
             {mode === "signup" ? (
               <View style={{ gap: 6 }}>
                 <Text variant="caption" color="textMuted">
-                  Your name
+                  {t("shell.signIn.yourName")}
                 </Text>
-                <TextInput value={name} onChangeText={setName} placeholder="Full name" placeholderTextColor={colors.textFaint} autoCapitalize="words" autoComplete="name" style={inputStyle} />
+                <TextInput value={name} onChangeText={setName} placeholder={t("shell.signIn.fullName")} placeholderTextColor={colors.textFaint} autoCapitalize="words" autoComplete="name" style={inputStyle} />
               </View>
             ) : null}
             <View style={{ gap: 6 }}>
               <Text variant="caption" color="textMuted">
-                Email
+                {t("shell.signIn.email")}
               </Text>
               <TextInput value={email} onChangeText={setEmail} placeholder="you@example.com" placeholderTextColor={colors.textFaint} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" textContentType="emailAddress" style={inputStyle} />
             </View>
             {mode !== "reset" ? (
               <View style={{ gap: 6 }}>
                 <Text variant="caption" color="textMuted">
-                  Password {mode === "signup" ? "(8+ characters)" : ""}
+                  {mode === "signup" ? t("shell.signIn.passwordNew") : t("shell.signIn.password")}
                 </Text>
                 <View>
                   <TextInput value={password} onChangeText={setPassword} placeholder="••••••••" placeholderTextColor={colors.textFaint} secureTextEntry={!showPw} autoCapitalize="none" autoComplete={mode === "signup" ? "new-password" : "current-password"} textContentType={mode === "signup" ? "newPassword" : "password"} style={[inputStyle, { paddingRight: 44 }]} onSubmitEditing={submit} />
-                  <Pressable onPress={() => setShowPw((v) => !v)} hitSlop={8} style={styles.eye} accessibilityRole="button" accessibilityLabel={showPw ? "Hide password" : "Show password"}>
+                  <Pressable onPress={() => setShowPw((v) => !v)} hitSlop={8} style={styles.eye} accessibilityRole="button" accessibilityLabel={showPw ? t("shell.signIn.hidePw") : t("shell.signIn.showPw")}>
                     <Ionicons name={showPw ? "eye-off-outline" : "eye-outline"} size={18} color={colors.textMuted} />
                   </Pressable>
                 </View>
@@ -113,11 +115,11 @@ export default function SignInScreen() {
                 {error}
               </Text>
             ) : null}
-            <Button title={mode === "reset" ? "Send reset link" : mode === "signup" ? "Create account" : "Sign in"} size="lg" fullWidth loading={busy} disabled={!valid} onPress={submit} />
+            <Button title={mode === "reset" ? t("shell.signIn.sendReset") : mode === "signup" ? t("shell.signIn.createAccount") : t("shell.signIn.signIn")} size="lg" fullWidth loading={busy} disabled={!valid} onPress={submit} />
             {mode === "signin" ? (
               <Pressable onPress={() => setMode("reset")} hitSlop={6} style={{ alignSelf: "flex-start" }}>
                 <Text variant="label" color="brand">
-                  Forgot password?
+                  {t("shell.signIn.forgot")}
                 </Text>
               </Pressable>
             ) : null}
@@ -126,11 +128,11 @@ export default function SignInScreen() {
           {!linking ? (
             <View style={styles.switchRow}>
               <Text variant="bodySm" color="textMuted">
-                {mode === "signin" ? "New here?" : "Already have an account?"}
+                {mode === "signin" ? t("shell.signIn.newHere") : t("shell.signIn.haveAccount")}
               </Text>
               <Pressable onPress={() => { setMode(mode === "signin" ? "signup" : "signin"); setError(null); }} hitSlop={6}>
                 <Text variant="label" color="brand">
-                  {mode === "signin" ? "Create account" : "Sign in"}
+                  {mode === "signin" ? t("shell.signIn.createAccount") : t("shell.signIn.signIn")}
                 </Text>
               </Pressable>
             </View>

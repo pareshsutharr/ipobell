@@ -7,9 +7,10 @@ import { StyleSheet, View } from "react-native";
 import { Button, Card, PressableScale, Text } from "@/components/ui";
 import { Field, TextField } from "@/features/business/components/Fields";
 import { leadTool } from "@/features/business/leadTool";
-import { LeadError, normalizePhone, useSavedContact, useSubmitLead, validateContact, type LeadSource } from "@/features/business/leads";
+import { contactProblem, LeadError, normalizePhone, useSavedContact, useSubmitLead, type LeadSource } from "@/features/business/leads";
 import { env } from "@/lib/env";
 import { openExternal, track, type ToolName } from "@/lib/analytics";
+import { useLanguage, useT } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
 interface Props {
@@ -27,8 +28,10 @@ interface Props {
   tool?: ToolName;
 }
 
-export function LeadForm({ source, title = "Talk to our IPO team", subtitle = "Share your details and a Be IPO Ready advisor will call you back within one working day.", cta = "Request a call back", payload, message, readinessScore, showMessage, onSent, tool }: Props) {
+export function LeadForm({ source, title, subtitle, cta, payload, message, readinessScore, showMessage, onSent, tool }: Props) {
   const { colors, spacing, radius } = useTheme();
+  const t = useT();
+  const english = useLanguage((s) => s.lang) === "en";
   const [contact, saveContact] = useSavedContact();
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -41,9 +44,9 @@ export function LeadForm({ source, title = "Talk to our IPO team", subtitle = "S
   };
 
   const onSend = async () => {
-    const v = validateContact(contact);
-    if (v) {
-      setError(v);
+    const problem = contactProblem(contact);
+    if (problem) {
+      setError(t(`businessTools.lead.err.${problem}`));
       return;
     }
     try {
@@ -58,7 +61,8 @@ export function LeadForm({ source, title = "Talk to our IPO team", subtitle = "S
       track("lead_submit", { source, tool: leadTool(source, tool), has_phone: Boolean(contact.phone.trim()), has_email: Boolean(contact.email.trim()), has_company: Boolean(contact.company.trim()), readiness_score: readinessScore ?? null });
       onSent?.(id);
     } catch (e) {
-      setError(e instanceof LeadError ? e.message : "Couldn't send right now. Please try again or call us.");
+      // In English the server's own wording is shown, as before; in another language the app's translation of it.
+      setError(e instanceof LeadError ? (english ? e.message : t(`businessTools.lead.err.${e.code}`)) : t("businessTools.lead.err.failed"));
     }
   };
 
@@ -70,14 +74,14 @@ export function LeadForm({ source, title = "Talk to our IPO team", subtitle = "S
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
           <Ionicons name="checkmark-circle" size={26} color={colors.gain} />
           <Text variant="h3" style={{ flex: 1 }}>
-            Sent to our team
+            {t("businessTools.lead.sent")}
           </Text>
         </View>
         <Text variant="bodySm" color="textMuted">
-          Thanks {contact.name.trim().split(" ")[0]}. An advisor will reach you on {contact.phone.trim() || contact.email.trim()}. Prefer to talk now?
+          {t("businessTools.lead.sentBody", { name: contact.name.trim().split(" ")[0], contact: contact.phone.trim() || contact.email.trim() })}
         </Text>
         <View style={{ flexDirection: "row", gap: 8, marginTop: 4 }}>
-          <Button title="Call" icon="call-outline" variant="dark" size="sm" onPress={() => open(env.links.support, "Call")} />
+          <Button title={t("businessTools.lead.call")} icon="call-outline" variant="dark" size="sm" onPress={() => open(env.links.support, "Call")} />
           <Button title="WhatsApp" icon="logo-whatsapp" variant="secondary" size="sm" onPress={() => open(env.links.whatsapp, "WhatsApp")} />
         </View>
       </Card>
@@ -87,28 +91,28 @@ export function LeadForm({ source, title = "Talk to our IPO team", subtitle = "S
   return (
     <Card style={{ gap: spacing.md }}>
       <View>
-        <Text variant="h3">{title}</Text>
+        <Text variant="h3">{title ?? t("businessTools.lead.title")}</Text>
         <Text variant="bodySm" color="textMuted" style={{ marginTop: 4 }}>
-          {subtitle}
+          {subtitle ?? t("businessTools.lead.subtitle")}
         </Text>
       </View>
-      <Field label="Your name" required>
-        <TextField value={contact.name} onChangeText={set("name")} placeholder="Full name" autoCapitalize="words" autoComplete="name" maxLength={80} />
+      <Field label={t("businessTools.lead.name")} required>
+        <TextField value={contact.name} onChangeText={set("name")} placeholder={t("businessTools.lead.namePh")} autoCapitalize="words" autoComplete="name" maxLength={80} />
       </Field>
-      <Field label="Company">
-        <TextField value={contact.company} onChangeText={set("company")} placeholder="Company name (optional)" autoCapitalize="words" autoComplete="organization" maxLength={120} />
+      <Field label={t("businessTools.lead.company")}>
+        <TextField value={contact.company} onChangeText={set("company")} placeholder={t("businessTools.lead.companyPh")} autoCapitalize="words" autoComplete="organization" maxLength={120} />
       </Field>
       <View style={{ flexDirection: "row", gap: 10 }}>
-        <Field label="Mobile" style={{ flex: 1 }}>
+        <Field label={t("businessTools.lead.mobile")} style={{ flex: 1 }}>
           <TextField value={contact.phone} onChangeText={set("phone")} placeholder="98765 43210" keyboardType="phone-pad" autoComplete="tel" maxLength={16} />
         </Field>
-        <Field label="Email" style={{ flex: 1.2 }}>
+        <Field label={t("businessTools.lead.email")} style={{ flex: 1.2 }}>
           <TextField value={contact.email} onChangeText={set("email")} placeholder="you@company.com" keyboardType="email-address" autoCapitalize="none" autoComplete="email" maxLength={120} />
         </Field>
       </View>
       {showMessage ? (
-        <Field label="Anything we should know?">
-          <TextField value={note} onChangeText={setNote} placeholder="Sector, turnover, timeline, questions…" multiline maxLength={1000} />
+        <Field label={t("businessTools.lead.message")}>
+          <TextField value={note} onChangeText={setNote} placeholder={t("businessTools.lead.messagePh")} multiline maxLength={1000} />
         </Field>
       ) : null}
       {error ? (
@@ -116,10 +120,10 @@ export function LeadForm({ source, title = "Talk to our IPO team", subtitle = "S
           {error}
         </Text>
       ) : null}
-      <Button title={cta} iconRight="arrow-forward" variant="dark" size="lg" fullWidth loading={submit.isPending} onPress={() => void onSend()} />
+      <Button title={cta ?? t("businessTools.lead.cta")} iconRight="arrow-forward" variant="dark" size="lg" fullWidth loading={submit.isPending} onPress={() => void onSend()} />
       <View style={[styles.alt, { borderTopColor: colors.border }]}>
         <Text variant="caption" color="textFaint" style={{ flex: 1 }}>
-          Or reach us directly
+          {t("businessTools.lead.direct")}
         </Text>
         <PressableScale onPress={() => open(env.links.support)} accessibilityRole="link" style={[styles.altBtn, { borderRadius: radius.sm }]}>
           <Ionicons name="call-outline" size={14} color={colors.brand} />
@@ -135,7 +139,7 @@ export function LeadForm({ source, title = "Talk to our IPO team", subtitle = "S
         </PressableScale>
       </View>
       <Text variant="caption" color="textFaint">
-        Your details are used only to discuss your company&apos;s listing readiness. No spam.
+        {t("businessTools.lead.privacy")}
       </Text>
     </Card>
   );

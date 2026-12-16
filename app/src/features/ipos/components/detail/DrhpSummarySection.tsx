@@ -12,15 +12,17 @@ import { DOC_TITLE, documentUrl, referenceDocument, sortDocuments, splitPageRefs
 import type { Ipo } from "@/features/ipos/types";
 import { openExternal, track } from "@/lib/analytics";
 import { env } from "@/lib/env";
+import { useT } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
 /** A paragraph whose "(p. 87)" references open the document at that page. */
 function Paragraph({ text, doc, muted }: { text: string; doc: UploadedDocument | null; muted?: boolean }) {
+  const t = useT();
   return (
     <Text variant="bodySm" color={muted ? "textMuted" : "text"} style={{ lineHeight: 21 }}>
       {splitPageRefs(text).map((part, i) =>
         part.kind === "page" && doc ? (
-          <Text key={i} variant="bodySm" color="brand" onPress={() => openExternal(documentUrl(env.supabaseUrl, doc, part.page), `Offer document page ${part.page}`)} accessibilityRole="link" accessibilityLabel={`Open the document at page ${part.page}`}>
+          <Text key={i} variant="bodySm" color="brand" onPress={() => openExternal(documentUrl(env.supabaseUrl, doc, part.page), `Offer document page ${part.page}`)} accessibilityRole="link" accessibilityLabel={t("ipoDetail.openPage", { page: part.page })}>
             {part.text}
           </Text>
         ) : (
@@ -32,18 +34,19 @@ function Paragraph({ text, doc, muted }: { text: string; doc: UploadedDocument |
 }
 
 function PageLink({ page, doc }: { page: number | null; doc: UploadedDocument | null }) {
+  const t = useT();
   if (!page) return null;
   if (!doc) {
     return (
       <Text variant="caption" color="textFaint" numeric>
-        p. {page}
+        {t("ipoDetail.pageShort", { page })}
       </Text>
     );
   }
   return (
-    <Pressable onPress={() => openExternal(documentUrl(env.supabaseUrl, doc, page), `Offer document page ${page}`)} hitSlop={8} accessibilityRole="link" accessibilityLabel={`Open the document at page ${page}`}>
+    <Pressable onPress={() => openExternal(documentUrl(env.supabaseUrl, doc, page), `Offer document page ${page}`)} hitSlop={8} accessibilityRole="link" accessibilityLabel={t("ipoDetail.openPage", { page })}>
       <Text variant="caption" color="brand" numeric>
-        p. {page}
+        {t("ipoDetail.pageShort", { page })}
       </Text>
     </Pressable>
   );
@@ -51,17 +54,18 @@ function PageLink({ page, doc }: { page: number | null; doc: UploadedDocument | 
 
 export function DrhpSummarySection({ ipo }: { ipo: Ipo }) {
   const { colors } = useTheme();
+  const t = useT();
   const summary = useDrhpSummary(ipo.id).data ?? null;
   const documents = sortDocuments(useUploadedDocuments(ipo.id).data ?? []);
   const [expanded, setExpanded] = useState(false);
   if (!summary && documents.length === 0) return null;
 
   const ref = referenceDocument(summary, documents);
-  const sourceName = ref ? (ref.docType === "drhp" ? "DRHP" : ref.docType === "rhp" ? "RHP" : "prospectus") : "offer document";
+  const sourceName = ref ? (ref.docType === "drhp" ? "DRHP" : ref.docType === "rhp" ? "RHP" : t("ipoDetail.drhp.prospectus")) : t("ipoDetail.drhp.offerDocument");
   const longBlocks = summaryBlocks(summary?.longText);
 
   return (
-    <Section title={summary ? `What the ${sourceName} says` : "Offer documents"} subtitle={summary ? "Summary by the Be IPO Ready team" : undefined}>
+    <Section title={summary ? t("ipoDetail.drhp.says", { source: sourceName }) : t("ipoDetail.drhp.offerDocs")} subtitle={summary ? t("ipoDetail.drhp.by") : undefined}>
       {summary ? (
         <View style={{ gap: 10 }}>
           {summaryBlocks(summary.shortText).map((b, i) =>
@@ -76,7 +80,7 @@ export function DrhpSummarySection({ ipo }: { ipo: Ipo }) {
 
           {summary.useOfFunds.length ? (
             <View style={{ marginTop: 6 }}>
-              <Text variant="title">Where the money goes</Text>
+              <Text variant="title">{t("ipoDetail.drhp.money")}</Text>
               <View style={[styles.list, { borderTopColor: colors.border }]}>
                 {summary.useOfFunds.map((f, i) => (
                   <View key={i} style={[styles.row, { borderBottomColor: colors.border }]}>
@@ -97,7 +101,7 @@ export function DrhpSummarySection({ ipo }: { ipo: Ipo }) {
 
           {summary.risks.length ? (
             <View style={{ marginTop: 6 }}>
-              <Text variant="title">Risks the document states</Text>
+              <Text variant="title">{t("ipoDetail.drhp.risks")}</Text>
               <View style={{ gap: 10, marginTop: 8 }}>
                 {summary.risks.map((r, i) => (
                   <View key={i} style={styles.risk}>
@@ -134,7 +138,7 @@ export function DrhpSummarySection({ ipo }: { ipo: Ipo }) {
                 style={styles.more}
               >
                 <Text variant="label" color="brand">
-                  {expanded ? "Show less" : "Read the full summary"}
+                  {expanded ? t("ipoDetail.showLess") : t("ipoDetail.drhp.full")}
                 </Text>
                 <Ionicons name={expanded ? "chevron-up" : "chevron-down"} size={14} color={colors.brand} />
               </Pressable>
@@ -149,9 +153,9 @@ export function DrhpSummarySection({ ipo }: { ipo: Ipo }) {
             <PressableScale key={d.id} onPress={() => openExternal(documentUrl(env.supabaseUrl, d), DOC_TITLE[d.docType])} accessibilityRole="link" style={[styles.doc, { borderTopColor: colors.border }, i === 0 && summary ? { borderTopWidth: StyleSheet.hairlineWidth } : null, i > 0 ? { borderTopWidth: StyleSheet.hairlineWidth } : null]}>
               <Ionicons name="document-text-outline" size={18} color={colors.textMuted} />
               <View style={{ flex: 1 }}>
-                <Text variant="bodySm">{DOC_TITLE[d.docType]}</Text>
+                <Text variant="bodySm">{t(`ipoDetail.docs.${d.docType}`)}</Text>
                 <Text variant="caption" color="textFaint">
-                  {d.pageCount ? `PDF · ${d.pageCount} pages` : "PDF"}
+                  {d.pageCount ? t("ipoDetail.drhp.pdfPages", { n: d.pageCount }) : "PDF"}
                 </Text>
               </View>
               <Ionicons name="open-outline" size={15} color={colors.textFaint} />
@@ -161,12 +165,12 @@ export function DrhpSummarySection({ ipo }: { ipo: Ipo }) {
       ) : null}
 
       {documents.length ? (
-        <PressableScale onPress={() => router.push({ pathname: "/ask-drhp", params: { slug: ipo.slug } })} accessibilityRole="button" accessibilityLabel="Ask a question about the offer document" style={[styles.ask, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
+        <PressableScale onPress={() => router.push({ pathname: "/ask-drhp", params: { slug: ipo.slug } })} accessibilityRole="button" accessibilityLabel={t("ipoDetail.drhp.askA11y")} style={[styles.ask, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
           <Ionicons name="chatbubble-ellipses-outline" size={18} color={colors.brand} />
           <View style={{ flex: 1 }}>
-            <Text variant="title">Ask the document a question</Text>
+            <Text variant="title">{t("ipoDetail.drhp.ask")}</Text>
             <Text variant="caption" color="textMuted">
-              Answers come from the {sourceName}, with page numbers
+              {t("ipoDetail.drhp.askSub", { source: sourceName })}
             </Text>
           </View>
           <Ionicons name="chevron-forward" size={16} color={colors.textFaint} />
@@ -175,7 +179,7 @@ export function DrhpSummarySection({ ipo }: { ipo: Ipo }) {
 
       {summary ? (
         <Text variant="caption" color="textFaint" style={{ marginTop: 12, lineHeight: 17 }}>
-          {`A summary written by our team from the company's ${sourceName}${ref ? "; tap a page number to check it in the document" : ""}. It describes the document and is not advice. Read the offer document before you decide.`}
+          {t(ref ? "ipoDetail.drhp.noteRef" : "ipoDetail.drhp.note", { source: sourceName })}
         </Text>
       ) : null}
     </Section>

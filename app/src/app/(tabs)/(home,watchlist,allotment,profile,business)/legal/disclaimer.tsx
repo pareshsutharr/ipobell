@@ -2,11 +2,16 @@ import React from "react";
 
 import { TextPage } from "@/features/shell/components/TextPage";
 import { env } from "@/lib/env";
+import { useLanguage, useT } from "@/lib/i18n";
 
+// The disclaimer itself stays in English: only the title and a line saying the English text applies are translated.
 export default function DisclaimerScreen() {
+  const t = useT();
+  const english = useLanguage((s) => s.lang) === "en";
   return (
     <TextPage
-      title="Disclaimer"
+      title={t("shell.legal.disclaimerTitle")}
+      notice={english ? undefined : t("shell.legal.englishOnly")}
       subtitle="Please read before relying on any data"
       blocks={[
         {

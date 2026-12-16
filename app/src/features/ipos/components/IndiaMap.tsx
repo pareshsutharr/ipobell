@@ -6,6 +6,7 @@ import Svg, { Circle, G, Path, Text as SvgText } from "react-native-svg";
 
 import { drawOrder, labelFor, MAP_HEIGHT, MAP_WIDTH, mapHeightFor, shadeLevel, touchRadius } from "@/features/ipos/indiaMap";
 import type { MapState } from "@/features/ipos/indiaMapData";
+import { useT } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
 interface Props {
@@ -19,6 +20,8 @@ const FONT = 8.5;
 
 export function IndiaMap({ width, counts, onPress }: Props) {
   const { colors, mode } = useTheme();
+  const t = useT();
+  const spoken = (name: string, n: number) => t(n === 1 ? "ipoList.map.stateOne" : "ipoList.map.stateMany", { name, n });
   const dark = mode === "dark";
   const states = useMemo(() => drawOrder(), []);
   const max = Math.max(0, ...Object.values(counts));
@@ -29,11 +32,11 @@ export function IndiaMap({ width, counts, onPress }: Props) {
   const perPoint = MAP_WIDTH / width;
 
   return (
-    <View style={{ width, height: mapHeightFor(width) }} accessibilityLabel="Map of India. Tap a state to see its IPOs.">
+    <View style={{ width, height: mapHeightFor(width) }} accessibilityLabel={t("ipoList.map.label")}>
       <Svg width={width} height={mapHeightFor(width)} viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`}>
         {states.map((s) => {
           const n = counts[s.name] ?? 0;
-          return <Path key={s.name} d={s.d} fill={fills[shadeLevel(n, max)]} stroke={border} strokeWidth={1.1 * perPoint} strokeLinejoin="round" onPress={() => onPress(s)} accessibilityLabel={`${s.name}, ${n} ${n === 1 ? "IPO" : "IPOs"}`} />;
+          return <Path key={s.name} d={s.d} fill={fills[shadeLevel(n, max)]} stroke={border} strokeWidth={1.1 * perPoint} strokeLinejoin="round" onPress={() => onPress(s)} accessibilityLabel={spoken(s.name, n)} />;
         })}
         {/* names, never in the way of a tap */}
         <G pointerEvents="none">
@@ -59,7 +62,7 @@ export function IndiaMap({ width, counts, onPress }: Props) {
             <G key={`${s.name}-touch`}>
               {/* a state that already carries its name or code needs no dot */}
               {labelFor(s, width, FONT).kind === "none" ? <Circle cx={s.x} cy={s.y} r={2.4 * perPoint} fill={n > 0 ? fills[4] : colors.textFaint} stroke={border} strokeWidth={0.8 * perPoint} pointerEvents="none" /> : null}
-              <Circle cx={s.x} cy={s.y} r={r} fill="transparent" onPress={() => onPress(s)} accessibilityLabel={`${s.name}, ${n} ${n === 1 ? "IPO" : "IPOs"}`} />
+              <Circle cx={s.x} cy={s.y} r={r} fill="transparent" onPress={() => onPress(s)} accessibilityLabel={spoken(s.name, n)} />
             </G>
           );
         })}

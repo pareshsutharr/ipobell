@@ -8,15 +8,17 @@ import { PressableScale, Text } from "@/components/ui";
 import { cleanAnswers, progress } from "@/features/onboarding/questions";
 import { useOnboardingStatus } from "@/features/onboarding/useOnboarding";
 import { useProfile, useUserId } from "@/lib/auth/hooks";
+import { useT } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
 export function BusinessProfilePrompt() {
   const { colors, radius } = useTheme();
+  const t = useT();
   const userId = useUserId();
   const profile = useProfile();
   const [tick, setTick] = useState(0);
   // read again when coming back from the questions
-  useFocusEffect(useCallback(() => setTick((t) => t + 1), []));
+  useFocusEffect(useCallback(() => setTick((n) => n + 1), []));
   const local = useOnboardingStatus(userId, "business", tick);
   if (!local.loaded) return null;
 
@@ -31,16 +33,16 @@ export function BusinessProfilePrompt() {
     <PressableScale
       onPress={() => router.push({ pathname: "/onboarding", params: { role: "business", edit: "1" } })}
       accessibilityRole="button"
-      accessibilityLabel={`Tell us about your company. ${answered} of ${total} answered.`}
+      accessibilityLabel={t("shell.onb.promptA11y", { answered, total })}
       style={[styles.card, { borderRadius: radius.md, borderColor: colors.border, backgroundColor: colors.surface }]}
     >
       <View style={[styles.icon, { backgroundColor: colors.primarySoft, borderRadius: radius.sm }]}>
         <Ionicons name="create-outline" size={20} color={colors.primary} />
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text variant="title">Tell us about your company</Text>
+        <Text variant="title">{t("shell.onb.step.company.title")}</Text>
         <Text variant="caption" color="textMuted" style={{ marginTop: 2 }}>
-          {answered === 0 ? "Five quick questions, about a minute. The tools then start with your details." : `${answered} of ${total} answered. Finish to get results that fit your company.`}
+          {answered === 0 ? t("shell.onb.promptStart") : t("shell.onb.promptProgress", { answered, total })}
         </Text>
         <View style={[styles.track, { backgroundColor: colors.surfaceAlt }]}>
           <View style={[styles.fill, { backgroundColor: colors.primary, width: `${Math.max(6, (answered / total) * 100)}%` }]} />

@@ -9,8 +9,9 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect } from "expo-router";
 import React, { useCallback, useMemo, useState } from "react";
 
-import { scoreReadiness, type ReadinessAnswers, type ReadinessResult } from "@/features/business/tools";
+import { readinessBandText, scoreReadiness, type ReadinessAnswers, type ReadinessResult } from "@/features/business/tools";
 import { BannerCarousel, type BannerSlide } from "@/features/shell/components/BannerCarousel";
+import { useT, type TranslationKey } from "@/lib/i18n";
 
 const READINESS_KEY = "ipobell.business.readiness.v1";
 
@@ -47,13 +48,25 @@ export const BUSINESS_SLIDES: BannerSlide[] = [
 ];
 
 export function BusinessBanner() {
+  const t = useT();
   const r = useSavedReadiness();
   // once the readiness check is started, its slide shows where the person stands
   const slides = useMemo(() => {
-    if (!r) return BUSINESS_SLIDES;
+    const words = (key: string): Pick<BannerSlide, "title" | "body" | "button"> => ({
+      title: t(`businessTools.banner.${key}.title` as TranslationKey),
+      body: t(`businessTools.banner.${key}.body` as TranslationKey),
+      button: t(`businessTools.banner.${key}.button` as TranslationKey),
+    });
+    const all = BUSINESS_SLIDES.map((s) => ({ ...s, ...words(s.key) }));
+    if (!r) return all;
     const done = r.answered === r.total;
-    const mine: BannerSlide = { ...BUSINESS_SLIDES[0], title: done ? `IPO readiness: ${r.band.title}` : "Finish your readiness check", body: done ? `You scored ${r.percent}%. See the full report` : `${r.answered} of ${r.total} answered`, button: done ? "See report" : "Continue" };
-    return [mine, ...BUSINESS_SLIDES.slice(1)];
-  }, [r]);
+    const mine: BannerSlide = {
+      ...all[0],
+      title: done ? t("businessTools.banner.done", { band: readinessBandText(t, r.band, "title") }) : t("businessTools.banner.finish"),
+      body: done ? t("businessTools.banner.scored", { pct: r.percent }) : t("businessTools.banner.answered", { n: r.answered, total: r.total }),
+      button: done ? t("businessTools.banner.seeReport") : t("businessTools.banner.continue"),
+    };
+    return [mine, ...all.slice(1)];
+  }, [r, t]);
   return <BannerCarousel slides={slides} name="business" />;
 }

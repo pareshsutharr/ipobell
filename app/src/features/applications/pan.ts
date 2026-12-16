@@ -1,4 +1,6 @@
 // PAN (Permanent Account Number) helpers — pure, unit-tested.
+import { englishT } from "@/features/applications/family";
+import type { Translate } from "@/lib/i18n";
 
 export const PAN_REGEX = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
 
@@ -19,19 +21,20 @@ export function maskPan(panOrLast4: string | null | undefined): string {
 }
 
 /** Progressive hint while typing: which character class is expected next. */
-export function panInputHint(input: string): string | null {
+export function panInputHint(input: string, t: Translate = englishT): string | null {
   const s = normalizePan(input);
   if (s.length === 0) return null;
-  if (s.length >= 10) return isValidPan(s) ? null : "PAN must be 5 letters, 4 digits, 1 letter";
+  if (s.length >= 10) return isValidPan(s) ? null : t("allotment.pan.format");
   const i = s.length;
   const expected = i < 5 || i === 9 ? "letter" : "digit";
   const got = s[i - 1];
   const prevOk = i < 5 ? /^[A-Z]+$/.test(s) : i <= 9 ? /^[A-Z]{5}[0-9]*$/.test(s) : true;
-  if (!prevOk) return "PAN must be 5 letters, 4 digits, 1 letter";
+  if (!prevOk) return t("allotment.pan.format");
   void got;
-  return `${10 - i} more (${expected}s next)`;
+  return expected === "letter" ? t("allotment.pan.moreLetters", { n: 10 - i }) : t("allotment.pan.moreDigits", { n: 10 - i });
 }
 
-/** Shown above the Save button wherever a PAN is entered. Saving is the user's consent to exactly this. */
+/** Shown above the Save button wherever a PAN is entered. Saving is the user's consent to exactly this.
+ *  Shown on screen as t("allotment.pan.consent"), whose English must stay word for word the same as this. */
 export const PAN_CONSENT_TEXT =
   "By saving, you agree that we store this PAN encrypted on our servers and send it to the IPO's registrar only to check allotment status for IPOs you add. Remove it any time and it is deleted.";

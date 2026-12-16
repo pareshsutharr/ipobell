@@ -9,10 +9,12 @@ import { addToCalendar, shareIpo } from "@/features/ipos/components/detail/helpe
 import type { Ipo } from "@/features/ipos/types";
 import { useIsWatched, useToggleWatchlist, WatchlistLimitError } from "@/features/watchlist/hooks";
 import { track } from "@/lib/analytics";
+import { useT } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
 export function DetailHeader({ ipo, title }: { ipo: Ipo | undefined; title?: string }) {
   const { colors, spacing } = useTheme();
+  const t = useT();
   const watched = useIsWatched(ipo?.id);
   const { toggle } = useToggleWatchlist();
   const badge = countBadge(useCommentCount(ipo?.id).data);
@@ -22,16 +24,16 @@ export function DetailHeader({ ipo, title }: { ipo: Ipo | undefined; title?: str
     track("watchlist", { action: watched ? "remove" : "add", slug: ipo.slug, name: ipo.display_name ?? ipo.name });
     toggle(ipo.id, watched).catch((e) => {
       if (e instanceof WatchlistLimitError) {
-        Alert.alert("Watchlist full", e.message);
+        Alert.alert(t("ipoDetail.header.watchFull"), e.message);
       } else {
-        Alert.alert("Couldn't update watchlist", e instanceof Error ? e.message : String(e));
+        Alert.alert(t("ipoDetail.header.watchError"), e instanceof Error ? e.message : String(e));
       }
     });
   };
 
   return (
     <View style={[styles.bar, { paddingHorizontal: spacing.xs, borderBottomColor: colors.border }]}>
-      <IconButton icon="arrow-back" accessibilityLabel="Go back" onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} />
+      <IconButton icon="arrow-back" accessibilityLabel={t("ipoDetail.goBack")} onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} />
       <Text variant="title" numberOfLines={1} style={styles.title}>
         {title ?? ""}
       </Text>
@@ -39,7 +41,7 @@ export function DetailHeader({ ipo, title }: { ipo: Ipo | undefined; title?: str
         <View>
           <IconButton
             icon="chatbubble-ellipses-outline"
-            accessibilityLabel={badge ? `Comments, ${badge}` : "Comments"}
+            accessibilityLabel={badge ? t("ipoDetail.header.commentsCount", { n: badge }) : t("ipoDetail.header.comments")}
             onPress={() => ipo && router.push({ pathname: "/comments/[slug]", params: { slug: ipo.slug } })}
           />
           {badge ? (
@@ -50,13 +52,13 @@ export function DetailHeader({ ipo, title }: { ipo: Ipo | undefined; title?: str
             </View>
           ) : null}
         </View>
-        <IconButton icon="calendar-outline" accessibilityLabel="Add to calendar" onPress={() => ipo && addToCalendar(ipo)} />
-        <IconButton icon="share-social-outline" accessibilityLabel="Share" onPress={() => ipo && shareIpo(ipo)} />
+        <IconButton icon="calendar-outline" accessibilityLabel={t("ipoDetail.header.calendar")} onPress={() => ipo && addToCalendar(ipo, t)} />
+        <IconButton icon="share-social-outline" accessibilityLabel={t("ipoDetail.share")} onPress={() => ipo && shareIpo(ipo, t)} />
         <IconButton
           icon={watched ? "bookmark" : "bookmark-outline"}
           active={watched}
           color={watched ? colors.primary : undefined}
-          accessibilityLabel={watched ? "Remove from watchlist" : "Add to watchlist"}
+          accessibilityLabel={watched ? t("card.removeWatch") : t("card.addWatch")}
           onPress={onStar}
         />
       </View>

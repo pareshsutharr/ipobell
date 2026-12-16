@@ -13,9 +13,10 @@ import { Button, Card, PressableScale, Screen, Text } from "@/components/ui";
 import { useBrokerChoice, useSavedBroker } from "@/features/ipos/brokerChoice";
 import { brokerLogo } from "@/features/ipos/brokerLogos";
 import { installedIcon } from "@/features/ipos/brokerOpen";
-import { BROKERS, BROKERS_NOTE, BROKERS_TITLE, monogram, orderBrokers, PREFERRED_LABEL, type Broker } from "@/features/ipos/brokers";
+import { BROKERS, brokersNote, brokersTitle, monogram, orderBrokers, preferredLabel, type Broker } from "@/features/ipos/brokers";
 import { openAndTrack } from "@/features/ipos/useInvestNow";
 import { PageHeader } from "@/features/shell/components/PageHeader";
+import { useT } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
 async function loadIcons(): Promise<Record<string, string>> {
@@ -31,6 +32,7 @@ async function loadIcons(): Promise<Record<string, string>> {
 
 export default function BrokersScreen() {
   const { colors, spacing, radius } = useTheme();
+  const t = useT();
   const params = useLocalSearchParams<{ name?: string; slug?: string }>();
   const ipoName = typeof params.name === "string" && params.name.trim() ? params.name.trim().slice(0, 80) : null;
   const { data: icons } = useQuery({ queryKey: ["broker-icons"], queryFn: loadIcons, staleTime: 5 * 60 * 1000, retry: 0 });
@@ -43,12 +45,12 @@ export default function BrokersScreen() {
     setFailed(null);
     save(b.id); // remembered on this phone, so next time "Invest now" opens it directly
     const how = await openAndTrack(b, typeof params.slug === "string" ? params.slug : undefined);
-    if (how === "failed") setFailed(`${b.name} could not be opened. Please open their app or website yourself.`);
+    if (how === "failed") setFailed(t("shell.brokers.failed", { name: b.name }));
   };
 
   return (
     <Screen>
-      <PageHeader title={BROKERS_TITLE} subtitle={ipoName ? `To apply for ${ipoName}` : "Opens your broker's app or website"} />
+      <PageHeader title={brokersTitle(t)} subtitle={ipoName ? t("shell.brokers.toApply", { name: ipoName }) : t("shell.brokers.subtitle")} />
       <ScrollView contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: 48, gap: spacing.lg }}>
         {failed ? (
           <Card variant="alt">
@@ -61,11 +63,11 @@ export default function BrokersScreen() {
         {saved ? (
           <Card variant="alt">
             <Text variant="caption" color="textMuted">
-              Your broker
+              {t("shell.brokers.yours")}
             </Text>
             <View style={styles.yours}>
               {brokerLogo(saved.id) ? (
-                <Image source={brokerLogo(saved.id)} style={[styles.logo, { borderRadius: radius.md }]} contentFit="cover" accessibilityLabel={`${saved.name} logo`} accessibilityIgnoresInvertColors />
+                <Image source={brokerLogo(saved.id)} style={[styles.logo, { borderRadius: radius.md }]} contentFit="cover" accessibilityLabel={t("shell.brokers.logo", { name: saved.name })} accessibilityIgnoresInvertColors />
               ) : (
                 <View style={[styles.logo, { borderRadius: radius.md, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center" }]}>
                   <Text variant="title" color="textMuted">
@@ -78,20 +80,20 @@ export default function BrokersScreen() {
                   {saved.name}
                 </Text>
                 <Text variant="caption" color="textMuted">
-                  {icons?.[saved.id] ? "Opens the app" : "Opens the website"} · saved on this phone
+                  {icons?.[saved.id] ? t("shell.brokers.opensApp") : t("shell.brokers.opensWebsite")} · {t("shell.brokers.savedHere")}
                 </Text>
               </View>
             </View>
-            <Button title={`Continue with ${saved.name}`} icon="flash" variant="dark" fullWidth onPress={() => void open(saved)} testID="broker-continue" />
-            <PressableScale onPress={forget} accessibilityRole="button" accessibilityLabel="Forget my broker" hitSlop={8} style={{ alignSelf: "center", paddingTop: 10 }}>
+            <Button title={t("shell.brokers.continueWith", { name: saved.name })} icon="flash" variant="dark" fullWidth onPress={() => void open(saved)} testID="broker-continue" />
+            <PressableScale onPress={forget} accessibilityRole="button" accessibilityLabel={t("shell.brokers.forget")} hitSlop={8} style={{ alignSelf: "center", paddingTop: 10 }}>
               <Text variant="caption" color="textMuted" style={{ textDecorationLine: "underline" }}>
-                Forget my broker
+                {t("shell.brokers.forget")}
               </Text>
             </PressableScale>
           </Card>
         ) : null}
         <Text variant="label" color="textMuted">
-          {saved ? "Or pick another broker" : "Pick your broker. We will remember it for next time."}
+          {saved ? t("shell.brokers.pickAnother") : t("shell.brokers.pick")}
         </Text>
         <View style={styles.grid}>
           {orderBrokers(saved?.id).map((b) => {
@@ -101,12 +103,12 @@ export default function BrokersScreen() {
               <View style={styles.how}>
                 <Ionicons name={icon ? "phone-portrait-outline" : "globe-outline"} size={12} color={colors.textFaint} />
                 <Text variant="caption" color="textFaint">
-                  {icon ? "Opens the app" : "Opens the website"}
+                  {icon ? t("shell.brokers.opensApp") : t("shell.brokers.opensWebsite")}
                 </Text>
               </View>
             );
             const logo = brokerLogo(b.id) ? (
-              <Image source={brokerLogo(b.id)} style={[styles.logo, { borderRadius: radius.md }]} contentFit="cover" accessibilityLabel={`${b.name} logo`} accessibilityIgnoresInvertColors />
+              <Image source={brokerLogo(b.id)} style={[styles.logo, { borderRadius: radius.md }]} contentFit="cover" accessibilityLabel={t("shell.brokers.logo", { name: b.name })} accessibilityIgnoresInvertColors />
             ) : (
               <View style={[styles.logo, { borderRadius: radius.md, backgroundColor: colors.surfaceAlt, alignItems: "center", justifyContent: "center" }]}>
                 <Text variant="title" color="textMuted">
@@ -114,7 +116,7 @@ export default function BrokersScreen() {
                 </Text>
               </View>
             );
-            const label = `Open ${b.name}${b.preferred ? `, ${PREFERRED_LABEL.toLowerCase()}` : ""}${mine ? ", your broker" : ""}`;
+            const label = [t("shell.brokers.open", { name: b.name }), b.preferred ? t("shell.brokers.preferredA11y") : null, mine ? t("shell.brokers.yourBrokerA11y") : null].filter(Boolean).join(", ");
             // The preferred broker: one full-width row, logo on the left, name on the right, no border.
             if (b.preferred) {
               return (
@@ -127,7 +129,7 @@ export default function BrokersScreen() {
                     <View style={[styles.badge, { backgroundColor: colors.brandSoft, borderRadius: radius.md }]} testID="broker-preferred">
                       <Ionicons name="star" size={10} color={colors.brand} />
                       <Text variant="caption" style={{ fontSize: 10, lineHeight: 14 }}>
-                        {PREFERRED_LABEL}
+                        {preferredLabel(t)}
                       </Text>
                     </View>
                     {how}
@@ -148,7 +150,7 @@ export default function BrokersScreen() {
           })}
         </View>
         <Text variant="caption" color="textFaint" style={{ lineHeight: 17 }}>
-          {BROKERS_NOTE}
+          {brokersNote(t)}
         </Text>
       </ScrollView>
     </Screen>

@@ -4,12 +4,21 @@ import { StyleSheet, View } from "react-native";
 import { KeyValueRow, Section, Text } from "@/components/ui";
 import type { Ipo } from "@/features/ipos/types";
 import { compactNumber, inr } from "@/lib/format";
+import { useT, type TranslationKey } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
-const SHARE_LABELS: Record<string, string> = { qib: "QIB", nii: "NII", retail: "Retail", employee: "Employee", shareholder: "Shareholder", anchor: "Anchor" };
+const SHARE_LABELS: Record<string, TranslationKey> = {
+  qib: "ipoDetail.lot.offered.qib",
+  nii: "ipoDetail.lot.offered.nii",
+  retail: "ipoDetail.lot.offered.retail",
+  employee: "ipoDetail.lot.offered.employee",
+  shareholder: "ipoDetail.lot.offered.shareholder",
+  anchor: "ipoDetail.lot.offered.anchor",
+};
 
 export function LotCalculatorSection({ ipo }: { ipo: Ipo }) {
   const { colors } = useTheme();
+  const t = useT();
   const lots = ipo.lot_calculator ?? [];
   const reservation = ipo.reservation ?? [];
   const shares = Object.entries(ipo.shares_offered ?? {}).filter(([, v]) => v !== null && v !== undefined && v !== "");
@@ -18,19 +27,19 @@ export function LotCalculatorSection({ ipo }: { ipo: Ipo }) {
   return (
     <View>
       {lots.length ? (
-        <Section title="Lot calculator" subtitle={ipo.price_max ? `At cap price ₹${ipo.price_max}` : undefined}>
+        <Section title={t("ipoDetail.lot.title")} subtitle={ipo.price_max ? t("ipoDetail.lot.cap", { price: ipo.price_max }) : undefined}>
           <View style={[styles.row, styles.head, { borderBottomColor: colors.border }]}>
             <Text variant="caption" color="textMuted" style={{ flex: 1.4 }}>
-              Application
+              {t("ipoDetail.lot.application")}
             </Text>
             <Text variant="caption" color="textMuted" style={styles.col} align="right">
-              Lots
+              {t("ipoDetail.lot.lots")}
             </Text>
             <Text variant="caption" color="textMuted" style={styles.col} align="right">
-              Shares
+              {t("ipoDetail.lot.shares")}
             </Text>
             <Text variant="caption" color="textMuted" style={styles.colWide} align="right">
-              Amount
+              {t("ipoDetail.lot.amount")}
             </Text>
           </View>
           {lots.map((t, i) => {
@@ -56,16 +65,16 @@ export function LotCalculatorSection({ ipo }: { ipo: Ipo }) {
       ) : null}
 
       {reservation.length || shares.length ? (
-        <Section title="Reservation">
+        <Section title={t("ipoDetail.lot.reservation")}>
           {reservation.map((r, i) => (
             <KeyValueRow key={r.category + i} label={r.category} value={r.reservation} last={i === reservation.length - 1 && shares.length === 0} />
           ))}
           {shares.map(([k, v], i) => (
-            <KeyValueRow key={k} label={`${SHARE_LABELS[k] ?? k} shares offered`} value={typeof v === "number" ? compactNumber(v) : String(v)} last={i === shares.length - 1} />
+            <KeyValueRow key={k} label={SHARE_LABELS[k] ? t(SHARE_LABELS[k]) : t("ipoDetail.lot.offered.other", { k })} value={typeof v === "number" ? compactNumber(v) : String(v)} last={i === shares.length - 1} />
           ))}
           {ipo.employee_discount ? (
             <Text variant="caption" color="textMuted" style={{ marginTop: 8 }}>
-              Employee discount: {ipo.employee_discount}
+              {t("ipoDetail.lot.empDiscount", { v: ipo.employee_discount })}
             </Text>
           ) : null}
         </Section>

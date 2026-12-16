@@ -1,6 +1,8 @@
 import { Platform } from "react-native";
 
+import type { TranslationKey } from "@/lib/i18n";
 import { Notifications } from "@/lib/notifications/native";
+import { say } from "@/lib/wording";
 
 const { AndroidImportance } = Notifications;
 
@@ -15,13 +17,19 @@ export const CHANNELS = [
   { id: "gmp", name: "Expected Premium alerts", description: "Expected Premium moves on watchlisted IPOs", importance: AndroidImportance.DEFAULT },
 ] as const;
 
+/** Channel names as Android shows them in the phone's settings, in the app's language when the channels are set up. */
+function channelText(id: string, field: "name" | "description", english: string): string {
+  const text = say(`shell.channel.${id}.${field}` as TranslationKey);
+  return text || english;
+}
+
 export async function setupNotificationChannels(accentColor: string) {
   if (Platform.OS !== "android") return;
   await Promise.all(
     CHANNELS.map((c) =>
       Notifications.setNotificationChannelAsync(c.id, {
-        name: c.name,
-        description: c.description,
+        name: channelText(c.id, "name", c.name),
+        description: channelText(c.id, "description", c.description),
         importance: c.importance,
         lightColor: accentColor,
         vibrationPattern: [0, 120, 80, 120],

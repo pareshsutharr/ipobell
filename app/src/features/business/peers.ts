@@ -2,7 +2,9 @@
 // sector (public.sector_peers). Everything here is arithmetic on reported figures: medians, quartiles and
 // simple multiples. Nothing is a valuation opinion, and when there are too few peers the tools say so instead
 // of showing a number.
+import { englishT } from "@/features/business/kpi";
 import type { IssueSizeRules } from "@/features/business/tools";
+import type { Translate } from "@/lib/i18n";
 
 export interface Peer {
   slug: string;
@@ -147,7 +149,7 @@ function position(yours: number | null, s: Spread): Position | null {
 
 const pctOf = (part: number | null, whole: number | null): number | null => (part === null || whole === null || !(whole > 0) ? null : round2((part / whole) * 100));
 
-export function compareCompany(input: CompanyInput, peers: Peer[] | undefined): MetricComparison[] {
+export function compareCompany(input: CompanyInput, peers: Peer[] | undefined, t: Translate = englishT): MetricComparison[] {
   const list = peers ?? [];
   const yoursMargin = pctOf(input.pat, input.revenue);
   const yoursEbitdaMargin = pctOf(input.ebitda, input.revenue);
@@ -158,24 +160,24 @@ export function compareCompany(input: CompanyInput, peers: Peer[] | undefined): 
   const peerDe = list.map((p) => p.debtEquity ?? (p.totalBorrowing !== null && p.netWorth !== null && p.netWorth > 0 ? round2(p.totalBorrowing / p.netWorth) : null));
 
   const rows: MetricComparison[] = [
-    { key: "revenue", label: "Revenue", unit: "cr", yours: input.revenue, peers: spread(list.map((p) => p.revenue)), position: null },
-    { key: "profit", label: "Profit after tax", unit: "cr", yours: input.pat, peers: spread(list.map((p) => p.profit)), position: null },
-    { key: "pat_margin", label: "PAT margin", unit: "pct", yours: yoursMargin, peers: spread(peerMargin), position: null },
+    { key: "revenue", label: t("myBusiness.money.revenue"), unit: "cr", yours: input.revenue, peers: spread(list.map((p) => p.revenue)), position: null },
+    { key: "profit", label: t("myBusiness.peers.pat"), unit: "cr", yours: input.pat, peers: spread(list.map((p) => p.profit)), position: null },
+    { key: "pat_margin", label: t("myBusiness.peers.patMargin"), unit: "pct", yours: yoursMargin, peers: spread(peerMargin), position: null },
     // Peers' EBITDA is not in the data, so this row shows the company's own figure only.
-    { key: "ebitda_margin", label: "EBITDA margin", unit: "pct", yours: yoursEbitdaMargin, peers: spread([]), position: null },
-    { key: "debt_equity", label: "Debt ÷ equity", unit: "ratio", yours: yoursDe, peers: spread(peerDe), position: null, lowerIsLighter: true },
+    { key: "ebitda_margin", label: t("myBusiness.peers.ebitdaMargin"), unit: "pct", yours: yoursEbitdaMargin, peers: spread([]), position: null },
+    { key: "debt_equity", label: t("myBusiness.peers.debtEquity"), unit: "ratio", yours: yoursDe, peers: spread(peerDe), position: null, lowerIsLighter: true },
   ];
   return rows.map((r) => ({ ...r, position: position(r.yours, r.peers) }));
 }
 
 /** "Above most peers" / "In line with peers" / "Below most peers" — a position, not a judgement. */
-export function positionLabel(m: MetricComparison): string {
+export function positionLabel(m: MetricComparison, t: Translate = englishT): string {
   if (m.position === null) {
-    if (m.yours === null) return "Enter your figures";
-    return m.peers.n === 0 ? "No peer figure" : `Only ${m.peers.n} ${m.peers.n === 1 ? "peer" : "peers"} with this figure`;
+    if (m.yours === null) return t("myBusiness.peers.enter");
+    return m.peers.n === 0 ? t("myBusiness.peers.noFigure") : t(m.peers.n === 1 ? "myBusiness.peers.onlyOne" : "myBusiness.peers.onlyMany", { n: m.peers.n });
   }
-  if (m.position === "in_line") return "In line with peers";
-  return m.position === "above" ? "Above most peers" : "Below most peers";
+  if (m.position === "in_line") return t("myBusiness.peers.inLine");
+  return t(m.position === "above" ? "myBusiness.peers.above" : "myBusiness.peers.below");
 }
 
 export function formatMetric(v: number | null, unit: MetricComparison["unit"]): string {

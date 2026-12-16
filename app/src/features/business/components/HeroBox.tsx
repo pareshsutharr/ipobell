@@ -12,6 +12,7 @@ import { Ring } from "@/features/business/components/KpiCharts";
 import { themeOf } from "@/features/business/industryTheme";
 import { monthLabel } from "@/features/business/kpi";
 import { lakhText, type MoneySummary } from "@/features/business/owner";
+import { useT } from "@/lib/i18n";
 import { palette } from "@/lib/theme/tokens";
 
 const SOFT = "rgba(255,255,255,0.66)";
@@ -37,6 +38,7 @@ interface Props {
 }
 
 export function HeroBox({ industry, business, example, month, canGoNext, onPrevious, onNext, onSelect, summary, trend, incomeLabel, costLabel, score, logo }: Props) {
+  const t = useT();
   const theme = themeOf(industry);
   const loss = summary.profit !== null && summary.profit < 0;
   const change = summary.profitChange;
@@ -53,23 +55,23 @@ export function HeroBox({ industry, business, example, month, canGoNext, onPrevi
       </View>
 
       <View style={styles.row}>
-        {logo ? <Image source={{ uri: logo }} style={styles.logo} resizeMode="contain" accessibilityLabel="Company logo" /> : <IndustryLogo industry={industry} size={40} />}
+        {logo ? <Image source={{ uri: logo }} style={styles.logo} resizeMode="contain" accessibilityLabel={t("businessTools.hero.logo")} /> : <IndustryLogo industry={industry} size={40} />}
         <View style={{ flex: 1 }}>
           <Text variant="title" color={palette.white} numberOfLines={1}>
             {business}
           </Text>
           <Text variant="caption" color={theme.glow}>
-            {example ? "Example figures" : "Owner's view"}
+            {example ? t("businessTools.hero.example") : t("businessTools.hero.owner")}
           </Text>
         </View>
         <View style={styles.switcher}>
-          <PressableScale onPress={onPrevious} accessibilityRole="button" accessibilityLabel="Previous month" hitSlop={10}>
+          <PressableScale onPress={onPrevious} accessibilityRole="button" accessibilityLabel={t("businessTools.hero.previous")} hitSlop={10}>
             <Ionicons name="chevron-back" size={18} color={palette.white} />
           </PressableScale>
           <Text variant="label" color={palette.white}>
-            {monthLabel(month, true)} {month.slice(2, 4)}
+            {monthLabel(month, true, t)} {month.slice(2, 4)}
           </Text>
-          <PressableScale onPress={() => canGoNext && onNext()} accessibilityRole="button" accessibilityLabel="Next month" accessibilityState={{ disabled: !canGoNext }} hitSlop={10}>
+          <PressableScale onPress={() => canGoNext && onNext()} accessibilityRole="button" accessibilityLabel={t("businessTools.hero.next")} accessibilityState={{ disabled: !canGoNext }} hitSlop={10}>
             <Ionicons name="chevron-forward" size={18} color={canGoNext ? palette.white : "rgba(255,255,255,0.25)"} />
           </PressableScale>
         </View>
@@ -78,7 +80,7 @@ export function HeroBox({ industry, business, example, month, canGoNext, onPrevi
       <View style={[styles.row, { alignItems: "flex-end" }]}>
         <View style={{ flex: 1, gap: 4 }}>
           <Text variant="overline" color={theme.glow}>
-            {loss ? "Loss this month" : "Profit this month"}
+            {loss ? t("businessTools.hero.loss") : t("businessTools.hero.profit")}
           </Text>
           <Text variant="h1" numeric numberOfLines={1} adjustsFontSizeToFit color={loss ? palette.lossBright : palette.white} style={styles.big}>
             {lakhText(summary.profit)}
@@ -87,12 +89,12 @@ export function HeroBox({ industry, business, example, month, canGoNext, onPrevi
             <View style={[styles.chip, { backgroundColor: change < 0 ? "rgba(248,113,113,0.16)" : "rgba(74,222,128,0.16)" }]}>
               <Ionicons name={change < 0 ? "trending-down" : "trending-up"} size={14} color={changeColor} />
               <Text variant="caption" color={changeColor} weight="semibold">
-                {lakhText(Math.abs(change))} {change < 0 ? "less" : "more"} than last month
+                {t(change < 0 ? "businessTools.hero.less" : "businessTools.hero.more", { amount: lakhText(Math.abs(change)) })}
               </Text>
             </View>
           ) : (
             <Text variant="caption" color={SOFT}>
-              Add the month before to see the change.
+              {t("businessTools.hero.addBefore")}
             </Text>
           )}
         </View>
@@ -101,7 +103,7 @@ export function HeroBox({ industry, business, example, month, canGoNext, onPrevi
             {summary.margin === null ? "—" : `${summary.margin.toFixed(0)}%`}
           </Text>
           <Text variant="caption" color={SOFT}>
-            margin
+            {t("businessTools.hero.margin")}
           </Text>
         </Ring>
       </View>
@@ -112,7 +114,7 @@ export function HeroBox({ industry, business, example, month, canGoNext, onPrevi
         {[
           { label: incomeLabel, value: lakhText(summary.income), note: summary.incomeChange === null ? "" : `${summary.incomeChange >= 0 ? "▲" : "▼"} ${Math.abs(summary.incomeChange).toFixed(1)}%`, icon: "arrow-down-circle" as const },
           { label: costLabel, value: lakhText(summary.cost), note: "", icon: "arrow-up-circle" as const },
-          { label: "Kept per ₹100", value: summary.margin === null ? "—" : `₹${summary.margin.toFixed(1)}`, note: "", icon: "wallet" as const },
+          { label: t("businessTools.hero.kept"), value: summary.margin === null ? "—" : `₹${summary.margin.toFixed(1)}`, note: "", icon: "wallet" as const },
         ].map((t) => (
           <View key={t.label} style={styles.tile}>
             <Ionicons name={t.icon} size={16} color={theme.glow} />
@@ -147,6 +149,7 @@ export function HeroBox({ industry, business, example, month, canGoNext, onPrevi
 
 /** Six months of profit as a gold wave; tap a month to move to it. */
 function Wave({ points, selected, onSelect, glow }: { points: { month: string; value: number | null }[]; selected: string; onSelect: (month: string) => void; glow: string }) {
+  const t = useT();
   const [width, setWidth] = useState(0);
   const known = points.map((p, i) => ({ ...p, i })).filter((p): p is { month: string; value: number; i: number } => p.value !== null);
   if (known.length < 2) return null;
@@ -177,9 +180,9 @@ function Wave({ points, selected, onSelect, glow }: { points: { month: string; v
       </View>
       <View style={{ flexDirection: "row" }}>
         {points.map((p) => (
-          <PressableScale key={p.month} onPress={() => onSelect(p.month)} accessibilityRole="button" accessibilityLabel={`${monthLabel(p.month)}: profit ${lakhText(p.value)}`} style={{ flex: 1, alignItems: "center", paddingVertical: 2 }}>
+          <PressableScale key={p.month} onPress={() => onSelect(p.month)} accessibilityRole="button" accessibilityLabel={t("businessTools.hero.monthProfit", { month: monthLabel(p.month, false, t), amount: lakhText(p.value) })} style={{ flex: 1, alignItems: "center", paddingVertical: 2 }}>
             <Text variant="caption" color={p.month === selected ? palette.white : SOFT} weight={p.month === selected ? "semibold" : "regular"}>
-              {monthLabel(p.month, true)}
+              {monthLabel(p.month, true, t)}
             </Text>
           </PressableScale>
         ))}

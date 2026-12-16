@@ -12,18 +12,19 @@ import { BrandLogo } from "@/features/shell/components/Brand";
 import { MenuRow } from "@/features/shell/components/MenuRow";
 import { Avatar } from "@/features/profile/Avatar";
 import { PageHeader } from "@/features/shell/components/PageHeader";
-import { ROLE_COPY, usePerspective } from "@/features/perspective/store";
+import { usePerspective } from "@/features/perspective/store";
+import { StoryHint, StoryRing } from "@/features/stories/StoryRing";
 import { useAuth } from "@/lib/auth/store";
 import { useProfile } from "@/lib/auth/hooks";
 import { openExternal } from "@/lib/analytics";
 import { env } from "@/lib/env";
 import { useTheme, useThemePreference, type ThemePreference } from "@/lib/theme/ThemeProvider";
-import { LANGUAGES, useLanguage, useT } from "@/lib/i18n";
+import { LANGUAGES, useLanguage, useT, type TranslationKey } from "@/lib/i18n";
 
-const THEMES: { value: ThemePreference; label: string }[] = [
-  { value: "system", label: "System" },
-  { value: "light", label: "Light" },
-  { value: "dark", label: "Dark" },
+const THEMES: { value: ThemePreference; label: TranslationKey }[] = [
+  { value: "system", label: "shell.profile.themeSystem" },
+  { value: "light", label: "shell.profile.themeLight" },
+  { value: "dark", label: "shell.profile.themeDark" },
 ];
 
 export default function ProfileScreen() {
@@ -44,10 +45,10 @@ export default function ProfileScreen() {
   const displayName = profile.data?.display_name ?? (user?.user_metadata?.full_name as string | undefined) ?? null;
 
   const onSignOut = () => {
-    Alert.alert("Sign out?", isGuest ? "This is a guest account. Signing out loses your watchlist and saved PANs on this phone unless you create an account first." : "You can sign back in any time.", [
-      { text: "Cancel", style: "cancel" },
+    Alert.alert(t("shell.profile.signOutQ"), isGuest ? t("shell.profile.signOutGuest") : t("shell.profile.signOutBody"), [
+      { text: t("shell.common.cancel"), style: "cancel" },
       {
-        text: "Sign out",
+        text: t("shell.profile.signOut"),
         style: "destructive",
         onPress: async () => {
           await signOut();
@@ -61,20 +62,20 @@ export default function ProfileScreen() {
   const open = (url: string, label?: string) => openExternal(url, label);
 
   const onDelete = () => {
-    Alert.alert("Delete my data?", "This removes your watchlist, saved PANs, applications and notification settings from our servers. The app will start fresh.", [
-      { text: "Cancel", style: "cancel" },
+    Alert.alert(t("shell.profile.deleteQ"), t("shell.profile.deleteBody"), [
+      { text: t("shell.common.cancel"), style: "cancel" },
       {
-        text: "Delete",
+        text: t("shell.profile.delete"),
         style: "destructive",
         onPress: async () => {
           setDeleting(true);
           try {
             await deleteAccount();
             await resetPerspective();
-            Alert.alert("Done", "Your data has been deleted.");
+            Alert.alert(t("shell.common.done"), t("shell.profile.deleted"));
             router.replace("/welcome");
           } catch (e) {
-            Alert.alert("Couldn't delete", e instanceof Error ? e.message : String(e));
+            Alert.alert(t("shell.profile.couldntDelete"), e instanceof Error ? e.message : String(e));
           } finally {
             setDeleting(false);
           }
@@ -85,72 +86,85 @@ export default function ProfileScreen() {
 
   return (
     <Screen>
-      <PageHeader title="Profile" noBack />
+      <PageHeader title={t("tabs.profile")} noBack />
       <ScrollView contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: 40, gap: spacing.lg }}>
         <Card style={{ gap: 14 }}>
           <View style={styles.account}>
-            <PressableScale onPress={() => router.push("/avatar")} accessibilityRole="button" accessibilityLabel="Change profile picture" hitSlop={6}>
-              <Avatar value={profile.data?.avatar_url} name={displayName ?? user?.email ?? null} size={56} guest={isGuest} />
-              <View style={[styles.avatarEdit, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                <Ionicons name="camera-outline" size={12} color={colors.text} />
+            {role === "business" ? (
+              // Business owners: the picture carries their industry story ring; the camera button changes the picture.
+              <View>
+                <StoryRing size={56}>
+                  <Avatar value={profile.data?.avatar_url} name={displayName ?? user?.email ?? null} size={56} guest={isGuest} />
+                </StoryRing>
+                <PressableScale onPress={() => router.push("/avatar")} accessibilityRole="button" accessibilityLabel={t("shell.profile.changePicture")} hitSlop={8} style={[styles.avatarEdit, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                  <Ionicons name="camera-outline" size={12} color={colors.text} />
+                </PressableScale>
               </View>
-            </PressableScale>
+            ) : (
+              <PressableScale onPress={() => router.push("/avatar")} accessibilityRole="button" accessibilityLabel={t("shell.profile.changePicture")} hitSlop={6}>
+                <Avatar value={profile.data?.avatar_url} name={displayName ?? user?.email ?? null} size={56} guest={isGuest} />
+                <View style={[styles.avatarEdit, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                  <Ionicons name="camera-outline" size={12} color={colors.text} />
+                </View>
+              </PressableScale>
+            )}
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text variant="h3" numberOfLines={1}>
-                {isGuest ? "Guest account" : displayName ?? user?.email}
+                {isGuest ? t("shell.profile.guestAccount") : displayName ?? user?.email}
               </Text>
               <Text variant="caption" color="textMuted" numberOfLines={1}>
-                {isGuest ? "Create an account to keep your watchlist and PANs on any phone" : user?.email}
+                {isGuest ? t("shell.profile.guestHint") : user?.email}
               </Text>
+              {role === "business" ? <StoryHint /> : null}
             </View>
           </View>
           <View style={[styles.roleRow, { borderTopColor: colors.border }]}>
             <View style={{ flex: 1 }}>
               <Text variant="caption" color="textMuted">
-                Using the app as
+                {t("shell.profile.usingAs")}
               </Text>
-              <Text variant="title">{role ? ROLE_COPY[role].short : "Not set"}</Text>
+              <Text variant="title">{role === "business" ? t("shell.profile.roleBusiness") : role === "investor" ? t("shell.profile.roleInvestor") : t("shell.profile.notSet")}</Text>
             </View>
-            <Button title="Change" variant="secondary" size="sm" onPress={() => router.push({ pathname: "/choose-role", params: { change: "1" } })} />
+            <Button title={t("shell.profile.change")} variant="secondary" size="sm" onPress={() => router.push({ pathname: "/choose-role", params: { change: "1" } })} />
           </View>
           <View style={{ flexDirection: "row", gap: 8 }}>
-            {isGuest ? <Button title="Create account" icon="person-add-outline" size="sm" onPress={() => router.push({ pathname: "/sign-in", params: { link: "1" } })} /> : null}
-            <Button title="Sign out" variant="secondary" size="sm" onPress={onSignOut} />
+            {isGuest ? <Button title={t("shell.signIn.createAccount")} icon="person-add-outline" size="sm" onPress={() => router.push({ pathname: "/sign-in", params: { link: "1" } })} /> : null}
+            <Button title={t("shell.profile.signOut")} variant="secondary" size="sm" onPress={onSignOut} />
           </View>
         </Card>
 
         <Card padding={0}>
           <MenuRow
             icon="create-outline"
-            title="Your details"
-            subtitle={role === "business" ? "Your role, company, sector and IPO plans" : "Your IPO experience and what you follow"}
+            title={t("shell.profile.yourDetails")}
+            subtitle={role === "business" ? t("shell.profile.detailsBusiness") : t("shell.profile.detailsInvestor")}
             onPress={() => router.push({ pathname: "/onboarding", params: { role: role === "business" ? "business" : "investor", edit: "1" } })}
           />
           <MenuRow icon="language-outline" title={t("lang.title")} subtitle={LANGUAGES.find((l) => l.code === lang)?.native} onPress={() => router.push("/language")} />
-          <MenuRow icon="notifications-outline" title="Notifications" subtitle="Choose which IPO alerts you get · send a test" onPress={() => router.push("/notifications")} />
-          <MenuRow icon="ribbon-outline" title="Check my IPO allotment" subtitle="Allotment status for you and your family, refunds and demat credit" onPress={() => router.navigate("/allotment")} />
-          <MenuRow icon="people-outline" title="Family Members" subtitle={pans.data?.length ? `${pans.data.length} saved · check everyone's allotment together` : "Add family PANs to check allotment together"} onPress={() => router.push("/applications/pans")} />
-          <MenuRow icon="bookmark-outline" title="Watchlist" subtitle={watchlist.data?.length ? `${watchlist.data.length} IPOs` : "No IPOs yet"} onPress={() => router.navigate("/watchlist")} />
-          <MenuRow icon="business-outline" title="Own a business? Get listed" subtitle="IPO readiness score, eligibility, issue size & cost tools" tone="primary" onPress={() => router.navigate("/business")} last />
+          <MenuRow icon="notifications-outline" title={t("shell.common.notifications")} subtitle={t("shell.profile.notifSub")} onPress={() => router.push("/notifications")} />
+          <MenuRow icon="ribbon-outline" title={t("shell.profile.checkAllotment")} subtitle={t("shell.profile.checkAllotmentSub")} onPress={() => router.navigate("/allotment")} />
+          <MenuRow icon="people-outline" title={t("shell.profile.family")} subtitle={pans.data?.length ? t("shell.profile.familySaved", { n: pans.data.length }) : t("shell.profile.familyEmpty")} onPress={() => router.push("/applications/pans")} />
+          <MenuRow icon="bookmark-outline" title={t("tabs.watchlist")} subtitle={watchlist.data?.length ? t("shell.profile.watchCount", { n: watchlist.data.length }) : t("shell.profile.watchEmpty")} onPress={() => router.navigate("/watchlist")} />
+          <MenuRow icon="business-outline" title={t("shell.profile.ownBusiness")} subtitle={t("shell.profile.ownBusinessSub")} tone="primary" onPress={() => router.navigate("/business")} last />
         </Card>
 
         <View>
           <Text variant="overline" color="textFaint" style={{ marginBottom: 8 }}>
-            Appearance
+            {t("shell.profile.appearance")}
           </Text>
           <View style={styles.themeRow}>
-            {THEMES.map((t) => {
-              const selected = preference === t.value;
+            {THEMES.map((th) => {
+              const selected = preference === th.value;
               return (
                 <PressableScale
-                  key={t.value}
-                  onPress={() => setPreference(t.value)}
+                  key={th.value}
+                  onPress={() => setPreference(th.value)}
                   accessibilityRole="button"
                   accessibilityState={{ selected }}
                   style={[styles.theme, { borderRadius: radius.md, borderColor: selected ? colors.text : colors.border, backgroundColor: selected ? colors.text : "transparent" }]}
                 >
                   <Text variant="label" color={selected ? colors.background : colors.text}>
-                    {t.label}
+                    {t(th.label)}
                   </Text>
                 </PressableScale>
               );
@@ -160,12 +174,12 @@ export default function ProfileScreen() {
 
         <View>
           <Text variant="overline" color="textFaint" style={{ marginBottom: 8 }}>
-            About
+            {t("shell.profile.about")}
           </Text>
           <Card>
             <BrandLogo height={34} />
             <Text variant="bodySm" color="textMuted" style={{ marginTop: 12 }}>
-              {env.brand.name} is an SME IPO advisory firm from Surat. We help Indian businesses raise growth capital, become IPO-ready and list on NSE Emerge, BSE SME and the Main Board. This app tracks every Indian IPO with alerts for the dates that matter.
+              {t("shell.profile.aboutBody", { brand: env.brand.name })}
             </Text>
             <View style={{ marginTop: 12, gap: 8 }}>
               <PressableScale onPress={() => open(env.links.website, "Website")} accessibilityRole="link">
@@ -175,12 +189,12 @@ export default function ProfileScreen() {
               </PressableScale>
               <PressableScale onPress={() => open(env.links.contact, "Contact us")} accessibilityRole="link">
                 <Text variant="label" color="brand">
-                  Contact us · {env.brand.phone}
+                  {t("shell.profile.contactUs", { phone: env.brand.phone })}
                 </Text>
               </PressableScale>
               <PressableScale onPress={() => router.push("/business/book-call")} accessibilityRole="button">
                 <Text variant="label" color="brand">
-                  Book an IPO readiness call
+                  {t("shell.profile.bookCall")}
                 </Text>
               </PressableScale>
             </View>
@@ -188,19 +202,19 @@ export default function ProfileScreen() {
         </View>
 
         <Card padding={0}>
-          <MenuRow icon="information-circle-outline" title="About this app" onPress={() => router.push("/about")} />
-          <MenuRow icon="shield-checkmark-outline" title="Privacy policy" onPress={() => router.push("/legal/privacy")} />
-          <MenuRow icon="alert-circle-outline" title="Disclaimer" onPress={() => router.push("/legal/disclaimer")} />
-          <MenuRow icon="trash-outline" title={deleting ? "Deleting…" : "Delete my data"} tone="danger" onPress={onDelete} last />
+          <MenuRow icon="information-circle-outline" title={t("shell.profile.aboutApp")} onPress={() => router.push("/about")} />
+          <MenuRow icon="shield-checkmark-outline" title={t("shell.legal.privacyTitle")} onPress={() => router.push("/legal/privacy")} />
+          <MenuRow icon="alert-circle-outline" title={t("shell.legal.disclaimerTitle")} onPress={() => router.push("/legal/disclaimer")} />
+          <MenuRow icon="trash-outline" title={deleting ? t("shell.profile.deleting") : t("shell.profile.deleteData")} tone="danger" onPress={onDelete} last />
         </Card>
 
         <View style={{ alignItems: "center", gap: 4, marginTop: 8 }}>
           <Text variant="caption" color="textFaint" numeric>
-            Version {Application.nativeApplicationVersion ?? "1.0.0"} ({Application.nativeBuildVersion ?? "dev"})
+            {t("shell.common.version", { version: Application.nativeApplicationVersion ?? "1.0.0", build: Application.nativeBuildVersion ?? "dev" })}
           </Text>
           <PressableScale onPress={() => open(env.links.dataAttribution, "IPO Guru attribution")} accessibilityRole="link">
             <Text variant="caption" color="textFaint">
-              Data by IPO Guru
+              {t("shell.common.dataBy")}
             </Text>
           </PressableScale>
         </View>

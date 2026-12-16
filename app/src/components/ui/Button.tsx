@@ -16,6 +16,8 @@ interface ButtonProps {
   variant?: Variant;
   size?: Size;
   icon?: keyof typeof Ionicons.glyphMap;
+  /** A custom drawn icon in place of `icon`; gets the label colour. */
+  leading?: (color: string) => React.ReactNode;
   iconRight?: keyof typeof Ionicons.glyphMap;
   loading?: boolean;
   disabled?: boolean;
@@ -27,7 +29,7 @@ interface ButtonProps {
 }
 
 /** Flat rectangular button (radius 10). `primary` is brand navy (gold on dark), `dark` is the near-black CTA, `gold` is the accent fill. */
-export function Button({ title, onPress, variant = "primary", size = "md", icon, iconRight, loading, disabled, fullWidth, style, testID, textColor }: ButtonProps) {
+export function Button({ title, onPress, variant = "primary", size = "md", icon, leading, iconRight, loading, disabled, fullWidth, style, testID, textColor }: ButtonProps) {
   const { colors, radius } = useTheme();
   const palette: Record<Variant, { bg: string; fg: string; border?: string }> = {
     primary: { bg: colors.brand, fg: colors.textOnBrand },
@@ -60,7 +62,7 @@ export function Button({ title, onPress, variant = "primary", size = "md", icon,
         <ActivityIndicator color={p.fg} />
       ) : (
         <View style={styles.content}>
-          {icon ? <Ionicons name={icon} size={iconSize} color={p.fg} /> : null}
+          {leading ? leading(p.fg) : icon ? <Ionicons name={icon} size={iconSize} color={p.fg} /> : null}
           <Text variant={size === "sm" ? "label" : "title"} color={p.fg} weight="semibold" numberOfLines={1}>
             {title}
           </Text>

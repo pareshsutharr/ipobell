@@ -10,12 +10,14 @@ import { openUrl, shareIpo } from "@/features/ipos/components/detail/helpers";
 import { useInvestNow } from "@/features/ipos/useInvestNow";
 import type { Ipo } from "@/features/ipos/types";
 import { track } from "@/lib/analytics";
+import { useT } from "@/lib/i18n";
 import { daysUntil } from "@/lib/format";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
 /** Sticky bottom bar: one dark CTA + share. The tab bar below owns the safe-area inset. */
 export function ActionBar({ ipo }: { ipo: Ipo }) {
   const { colors, spacing } = useTheme();
+  const t = useT();
   const closed = ipo.close_date ? (daysUntil(ipo.close_date) ?? 1) <= 0 : false;
   const showAllotment = closed || ipo.status === "closed" || ipo.status === "listed";
   // While bids can be placed: "Invest now" opens the person's saved broker, or the list of brokers the first time.
@@ -40,15 +42,15 @@ export function ActionBar({ ipo }: { ipo: Ipo }) {
       {canApply ? (
         <>
           <Button title={label} icon="flash" variant="dark" onPress={invest} style={{ flex: 1, backgroundColor: INVEST_GREEN.to }} textColor={INVEST_GREEN.ink} fullWidth testID="ipo-apply" />
-          {saved ? <IconButton icon="swap-horizontal-outline" accessibilityLabel="Change broker" onPress={chooseBroker} /> : null}
+          {saved ? <IconButton icon="swap-horizontal-outline" accessibilityLabel={t("ipoDetail.bar.changeBroker")} onPress={chooseBroker} /> : null}
         </>
       ) : showAllotment ? (
-        <Button title="Check allotment status" variant="dark" onPress={checkAllotment} style={{ flex: 1 }} fullWidth />
+        <Button title={t("ipoDetail.bar.checkAllotment")} variant="dark" onPress={checkAllotment} style={{ flex: 1 }} fullWidth />
       ) : (
-        <Button title="Add to watchlist & get alerts" variant="dark" onPress={() => router.push("/notifications")} style={{ flex: 1 }} fullWidth />
+        <Button title={t("ipoDetail.bar.watchAlerts")} variant="dark" onPress={() => router.push("/notifications")} style={{ flex: 1 }} fullWidth />
       )}
-      <IconButton icon="git-compare-outline" accessibilityLabel="Compare with another IPO" onPress={() => router.push({ pathname: "/compare", params: { slugs: ipo.slug } })} />
-      <IconButton icon="share-social-outline" accessibilityLabel="Share" onPress={() => shareIpo(ipo)} />
+      <IconButton icon="git-compare-outline" accessibilityLabel={t("ipoDetail.bar.compare")} onPress={() => router.push({ pathname: "/compare", params: { slugs: ipo.slug } })} />
+      <IconButton icon="share-social-outline" accessibilityLabel={t("ipoDetail.share")} onPress={() => shareIpo(ipo, t)} />
     </View>
   );
 }

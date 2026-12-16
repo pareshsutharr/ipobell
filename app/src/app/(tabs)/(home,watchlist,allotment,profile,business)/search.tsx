@@ -10,6 +10,7 @@ import { EmptyState, ErrorState, FilterChip, IconButton, ListSkeleton, Screen, T
 import { IpoCard } from "@/features/ipos/components/IpoCard";
 import { useIpoSearch } from "@/features/ipos/hooks";
 import { track } from "@/lib/analytics";
+import { useT } from "@/lib/i18n";
 import type { IpoListItem } from "@/features/ipos/types";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
@@ -20,6 +21,7 @@ const RECENT_MAX = 8;
 
 export default function SearchScreen() {
   const { colors, spacing, radius, typography } = useTheme();
+  const t = useT();
   const inputRef = useRef<TextInputHandle>(null);
   const [text, setText] = useState("");
   const [debounced, setDebounced] = useState("");
@@ -31,13 +33,13 @@ export default function SearchScreen() {
         if (v) setRecent(JSON.parse(v) as string[]);
       })
       .catch(() => undefined);
-    const t = setTimeout(() => inputRef.current?.focus(), 250);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => inputRef.current?.focus(), 250);
+    return () => clearTimeout(timer);
   }, []);
 
   useEffect(() => {
-    const t = setTimeout(() => setDebounced(text), 300);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setDebounced(text), 300);
+    return () => clearTimeout(timer);
   }, [text]);
 
   const query = useIpoSearch(debounced);
@@ -72,11 +74,11 @@ export default function SearchScreen() {
           <>
             <View style={styles.recentHeader}>
               <Text variant="overline" color="textFaint">
-                Recent
+                {t("shell.search.recent")}
               </Text>
               <Pressable onPress={clearRecent} hitSlop={8}>
                 <Text variant="caption" color="primary">
-                  Clear
+                  {t("shell.search.clear")}
                 </Text>
               </Pressable>
             </View>
@@ -87,7 +89,7 @@ export default function SearchScreen() {
             </View>
           </>
         ) : (
-          <EmptyState icon="search-outline" title="Search IPOs" message="Type a company name — Mainboard or SME, past or upcoming." />
+          <EmptyState icon="search-outline" title={t("shell.search.title")} message={t("shell.search.hint")} />
         )}
       </Animated.View>
     );
@@ -104,7 +106,7 @@ export default function SearchScreen() {
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         contentContainerStyle={{ paddingTop: spacing.xs, paddingBottom: spacing.xxxl }}
-        ListEmptyComponent={<EmptyState icon="search-outline" title={`No results for “${debounced.trim()}”`} message="Check the spelling or try a shorter name." />}
+        ListEmptyComponent={<EmptyState icon="search-outline" title={t("shell.search.noResults", { q: debounced.trim() })} message={t("shell.search.noResultsHint")} />}
         initialNumToRender={8}
         onScrollBeginDrag={() => remember(debounced)}
       />
@@ -114,7 +116,7 @@ export default function SearchScreen() {
   return (
     <Screen>
       <View style={[styles.bar, { paddingHorizontal: spacing.lg }]}>
-        <IconButton icon="arrow-back" accessibilityLabel="Back" onPress={() => router.back()} />
+        <IconButton icon="arrow-back" accessibilityLabel={t("shell.common.back")} onPress={() => router.back()} />
         <View style={[styles.input, { backgroundColor: colors.surfaceAlt, borderColor: colors.border, borderRadius: radius.pill }]}>
           <Ionicons name="search-outline" size={18} color={colors.textFaint} />
           <TextInput
@@ -122,16 +124,16 @@ export default function SearchScreen() {
             value={text}
             onChangeText={setText}
             onSubmitEditing={() => remember(text)}
-            placeholder="Search by company name"
+            placeholder={t("shell.search.placeholder")}
             placeholderTextColor={colors.textFaint}
             returnKeyType="search"
             autoCorrect={false}
             autoCapitalize="none"
             style={[typography.body, { color: colors.text, flex: 1, paddingVertical: 0 }]}
-            accessibilityLabel="Search IPOs"
+            accessibilityLabel={t("shell.search.title")}
           />
           {text ? (
-            <Pressable onPress={() => setText("")} hitSlop={8} accessibilityLabel="Clear search">
+            <Pressable onPress={() => setText("")} hitSlop={8} accessibilityLabel={t("shell.search.clearSearch")}>
               <Ionicons name="close-circle" size={18} color={colors.textFaint} />
             </Pressable>
           ) : null}

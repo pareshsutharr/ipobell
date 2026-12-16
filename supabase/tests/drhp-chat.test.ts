@@ -1,4 +1,4 @@
-// Unit tests for the Ask-the-DRHP rules and the Gemini client. Run: node --test supabase/tests/*.test.ts
+// Unit tests for the Ask-the-DRHP rules and the Claude client. Run: node --test supabase/tests/*.test.ts
 // Nothing leaves the machine: fetch is faked.
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -8,7 +8,7 @@ import {
   MAX_ANSWER_CHARS, NOT_FOUND_ANSWER, overLimit, parseAnswer, questionKey, SUGGESTED_QUESTIONS, SYSTEM_PROMPT,
 } from "../functions/_shared/drhp-chat.ts";
 import { buildIpoFacts, isGreeting, IPO_FACT_COLUMNS, IPO_NOT_FOUND_ANSWER, parseIpoAnswer } from "../functions/_shared/ipo-chat.ts";
-import { geminiJson, GeminiError, parseJson } from "../functions/_shared/gemini.ts";
+import { CLAUDE_MODEL, claudeJson, ClaudeError, parseJson, strictSchema, type MessagesClient } from "../functions/_shared/claude.ts";
 
 test("question checks", () => {
   assert.equal(checkQuestion("Where will the money be used?"), null);
@@ -142,63 +142,69 @@ test("daily limit", () => {
   assert.match(limitMessage(), new RegExp(`${DAILY_LIMIT} questions`));
 });
 
-// ---- Gemini client -----------------------------------------------------------------------------------------
-type Step = { status: number; body?: unknown; throw?: Error };
-function fake(steps: Step[]) {
-  const calls: { url: string; body: Record<string, unknown>; headers: Record<string, string> }[] = [];
+// ---- Claude client -----------------------------------------------------------------------------------------
+type Reply = { stop_reason: string | null; content: { type: string; text?: string }[]; model?: string } | Error;
+function fakeClient(replies: Reply[]) {
+  const calls: { body: Record<string, unknown>; options?: { timeout?: number; maxRetries?: number } }[] = [];
   let i = 0;
-  const impl = (async (input: string | URL | Request, init?: RequestInit) => {
-    calls.push({ url: String(input), body: JSON.parse(String(init?.body)), headers: init?.headers as Record<string, string> });
-    const s = steps[Math.min(i++, steps.length - 1)];
-    if (s.throw) throw s.throw;
-    return new Response(JSON.stringify(s.body ?? {}), { status: s.status, headers: { "Content-Type": "application/json" } });
-  }) as typeof fetch;
-  return { impl, calls };
+  const client: MessagesClient = {
+    beta: {
+      messages: {
+        create: async (body, options) => {
+          calls.push({ body, options });
+          const r = replies[Math.min(i++, replies.length - 1)];
+          if (r instanceof Error) throw r;
+          return { model: r.model ?? (body.model as string), ...r };
+        },
+      },
+    },
+  };
+  return { client, calls };
 }
-const ok = (text: string) => ({ candidates: [{ content: { parts: [{ text }] } }] });
-const base = { apiKey: "test-key", models: ["model-a", "model-b"], system: "SYS", prompt: "PROMPT", schema: { type: "object" } };
+const text = (t: string) => ({ stop_reason: "end_turn", content: [{ type: "thinking" }, { type: "text", text: t }] });
+const base = { system: "SYS", prompt: "PROMPT", schema: { type: "object", properties: { found: { type: "boolean" }, pages: { type: "array", items: { type: "integer", minimum: 1 } } }, required: ["found"] } };
 
-test("gemini: sends system, prompt and schema, with the key in a header (never in the URL)", async () => {
-  const f = fake([{ status: 200, body: ok('{"found":true,"answer":"x","pages":[1]}') }]);
-  const r = await geminiJson({ ...base, fetchImpl: f.impl });
-  assert.deepEqual(r, { data: { found: true, answer: "x", pages: [1] }, model: "model-a" });
+test("claude: sends system, prompt, effort and a closed JSON schema to the default model, with fallbacks on", async () => {
+  const f = fakeClient([text('{"found":true,"answer":"x","pages":[1]}')]);
+  const r = await claudeJson({ ...base, client: f.client, timeoutMs: 9000 });
+  assert.deepEqual(r, { data: { found: true, answer: "x", pages: [1] }, model: CLAUDE_MODEL });
   assert.equal(f.calls.length, 1);
-  assert.ok(f.calls[0].url.endsWith("/models/model-a:generateContent"));
-  assert.ok(!f.calls[0].url.includes("test-key"));
-  assert.equal(f.calls[0].headers["x-goog-api-key"], "test-key");
-  const body = f.calls[0].body as { systemInstruction: { parts: { text: string }[] }; contents: { parts: { text: string }[] }[]; generationConfig: { responseMimeType: string; responseSchema: unknown; temperature: number } };
-  assert.equal(body.systemInstruction.parts[0].text, "SYS");
-  assert.equal(body.contents[0].parts[0].text, "PROMPT");
-  assert.equal(body.generationConfig.responseMimeType, "application/json");
-  assert.deepEqual(body.generationConfig.responseSchema, { type: "object" });
-  assert.equal(body.generationConfig.temperature, 0.1);
+  const body = f.calls[0].body as { model: string; system: string; messages: { role: string; content: string }[]; output_config: { effort: string; format: { type: string; schema: unknown } }; betas: string[]; fallbacks: string; temperature?: number };
+  assert.equal(body.model, "claude-opus-5-5");
+  assert.equal(body.system, "SYS");
+  assert.deepEqual(body.messages, [{ role: "user", content: "PROMPT" }]);
+  assert.equal(body.output_config.effort, "low");
+  assert.equal(body.output_config.format.type, "json_schema");
+  assert.deepEqual(body.output_config.format.schema, { type: "object", properties: { found: { type: "boolean" }, pages: { type: "array", items: { type: "integer" } } }, required: ["found"], additionalProperties: false });
+  assert.deepEqual(body.betas, ["server-side-fallback-2026-07-01"]);
+  assert.equal(body.fallbacks, "default");
+  assert.equal(body.temperature, undefined); // not accepted by current models
+  assert.equal(f.calls[0].options?.timeout, 9000);
 });
 
-test("gemini: falls back to the next model on a missing model, a quota error, a server error or a network error", async () => {
-  for (const first of [{ status: 404, body: { error: { message: "model not found" } } }, { status: 429, body: { error: { message: "quota" } } }, { status: 503, body: {} }, { status: 0, throw: new Error("fetch failed") }] as Step[]) {
-    const f = fake([first, { status: 200, body: ok('{"a":1}') }]);
-    const r = await geminiJson({ ...base, fetchImpl: f.impl });
-    assert.equal(r.model, "model-b");
-    assert.equal(f.calls.length, 2);
-  }
+test("claude: ANTHROPIC_MODEL wins over the default", async () => {
+  const f = fakeClient([text('{"a":1}')]);
+  const r = await claudeJson({ ...base, client: f.client, model: "claude-sonnet-5-5" });
+  assert.equal(f.calls[0].body.model, "claude-sonnet-5-5");
+  assert.equal(r.model, "claude-sonnet-5-5");
 });
 
-test("gemini: a bad request or a bad key fails at once; when every model fails the last error is thrown", async () => {
-  const bad = fake([{ status: 400, body: { error: { message: "API key not valid" } } }]);
-  await assert.rejects(() => geminiJson({ ...base, fetchImpl: bad.impl }), (e: unknown) => e instanceof GeminiError && e.status === 400 && /API key not valid/.test(e.message));
-  assert.equal(bad.calls.length, 1);
-  const all = fake([{ status: 429, body: { error: { message: "quota exhausted" } } }]);
-  await assert.rejects(() => geminiJson({ ...base, fetchImpl: all.impl }), (e: unknown) => e instanceof GeminiError && e.status === 429);
-  assert.equal(all.calls.length, 2);
-});
-
-test("gemini: an empty or non-JSON reply moves on to the next model", async () => {
-  const f = fake([{ status: 200, body: { candidates: [{ content: { parts: [] }, finishReason: "SAFETY" }] } }, { status: 200, body: ok("not json at all") }]);
-  await assert.rejects(() => geminiJson({ ...base, fetchImpl: f.impl }), GeminiError);
-  assert.equal(f.calls.length, 2);
+test("claude: errors carry the HTTP status; a refusal, a cut-off or an empty or non-JSON answer fails", async () => {
+  const http = Object.assign(new Error("invalid x-api-key"), { status: 401 });
+  await assert.rejects(() => claudeJson({ ...base, client: fakeClient([http]).client }), (e: unknown) => e instanceof ClaudeError && e.status === 401 && /x-api-key/.test(e.message));
+  await assert.rejects(() => claudeJson({ ...base, client: fakeClient([new Error("fetch failed")]).client }), (e: unknown) => e instanceof ClaudeError && e.status === 0);
+  await assert.rejects(() => claudeJson({ ...base, client: fakeClient([{ stop_reason: "refusal", content: [] }]).client }), (e: unknown) => e instanceof ClaudeError && e.status === 422);
+  await assert.rejects(() => claudeJson({ ...base, client: fakeClient([{ stop_reason: "max_tokens", content: [{ type: "text", text: '{"a"' }] }]).client }), (e: unknown) => e instanceof ClaudeError && /cut off/.test(e.message));
+  await assert.rejects(() => claudeJson({ ...base, client: fakeClient([{ stop_reason: "end_turn", content: [] }]).client }), ClaudeError);
+  await assert.rejects(() => claudeJson({ ...base, client: fakeClient([text("not json at all")]).client }), ClaudeError);
   assert.deepEqual(parseJson('```json\n{"a":1}\n```'), { a: 1 });
   assert.deepEqual(parseJson('Here you go: {"a":{"b":2}} thanks'), { a: { b: 2 } });
   assert.throws(() => parseJson("nothing"));
+});
+
+test("claude: the schema is closed at every level and unsupported keywords are left out", () => {
+  const s = strictSchema({ type: "object", properties: { list: { type: "array", items: { type: "object", properties: { n: { type: "string", pattern: "x", maxLength: 3, format: "date" } } } }, e: { type: "string", enum: ["a"] } }, required: ["list"] });
+  assert.deepEqual(s, { type: "object", properties: { list: { type: "array", items: { type: "object", properties: { n: { type: "string", format: "date" } }, additionalProperties: false } }, e: { type: "string", enum: ["a"] } }, required: ["list"], additionalProperties: false });
 });
 
 test("an IPO with no document: facts leave out grey-market figures and contact details", () => {

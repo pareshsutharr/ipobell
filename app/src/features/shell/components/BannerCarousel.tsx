@@ -11,6 +11,7 @@ import { ScrollView, StyleSheet, View, type LayoutChangeEvent, type NativeScroll
 import { GradientFill, PressableScale, Text } from "@/components/ui";
 import { track } from "@/lib/analytics";
 import { useTheme } from "@/lib/theme/ThemeProvider";
+import { useSay } from "@/lib/wording";
 
 export interface BannerSlide {
   key: string;
@@ -47,6 +48,7 @@ function wash(hex: string, alpha: number): string {
 
 export function BannerCarousel({ slides, name }: { slides: BannerSlide[]; name: string }) {
   const { colors, spacing } = useTheme();
+  const t = useSay();
   const [width, setWidth] = useState(0);
   const [index, setIndex] = useState(0);
   const [held, setHeld] = useState(false);
@@ -116,7 +118,7 @@ export function BannerCarousel({ slides, name }: { slides: BannerSlide[]; name: 
           onMomentumScrollEnd={(e) => (held ? onSwipeEnd(e) : undefined)}
           scrollEventThrottle={16}
           accessibilityRole="adjustable"
-          accessibilityLabel={`What you can do here, ${index + 1} of ${COUNT}`}
+          accessibilityLabel={t("shell.banner.a11y", { n: index + 1, total: COUNT })}
         >
           {width > 0
             ? loop.map((s, i) => (

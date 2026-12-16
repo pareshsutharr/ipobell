@@ -7,12 +7,13 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Alert, ScrollView, StyleSheet, View } from "react-native";
 
 import { Button, Card, KeyValueRow, PressableScale, Screen, SegmentedControl, Text } from "@/components/ui";
+import { say } from "@/features/business/kpi";
 import { CheckRow, Field, NumberField, PillChoice } from "@/features/business/components/Fields";
 import { LeadForm } from "@/features/business/components/LeadForm";
-import { buildHealthReport, countFigures, emptyYear, FIGURE_KEYS, FIGURE_LABELS, formatRatio, healthMessage, healthPayload, MAX_YEARS, type FigureKey, type YearFigures } from "@/features/business/health";
+import { buildHealthReport, countFigures, emptyYear, FIGURE_KEYS, figureHint, figureLabel, formatRatio, healthMessage, healthPayload, MAX_YEARS, TYPED_YEAR_LABELS, yearLabel, type FigureKey, type YearFigures } from "@/features/business/health";
 import { deleteReport, fetchSavedReports, SaveError, saveReport } from "@/features/business/healthApi";
 import { PickError, pickStatementsFile, type PickedFile } from "@/features/business/healthPick";
-import { BALANCE_SHEET_CONSENT, BALANCE_SHEET_CONSENT_CHECKBOX, BALANCE_SHEET_CONSENT_TITLE, daysLeft, fileSizeLabel, HEALTH_DISCLAIMER, READ_ON_PHONE_NOTE, SAVE_FAILURE_TEXT, type SavedReport } from "@/features/business/healthSaved";
+import { daysLeft, fileSizeLabel, MAX_SAVED_REPORTS, RETENTION_DAYS, type SavedReport, type SaveFailure } from "@/features/business/healthSaved";
 import { parseStatements, toCrore, UNIT_KEYS, UNITS, type ParsedStatements, type UnitKey } from "@/features/business/sheetParse";
 import { readSheets, SheetReadError } from "@/features/business/sheetRead";
 import { useBusinessRules } from "@/features/business/useBusinessRules";
@@ -20,10 +21,13 @@ import { PageHeader } from "@/features/shell/components/PageHeader";
 import { trackTool } from "@/lib/analytics";
 import { useAuth } from "@/lib/auth/store";
 import { dateLong } from "@/lib/format";
+import { useT, type TranslationKey } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
 type Step = "start" | "review" | "report";
-const TYPED_LABELS = ["Latest year", "Previous year", "Two years ago"];
+// Stored in English with the figures; shown with yearLabel().
+const TYPED_LABELS = TYPED_YEAR_LABELS;
+const ADD_YEAR: Record<number, TranslationKey> = { 1: "businessTools.hc.add.previous", 2: "businessTools.hc.add.twoAgo" };
 const CAN_BE_NEGATIVE: ReadonlySet<FigureKey> = new Set(["ebitda", "pat", "netWorth"]);
 
 const textsOf = (years: YearFigures[]): Record<string, string> => {
@@ -34,6 +38,8 @@ const textsOf = (years: YearFigures[]): Record<string, string> => {
 
 export default function HealthCheckScreen() {
   const { colors, spacing, radius } = useTheme();
+  const t = useT();
+  const failText = (reason: SaveFailure) => t(`businessTools.hc.fail.${reason}`, { n: MAX_SAVED_REPORTS });
   const rules = useBusinessRules();
   const userId = useAuth((s) => s.user?.id ?? null);
   const queryClient = useQueryClient();
@@ -57,7 +63,9 @@ export default function HealthCheckScreen() {
   const savedQuery = useQuery({ queryKey: ["balance-sheet-reports", userId], queryFn: fetchSavedReports, enabled: Boolean(userId), staleTime: 60_000 });
   const savedList = savedQuery.data ?? [];
 
-  const report = useMemo(() => buildHealthReport(years, rules.eligibility), [years, rules.eligibility]);
+  const report = useMemo(() => buildHealthReport(years, rules.eligibility, t), [years, rules.eligibility, t]);
+  // the copy sent to the advisory team stays in English
+  const teamReport = useMemo(() => buildHealthReport(years, rules.eligibility), [years, rules.eligibility]);
   const figureCount = countFigures(years);
 
   useEffect(() => {
@@ -95,21 +103,21 @@ export default function HealthCheckScreen() {
         setParsed(null);
         setUnit(null);
         load([emptyYear(TYPED_LABELS[0])], "typed");
-        setNotice("Figures cannot be read from a PDF. Please type them from your statements below.");
+        setNotice(t("businessTools.hc.notice.pdf"));
       } else {
         const result = parseStatements(readSheets(picked.bytes, picked.kind));
         setParsed(result);
         setUnit(result.unit);
         if (result.found === 0) {
           load([emptyYear(TYPED_LABELS[0])], "typed");
-          setNotice("No figures could be read from this file. It may not have year headings or the usual row names. Please type the figures below.");
+          setNotice(t("businessTools.hc.notice.none"));
         } else {
           load(result.unit ? toCrore(result.years, result.unit) : result.years.map((y) => emptyYear(y.label)), "file");
         }
       }
       setStep("review");
     } catch (e) {
-      setNotice(e instanceof PickError || e instanceof SheetReadError ? e.message : "The file could not be opened. Please try again or type the figures in.");
+      setNotice(e instanceof PickError ? t(`businessTools.hc.pick.${e.code}`) : e instanceof SheetReadError ? say(t, e.message) : t("businessTools.hc.notice.openFail"));
     } finally {
       setBusy(false);
     }
@@ -148,17 +156,17 @@ export default function HealthCheckScreen() {
       setSaved(row);
       void queryClient.invalidateQueries({ queryKey: ["balance-sheet-reports", userId] });
     } catch (e) {
-      setSaveMessage(SAVE_FAILURE_TEXT[e instanceof SaveError ? e.reason : "failed"]);
+      setSaveMessage(failText(e instanceof SaveError ? e.reason : "failed"));
     } finally {
       setSaving(false);
     }
   };
 
   const confirmDelete = (r: SavedReport) => {
-    Alert.alert("Delete this report?", `"${r.fileName}" and its figures will be removed from our servers. This cannot be undone.`, [
-      { text: "Cancel", style: "cancel" },
+    Alert.alert(t("businessTools.hc.delTitle"), t("businessTools.hc.delBody", { name: r.fileName }), [
+      { text: t("businessTools.common.cancel"), style: "cancel" },
       {
-        text: "Delete",
+        text: t("businessTools.common.delete"),
         style: "destructive",
         onPress: () => {
           deleteReport(r)
@@ -166,7 +174,7 @@ export default function HealthCheckScreen() {
               if (saved?.id === r.id) setSaved(null);
               void queryClient.invalidateQueries({ queryKey: ["balance-sheet-reports", userId] });
             })
-            .catch((e: unknown) => Alert.alert("Could not delete", SAVE_FAILURE_TEXT[e instanceof SaveError ? e.reason : "failed"]));
+            .catch((e: unknown) => Alert.alert(t("businessTools.hc.delFail"), failText(e instanceof SaveError ? e.reason : "failed")));
         },
       },
     ]);
@@ -187,28 +195,28 @@ export default function HealthCheckScreen() {
 
   return (
     <Screen>
-      <PageHeader title="Balance sheet check" subtitle="Your ratios against the SME listing limits" />
+      <PageHeader title={t("businessTools.hc.title")} subtitle={t("businessTools.hc.subtitle")} />
       <ScrollView contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: 48, gap: spacing.xl }} keyboardShouldPersistTaps="handled">
         {step === "start" ? (
           <>
             <Card variant="primary" style={{ gap: 8 }}>
-              <Text variant="title">How it works</Text>
+              <Text variant="title">{t("businessTools.hc.how")}</Text>
               <Text variant="bodySm" color="textMuted">
-                Choose your financial statements as an Excel or CSV file and the app picks out revenue, profit, net worth, borrowings and a few more lines. You check the figures, then see eight ratios and how the figures compare with the SME listing limits.
+                {t("businessTools.hc.howBody")}
               </Text>
               <View style={styles.noteRow}>
                 <Ionicons name="phone-portrait-outline" size={16} color={colors.textMuted} />
                 <Text variant="caption" color="textMuted" style={{ flex: 1 }}>
-                  {READ_ON_PHONE_NOTE}
+                  {t("businessTools.hc.readOnPhone")}
                 </Text>
               </View>
             </Card>
 
             <View style={{ gap: 10 }}>
-              <Button title="Choose a file" icon="document-attach-outline" onPress={chooseFile} loading={busy} fullWidth testID="health-choose-file" />
-              <Button title="Type the figures instead" icon="create-outline" variant="secondary" onPress={startTyping} fullWidth testID="health-type" />
+              <Button title={t("businessTools.hc.choose")} icon="document-attach-outline" onPress={chooseFile} loading={busy} fullWidth testID="health-choose-file" />
+              <Button title={t("businessTools.hc.type")} icon="create-outline" variant="secondary" onPress={startTyping} fullWidth testID="health-type" />
               <Text variant="caption" color="textFaint" align="center">
-                Excel (.xlsx, .xls) or CSV, up to 10 MB. A PDF can be attached, but its figures have to be typed.
+                {t("businessTools.hc.fileNote")}
               </Text>
             </View>
 
@@ -223,19 +231,19 @@ export default function HealthCheckScreen() {
             {savedList.length ? (
               <View style={{ gap: 8 }}>
                 <Text variant="overline" color="textFaint">
-                  Saved reports
+                  {t("businessTools.hc.savedReports")}
                 </Text>
                 {savedList.map((r) => (
                   <Card key={r.id} padding={12} style={styles.savedRow}>
-                    <PressableScale onPress={() => openSaved(r)} accessibilityRole="button" accessibilityLabel={`Open ${r.fileName}`} style={{ flex: 1, minWidth: 0 }}>
+                    <PressableScale onPress={() => openSaved(r)} accessibilityRole="button" accessibilityLabel={t("businessTools.hc.openA11y", { name: r.fileName })} style={{ flex: 1, minWidth: 0 }}>
                       <Text variant="title" numberOfLines={1}>
                         {r.fileName}
                       </Text>
                       <Text variant="caption" color="textMuted" style={{ marginTop: 2 }}>
-                        Saved {dateLong(r.createdAt)} · {fileSizeLabel(r.fileSize)} · deleted in {daysLeft(r.expiresAt)} days
+                        {t("businessTools.hc.savedLine", { date: dateLong(r.createdAt), size: fileSizeLabel(r.fileSize), n: daysLeft(r.expiresAt) })}
                       </Text>
                     </PressableScale>
-                    <PressableScale onPress={() => confirmDelete(r)} accessibilityRole="button" accessibilityLabel={`Delete ${r.fileName}`} style={styles.iconHit}>
+                    <PressableScale onPress={() => confirmDelete(r)} accessibilityRole="button" accessibilityLabel={t("businessTools.hc.deleteA11y", { name: r.fileName })} style={styles.iconHit}>
                       <Ionicons name="trash-outline" size={20} color={colors.loss} />
                     </PressableScale>
                   </Card>
@@ -256,7 +264,7 @@ export default function HealthCheckScreen() {
                   </Text>
                   <Text variant="caption" color="textMuted">
                     {fileSizeLabel(file.bytes.byteLength)}
-                    {parsed?.found ? ` · ${parsed.found} figures read` : ""}
+                    {parsed?.found ? ` · ${t("businessTools.hc.figuresRead", { n: parsed.found })}` : ""}
                   </Text>
                 </View>
               </Card>
@@ -269,33 +277,34 @@ export default function HealthCheckScreen() {
             ) : null}
 
             {source === "file" && parsed?.found ? (
-              <Field label="Unit used in the file" hint={parsed.unit ? `The file says ${UNITS[parsed.unit].label}. Change it only if that is wrong.` : "The file does not say which unit it uses. Choose one to continue."} required={!parsed.unit}>
-                <PillChoice options={UNIT_KEYS.map((u) => ({ value: u, label: UNITS[u].label }))} value={unit} onChange={changeUnit} />
+              <Field label={t("businessTools.hc.unit")} hint={parsed.unit ? t("businessTools.hc.unitSays", { unit: say(t, UNITS[parsed.unit].label) }) : t("businessTools.hc.unitNone")} required={!parsed.unit}>
+                <PillChoice options={UNIT_KEYS.map((u) => ({ value: u, label: say(t, UNITS[u].label) }))} value={unit} onChange={changeUnit} />
               </Field>
             ) : null}
 
             {needsUnit ? null : (
               <>
-                {years.length > 1 ? <SegmentedControl options={years.map((y, i) => ({ value: String(i), label: y.label || TYPED_LABELS[i] }))} value={String(yearIndex)} onChange={(v) => setYearIndex(Number(v))} /> : null}
+                {years.length > 1 ? <SegmentedControl options={years.map((y, i) => ({ value: String(i), label: yearLabel(t, y.label || TYPED_LABELS[i]) }))} value={String(yearIndex)} onChange={(v) => setYearIndex(Number(v))} /> : null}
                 <Text variant="bodySm" color="textMuted">
-                  {source === "file" ? "Check every figure against your statements and correct anything that is wrong. " : ""}All amounts in ₹ crore. Leave a box empty if you do not have the figure; it will be shown as not specified.
+                  {source === "file" ? `${t("businessTools.hc.checkEvery")} ` : ""}
+                  {t("businessTools.hc.amounts")}
                 </Text>
                 <View style={{ gap: spacing.lg }}>
                   {FIGURE_KEYS.map((k) => {
                     const src = yearIndex === 0 && source === "file" ? parsed?.sources[k] : undefined;
-                    const hint = src ? `From “${src.label}” in sheet “${src.sheet}”${src.derived ? ` (${src.derived.toLowerCase()})` : ""}` : FIGURE_LABELS[k].hint;
+                    const hint = src ? `${t("businessTools.hc.from", { label: src.label, sheet: src.sheet })}${src.derived ? ` (${src.derived.toLowerCase()})` : ""}` : figureHint(t, k);
                     return (
-                      <Field key={`${yearIndex}:${k}`} label={FIGURE_LABELS[k].label} hint={hint}>
-                        <NumberField testID={`health-${k}`} value={texts[`${yearIndex}:${k}`] ?? ""} onChange={(t, n) => setFigure(yearIndex, k, t, n)} placeholder="Not specified" allowNegative={CAN_BE_NEGATIVE.has(k)} />
+                      <Field key={`${yearIndex}:${k}`} label={figureLabel(t, k)} hint={hint}>
+                        <NumberField testID={`health-${k}`} value={texts[`${yearIndex}:${k}`] ?? ""} onChange={(t, n) => setFigure(yearIndex, k, t, n)} placeholder={t("businessTools.common.notSpecified")} allowNegative={CAN_BE_NEGATIVE.has(k)} />
                       </Field>
                     );
                   })}
                 </View>
-                {source === "typed" && years.length < MAX_YEARS ? <Button title={`Add ${TYPED_LABELS[years.length].toLowerCase()}`} icon="add" variant="secondary" onPress={addYear} /> : null}
-                <Button title="Show the report" icon="analytics-outline" onPress={showReport} disabled={figureCount === 0} fullWidth testID="health-show-report" />
+                {source === "typed" && years.length < MAX_YEARS ? <Button title={t(ADD_YEAR[years.length])} icon="add" variant="secondary" onPress={addYear} /> : null}
+                <Button title={t("businessTools.hc.show")} icon="analytics-outline" onPress={showReport} disabled={figureCount === 0} fullWidth testID="health-show-report" />
               </>
             )}
-            <Button title="Start again" variant="ghost" onPress={() => setStep("start")} />
+            <Button title={t("businessTools.hc.startAgain")} variant="ghost" onPress={() => setStep("start")} />
           </>
         ) : null}
 
@@ -303,19 +312,20 @@ export default function HealthCheckScreen() {
           <>
             <Card variant="primary" style={{ gap: 6 }}>
               <Text variant="overline" color="textFaint">
-                SME rule checks{report.year ? ` · ${report.year}` : ""}
+                {t("businessTools.hc.ruleChecks")}
+                {report.year ? ` · ${yearLabel(t, report.year)}` : ""}
               </Text>
               <Text variant="display" numeric>
-                {report.met} of {report.checks.length} met
+                {t("businessTools.hc.metOf", { met: report.met, total: report.checks.length })}
               </Text>
               <Text variant="bodySm" color="textMuted">
-                {report.notMet} not met · {report.unknown} not specified. Based on {figureCount} figures {source === "file" ? "read from your file and checked by you" : "typed by you"}.
+                {t(source === "file" ? "businessTools.hc.summaryFile" : "businessTools.hc.summaryTyped", { notMet: report.notMet, unknown: report.unknown, n: figureCount })}
               </Text>
             </Card>
 
             {report.warnings.length ? (
               <Card variant="alt" style={{ gap: 6 }}>
-                <Text variant="title">Please check</Text>
+                <Text variant="title">{t("businessTools.hc.pleaseCheck")}</Text>
                 {report.warnings.map((w) => (
                   <Text key={w} variant="bodySm" color="loss">
                     {w}
@@ -326,7 +336,7 @@ export default function HealthCheckScreen() {
 
             <View style={{ gap: 8 }}>
               <Text variant="overline" color="textFaint">
-                Rule checks
+                {t("businessTools.hc.rules")}
               </Text>
               <Card padding={0} style={{ paddingHorizontal: 14 }}>
                 {report.checks.map((c, i) => (
@@ -337,21 +347,21 @@ export default function HealthCheckScreen() {
 
             <View style={{ gap: 8 }}>
               <Text variant="overline" color="textFaint">
-                Ratios
+                {t("businessTools.hc.ratios")}
               </Text>
               <Card padding={0} style={{ paddingHorizontal: 16 }}>
                 {report.ratios.map((r, i) => (
-                  <KeyValueRow key={r.key} label={r.label} value={formatRatio(r)} valueColor={r.value === null ? colors.textFaint : undefined} last={i === report.ratios.length - 1} />
+                  <KeyValueRow key={r.key} label={r.label} value={formatRatio(r, t)} valueColor={r.value === null ? colors.textFaint : undefined} last={i === report.ratios.length - 1} />
                 ))}
               </Card>
               <Text variant="caption" color="textFaint">
-                {HEALTH_DISCLAIMER}
+                {t("businessTools.hc.disclaimer")}
               </Text>
             </View>
 
             <View style={{ flexDirection: "row", gap: 10 }}>
-              <Button title="Edit figures" icon="create-outline" variant="secondary" onPress={() => setStep("review")} />
-              <Button title="Full eligibility check" icon="git-compare-outline" variant="secondary" onPress={() => router.push("/business/eligibility")} />
+              <Button title={t("businessTools.hc.edit")} icon="create-outline" variant="secondary" onPress={() => setStep("review")} />
+              <Button title={t("businessTools.hc.fullCheck")} icon="git-compare-outline" variant="secondary" onPress={() => router.push("/business/eligibility")} />
             </View>
 
             {saved ? (
@@ -359,21 +369,21 @@ export default function HealthCheckScreen() {
                 <View style={styles.noteRow}>
                   <Ionicons name="checkmark-circle" size={18} color={colors.gain} />
                   <Text variant="title" style={{ flex: 1 }}>
-                    Saved to your account
+                    {t("businessTools.hc.savedTitle")}
                   </Text>
                 </View>
                 <Text variant="bodySm" color="textMuted">
-                  “{saved.fileName}” and these figures are stored privately and will be deleted automatically on {dateLong(saved.expiresAt)}.
+                  {t("businessTools.hc.savedBody", { name: saved.fileName, date: dateLong(saved.expiresAt) })}
                 </Text>
-                <Button title="Delete now" icon="trash-outline" variant="secondary" onPress={() => confirmDelete(saved)} />
+                <Button title={t("businessTools.hc.deleteNow")} icon="trash-outline" variant="secondary" onPress={() => confirmDelete(saved)} />
               </Card>
             ) : file && userId ? (
               <Card style={{ gap: 10 }}>
-                <Text variant="title">{BALANCE_SHEET_CONSENT_TITLE}</Text>
+                <Text variant="title">{t("businessTools.hc.consentTitle")}</Text>
                 <Text variant="bodySm" color="textMuted">
-                  Optional. Saving lets our advisor see your statements before a call.
+                  {t("businessTools.hc.optional")}
                 </Text>
-                {BALANCE_SHEET_CONSENT.map((line) => (
+                {[t("businessTools.hc.consent1"), t("businessTools.hc.consent2"), t("businessTools.hc.consent3", { days: RETENTION_DAYS })].map((line) => (
                   <View key={line} style={styles.noteRow}>
                     <Text variant="bodySm" color="textMuted">
                       •
@@ -386,10 +396,10 @@ export default function HealthCheckScreen() {
                 <PressableScale onPress={() => setConsent((v) => !v)} accessibilityRole="checkbox" accessibilityState={{ checked: consent }} testID="health-consent" style={[styles.consent, { borderColor: consent ? colors.text : colors.borderStrong, borderRadius: radius.md }]}>
                   <Ionicons name={consent ? "checkbox" : "square-outline"} size={22} color={consent ? colors.text : colors.textFaint} />
                   <Text variant="bodySm" style={{ flex: 1 }}>
-                    {BALANCE_SHEET_CONSENT_CHECKBOX}
+                    {t("businessTools.hc.consentBox")}
                   </Text>
                 </PressableScale>
-                <Button title="Save file and figures" icon="cloud-upload-outline" onPress={save} disabled={!consent} loading={saving} fullWidth testID="health-save" />
+                <Button title={t("businessTools.hc.save")} icon="cloud-upload-outline" onPress={save} disabled={!consent} loading={saving} fullWidth testID="health-save" />
                 {saveMessage ? (
                   <Text variant="bodySm" color="loss">
                     {saveMessage}
@@ -400,11 +410,11 @@ export default function HealthCheckScreen() {
 
             <LeadForm
               source="balance-sheet-check"
-              title="Go through this with an advisor"
-              subtitle="Our team reads the full statements, restates them the way a DRHP needs and tells you what to fix before filing."
-              cta="Request a call back"
-              message={healthMessage(report)}
-              payload={{ ...healthPayload(years, report, source), "Saved report": saved ? saved.id : "Not saved" }}
+              title={t("businessTools.hc.lead.title")}
+              subtitle={t("businessTools.hc.lead.subtitle")}
+              cta={t("businessTools.lead.cta")}
+              message={healthMessage(teamReport)}
+              payload={{ ...healthPayload(years, teamReport, source), "Saved report": saved ? saved.id : "Not saved" }}
             />
           </>
         ) : null}

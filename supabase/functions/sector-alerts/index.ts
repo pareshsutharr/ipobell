@@ -4,14 +4,14 @@
 // POST { "dry": true }  → says what it would classify and send; writes and sends nothing
 //
 // A sector entered by the team always wins. Owners are those who chose a sector at sign-up. The alert uses the
-// person's "new IPO" switch. Needs GEMINI_API_KEY to classify; without it only already classified IPOs are used.
+// person's "new IPO" switch. Needs ANTHROPIC_API_KEY to classify; without it only already classified IPOs are used.
 // Trusted callers only.
 
 import { adminClient, isTrustedCaller } from "../_shared/auth.ts";
 import { envOptional } from "../_shared/env.ts";
-import { geminiJson } from "../_shared/gemini.ts";
+import { claudeJson } from "../_shared/claude.ts";
+import { claudeClient } from "../_shared/claude-client.ts";
 import { error, handleOptions, json, readJson } from "../_shared/http.ts";
-import { CHAT_MODELS } from "../_shared/ipo-chat.ts";
 import { dispatchToUser } from "../_shared/notify.ts";
 import { parseSector, planAlerts, SECTOR_PROMPT, SECTOR_SCHEMA, type Owner, type SectorIpo } from "../_shared/sector-alerts.ts";
 
@@ -38,13 +38,15 @@ Deno.serve(async (req) => {
   for (const r of team.data ?? []) if (r.sector) sectorOf.set(r.ipo_id as string, r.sector as string);
 
   // 1. Classify the ones with a description and no sector yet.
-  const apiKey = envOptional("GEMINI_API_KEY");
+  const apiKey = envOptional("ANTHROPIC_API_KEY");
+  const client = apiKey ? claudeClient(apiKey) : null;
+  const model = envOptional("ANTHROPIC_MODEL");
   const classified: { slug: string; sector: string }[] = [];
   const failed: string[] = [];
   for (const ipo of (ipos ?? []).filter((i) => !sectorOf.has(i.id as string) && i.about).slice(0, CLASSIFY_PER_RUN)) {
-    if (!apiKey) break;
+    if (!client) break;
     try {
-      const r = await geminiJson({ apiKey, models: CHAT_MODELS, system: SECTOR_PROMPT, prompt: String(ipo.about).slice(0, 3000), schema: SECTOR_SCHEMA, temperature: 0, timeoutMs: 12_000 });
+      const r = await claudeJson({ client, model, system: SECTOR_PROMPT, prompt: String(ipo.about).slice(0, 3000), schema: SECTOR_SCHEMA, effort: "low", maxTokens: 4000, timeoutMs: 30_000 });
       const sector = parseSector(r.data);
       if (!sector) continue;
       if (!dry) {

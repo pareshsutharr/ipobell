@@ -5,13 +5,13 @@
 // POST (user JWT; guest accounts included) { "ipo_id": "<uuid>", "question": "Where will the money be used?" }
 //   200 { outcome: "answered" | "not_found" | "refused", answer, pages[], document, actions[], disclaimer, remaining, cached }
 //   400 bad input · 401 not signed in · 429 daily limit
-//   503 GEMINI_API_KEY is not set · 502 the model could not be reached
+//   503 ANTHROPIC_API_KEY is not set · 502 the model could not be reached
 //
 // Order of work, cheapest first: validate → refuse advice questions (no model call) → serve a repeated question
 // from the log (no model call) → daily limit → search the pages → ask the model → check its answer → log.
 // Every rule about what may be said is in _shared/drhp-chat.ts and is unit-tested there.
 //
-// Secrets: GEMINI_API_KEY (required). Optional: GEMINI_MODEL, DRHP_CHAT_DAILY_LIMIT.
+// Secrets: ANTHROPIC_API_KEY (required). Optional: ANTHROPIC_MODEL (default claude-opus-5-5), DRHP_CHAT_DAILY_LIMIT.
 
 import { adminClient, AuthError, requireUser } from "../_shared/auth.ts";
 import {
@@ -19,9 +19,10 @@ import {
   isAdviceQuestion, limitMessage, NOT_FOUND_ANSWER, overLimit, PAGES_TO_MODEL, parseAnswer, questionKey, SYSTEM_PROMPT, type ChatAnswer, type RetrievedPage,
 } from "../_shared/drhp-chat.ts";
 import { envOptional } from "../_shared/env.ts";
-import { geminiJson, GeminiError } from "../_shared/gemini.ts";
+import { claudeJson, ClaudeError } from "../_shared/claude.ts";
+import { claudeClient } from "../_shared/claude-client.ts";
 import { error, handleOptions, json, readJson } from "../_shared/http.ts";
-import { buildIpoFacts, buildIpoPrompt, CHAT_MODELS, CHAT_TIMEOUT_MS, GREETING_ANSWER, isGreeting, IPO_ANSWER_SCHEMA, IPO_CACHE_HOURS, IPO_DISCLAIMER, IPO_FACT_COLUMNS, IPO_SYSTEM_PROMPT, parseIpoAnswer } from "../_shared/ipo-chat.ts";
+import { buildIpoFacts, buildIpoPrompt, CHAT_TIMEOUT_MS, GREETING_ANSWER, isGreeting, IPO_ANSWER_SCHEMA, IPO_CACHE_HOURS, IPO_DISCLAIMER, IPO_FACT_COLUMNS, IPO_SYSTEM_PROMPT, parseIpoAnswer } from "../_shared/ipo-chat.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DOC_ORDER = ["prospectus", "rhp", "drhp"];
@@ -108,22 +109,22 @@ Deno.serve(async (req) => {
   if (overLimit(await usedToday(), limit)) return error(limitMessage(limit), 429, { code: "daily_limit" });
 
   const company = (row.display_name as string | null) ?? (row.name as string);
-  const apiKey = envOptional("GEMINI_API_KEY");
-  const model = envOptional("GEMINI_MODEL");
-  const models = model ? [model, ...CHAT_MODELS.filter((m) => m !== model)] : CHAT_MODELS;
+  const apiKey = envOptional("ANTHROPIC_API_KEY");
+  const model = envOptional("ANTHROPIC_MODEL");
+  const client = apiKey ? claudeClient(apiKey) : null;
   const modelFailed = async (e: unknown) => {
-    const message = e instanceof GeminiError ? e.message : e instanceof Error ? e.message : String(e);
+    const message = e instanceof ClaudeError ? e.message : e instanceof Error ? e.message : String(e);
     await log({ outcome: "error", answer: message.slice(0, 500), pages: [], found: false }, false);
     return error("The answer service is busy. Please try again in a minute.", 502, { code: "model_error" });
   };
-  const notConfigured = () => error("Questions are not switched on yet (GEMINI_API_KEY is not set).", 503, { code: "not_configured" });
+  const notConfigured = () => error("Questions are not switched on yet (ANTHROPIC_API_KEY is not set).", 503, { code: "not_configured" });
 
   // 4a. No offer document: answer from the IPO data.
   if (!document) {
-    if (!apiKey) return notConfigured();
+    if (!client) return notConfigured();
     let fromData: ChatAnswer;
     try {
-      const result = await geminiJson({ apiKey, models, system: IPO_SYSTEM_PROMPT, prompt: buildIpoPrompt(buildIpoFacts(row), question), schema: IPO_ANSWER_SCHEMA, temperature: 0.1, maxOutputTokens: 2048, timeoutMs: CHAT_TIMEOUT_MS });
+      const result = await claudeJson({ client, model, system: IPO_SYSTEM_PROMPT, prompt: buildIpoPrompt(buildIpoFacts(row), question), schema: IPO_ANSWER_SCHEMA, effort: "low", timeoutMs: CHAT_TIMEOUT_MS });
       fromData = parseIpoAnswer(result.data);
     } catch (e) {
       return modelFailed(e);
@@ -144,12 +145,12 @@ Deno.serve(async (req) => {
   }
 
   // 5. Ask the model, then check what it said.
-  if (!apiKey) return notConfigured();
+  if (!client) return notConfigured();
   let answer: ChatAnswer;
   try {
     // Pages go to the model in page order, which reads more naturally than relevance order.
     const ordered = [...pages].sort((a, b) => a.page_no - b.page_no);
-    const result = await geminiJson({ apiKey, models, system: SYSTEM_PROMPT, prompt: buildPrompt(company, DOC_LABEL[document.doc_type] ?? "Offer document", ordered, question), schema: ANSWER_SCHEMA, temperature: 0.1, maxOutputTokens: 2048, timeoutMs: CHAT_TIMEOUT_MS });
+    const result = await claudeJson({ client, model, system: SYSTEM_PROMPT, prompt: buildPrompt(company, DOC_LABEL[document.doc_type] ?? "Offer document", ordered, question), schema: ANSWER_SCHEMA, effort: "low", timeoutMs: CHAT_TIMEOUT_MS });
     answer = parseAnswer(result.data, pages.map((p) => p.page_no));
   } catch (e) {
     return modelFailed(e);

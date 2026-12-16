@@ -11,28 +11,30 @@ import { Card, EmptyState, ErrorState, FilterChip, IconButton, ListSkeleton, Pre
 import { NewsNotSetUp, useNews, useNewsTopic } from "@/features/news/api";
 import { groupByDay, shortAgo } from "@/features/news/news";
 import { MY_NEWS, followingText, useNewsPrefs } from "@/features/news/prefs";
-import { NEWS_CHIPS } from "@/features/news/topics";
+import { NEWS_CHIPS, topicLabel, topicShort } from "@/features/news/topics";
 import { PageHeader } from "@/features/shell/components/PageHeader";
+import { useT } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
 /** `askedTopic` opens on that topic (a link from Get Listed). `asTab` is the bottom tab: no back button. */
 export function NewsView({ askedTopic, asTab }: { askedTopic?: string; asTab?: boolean }) {
   const { colors, spacing, radius } = useTheme();
+  const t = useT();
   const [topic, setTopic] = useNewsTopic(askedTopic);
   const prefs = useNewsPrefs();
   const mine = useMemo(() => prefs.data?.topics ?? [], [prefs.data]);
   const query = useNews(topic, mine);
-  const days = useMemo(() => groupByDay(query.data ?? []), [query.data]);
-  const label = topic === MY_NEWS ? `My news: ${followingText(mine)}` : (NEWS_CHIPS.find((t) => t.key === topic)?.label ?? "All IPO news");
+  const days = useMemo(() => groupByDay(query.data ?? [], new Date(), t), [query.data, t]);
+  const label = topic === MY_NEWS ? t("news.view.mySubtitle", { topics: followingText(mine, t) }) : topicLabel(NEWS_CHIPS.some((c) => c.key === topic) ? topic : "ipo", t);
 
   return (
     <Screen>
-      <PageHeader title="IPO news" subtitle={label} noBack={asTab} right={asTab ? <IconButton icon="options-outline" accessibilityLabel="Choose my news and alerts" onPress={() => router.push("/my-news")} /> : undefined} />
+      <PageHeader title={t("news.view.title")} subtitle={label} noBack={asTab} right={asTab ? <IconButton icon="options-outline" accessibilityLabel={t("news.view.chooseA11y")} onPress={() => router.push("/my-news")} /> : undefined} />
       <View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: spacing.sm }}>
-          {asTab ? <FilterChip label="My news" icon="star-outline" selected={topic === MY_NEWS} onPress={() => (mine.length ? setTopic(MY_NEWS) : router.push("/my-news"))} /> : null}
-          {NEWS_CHIPS.map((t) => (
-            <FilterChip key={t.key} label={t.short} selected={t.key === topic} onPress={() => setTopic(t.key)} />
+          {asTab ? <FilterChip label={t("news.my.title")} icon="star-outline" selected={topic === MY_NEWS} onPress={() => (mine.length ? setTopic(MY_NEWS) : router.push("/my-news"))} /> : null}
+          {NEWS_CHIPS.map((c) => (
+            <FilterChip key={c.key} label={topicShort(c.key, t)} selected={c.key === topic} onPress={() => setTopic(c.key)} />
           ))}
         </ScrollView>
       </View>
@@ -40,13 +42,13 @@ export function NewsView({ askedTopic, asTab }: { askedTopic?: string; asTab?: b
         {query.isLoading ? (
           <ListSkeleton />
         ) : query.error instanceof NewsNotSetUp ? (
-          <EmptyState icon="newspaper-outline" title="News is being set up" message="Headlines will appear here soon." />
+          <EmptyState icon="newspaper-outline" title={t("news.view.notSetUpTitle")} message={t("news.view.notSetUpMsg")} />
         ) : query.error ? (
           <ErrorState onRetry={() => query.refetch()} />
         ) : topic === MY_NEWS && mine.length === 0 ? (
-          <EmptyState icon="star-outline" title="Choose your news" message="Tick the topics you care about and they appear here together. You can also get an alert when new stories arrive." actionLabel="Choose my topics" onAction={() => router.push("/my-news")} />
+          <EmptyState icon="star-outline" title={t("news.view.chooseTitle")} message={t("news.view.chooseMsg")} actionLabel={t("news.view.chooseAction")} onAction={() => router.push("/my-news")} />
         ) : days.length === 0 ? (
-          <EmptyState icon={topic === "videos" ? "videocam-outline" : "newspaper-outline"} title={topic === "videos" ? "No videos yet" : "No headlines yet"} message={topic === "ipo" ? "New IPO headlines appear here through the day." : topic === "videos" ? "IPO videos appear here when they are published." : "Nothing on this topic in the last few days. Try All."} actionLabel={topic === "ipo" ? undefined : "Show all IPO news"} onAction={topic === "ipo" ? undefined : () => setTopic("ipo")} />
+          <EmptyState icon={topic === "videos" ? "videocam-outline" : "newspaper-outline"} title={topic === "videos" ? t("news.view.noVideos") : t("news.view.noHeadlines")} message={topic === "ipo" ? t("news.view.emptyIpo") : topic === "videos" ? t("news.view.emptyVideos") : t("news.view.emptyTopic")} actionLabel={topic === "ipo" ? undefined : t("news.view.showAll")} onAction={topic === "ipo" ? undefined : () => setTopic("ipo")} />
         ) : (
           days.map((day) => (
             <View key={day.heading} style={{ gap: 8 }}>
@@ -59,7 +61,7 @@ export function NewsView({ askedTopic, asTab }: { askedTopic?: string; asTab?: b
                     key={item.id}
                     onPress={() => router.push({ pathname: asTab ? "/story" : "/news-story", params: { id: item.id } })}
                     accessibilityRole="button"
-                    accessibilityLabel={`${item.kind === "video" ? "Video. " : ""}${item.title}. ${item.source}.`}
+                    accessibilityLabel={`${item.kind === "video" ? `${t("news.view.videoA11y")} ` : ""}${item.title}. ${item.source}.`}
                     scaleTo={0.99}
                     style={[styles.row, i < day.items.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }]}
                   >
@@ -82,7 +84,7 @@ export function NewsView({ askedTopic, asTab }: { askedTopic?: string; asTab?: b
                         {item.title}
                       </Text>
                       <Text variant="caption" color="textMuted" numberOfLines={1}>
-                        {item.source} · {shortAgo(item.publishedAt)}
+                        {item.source} · {shortAgo(item.publishedAt, new Date(), t)}
                       </Text>
                     </View>
                   </PressableScale>
@@ -92,7 +94,7 @@ export function NewsView({ askedTopic, asTab }: { askedTopic?: string; asTab?: b
           ))
         )}
         <Text variant="caption" color="textFaint">
-          Headlines, pictures and videos are collected automatically from publishers’ feeds, Google News and YouTube, with a link to each publisher’s own page. Be IPO Ready does not write, check or endorse them, and nothing here is a recommendation to apply for or avoid any IPO.
+          {t("news.view.footer")}
         </Text>
       </ScrollView>
     </Screen>

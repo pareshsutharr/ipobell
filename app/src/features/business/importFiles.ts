@@ -3,7 +3,9 @@
 import { Platform, Share } from "react-native";
 
 import { DATA_SHEET, driveDownloadUrl, GUIDE_SHEET, ImportError, kindOfBytes, readMonths, templateRows, type ImportResult } from "@/features/business/importData";
+import { englishT } from "@/features/business/kpi";
 import { fileKind, MAX_FILE_BYTES, readSheets } from "@/features/business/sheetRead";
+import type { Translate } from "@/lib/i18n";
 import { isWeb, webDownload, webPickedBytes } from "@/lib/webFiles";
 
 const NEEDS_UPDATE = "Files need the latest version of the app. Please update it, or type the figures in.";
@@ -22,7 +24,8 @@ function modules() {
 }
 
 /** null = the person closed the picker without choosing. */
-export async function importFromFile(industry: string): Promise<(ImportResult & { name: string }) | null> {
+// Error messages are fixed English sentences: the screen shows them with say().
+export async function importFromFile(industry: string, t: Translate = englishT): Promise<(ImportResult & { name: string }) | null> {
   const { picker, fs } = modules();
   const picked = await picker.getDocumentAsync({ type: "*/*", copyToCacheDirectory: true, multiple: false });
   if (picked.canceled || !picked.assets?.length) return null;
@@ -31,10 +34,10 @@ export async function importFromFile(industry: string): Promise<(ImportResult & 
   if (!kind || kind === "pdf") throw new ImportError("Please choose an Excel (.xlsx, .xls) or CSV file.");
   if (typeof asset.size === "number" && asset.size > MAX_FILE_BYTES) throw new ImportError("This file is larger than 10 MB.");
   const bytes = isWeb ? await webPickedBytes(asset) : new Uint8Array(await new fs.File(asset.uri).arrayBuffer());
-  return { ...readMonths(industry, readSheets(bytes, kind), new Date()), name: asset.name };
+  return { ...readMonths(industry, readSheets(bytes, kind), new Date(), t), name: asset.name };
 }
 
-export async function importFromLink(industry: string, link: string): Promise<ImportResult> {
+export async function importFromLink(industry: string, link: string, t: Translate = englishT): Promise<ImportResult> {
   const url = driveDownloadUrl(link);
   if (!url) throw new ImportError("Paste a Google Sheets or Google Drive share link.");
   let bytes: Uint8Array;
@@ -48,11 +51,12 @@ export async function importFromLink(industry: string, link: string): Promise<Im
   if (bytes.byteLength > MAX_FILE_BYTES) throw new ImportError("This file is larger than 10 MB.");
   const kind = kindOfBytes(bytes);
   if (!kind) throw new ImportError("Google asked to sign in. In Share, set “Anyone with the link” to Viewer, then try again.");
-  return readMonths(industry, readSheets(bytes, kind), new Date());
+  return readMonths(industry, readSheets(bytes, kind), new Date(), t);
 }
 
-/** Saves the blank template. Returns what to tell the person, or null if they cancelled. */
-export async function saveTemplate(industry: string, label: string, type: "xlsx" | "csv"): Promise<string | null> {
+/** Saves the blank template (always in English: its column names are what the app reads back). Returns what to
+ *  tell the person, or null if they cancelled. */
+export async function saveTemplate(industry: string, label: string, type: "xlsx" | "csv", t: Translate = englishT): Promise<string | null> {
   const { fs } = modules();
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const XLSX = require("xlsx") as typeof import("xlsx");
@@ -74,7 +78,7 @@ export async function saveTemplate(industry: string, label: string, type: "xlsx"
 
   if (isWeb) {
     webDownload(content, name, mime);
-    return `Downloaded ${name}.`;
+    return t("myBusiness.import.downloaded", { name });
   }
   if (Platform.OS === "android") {
     let folder: InstanceType<typeof fs.Directory>;
@@ -84,12 +88,12 @@ export async function saveTemplate(industry: string, label: string, type: "xlsx"
       return null; // closed without choosing a folder
     }
     folder.createFile(name, mime).write(content);
-    return `Saved ${name} in the folder you chose.`;
+    return t("myBusiness.import.saved", { name });
   }
   const file = new fs.File(fs.Paths.cache, name);
   if (file.exists) file.delete();
   file.create();
   file.write(content);
   const result = await Share.share({ url: file.uri, title: name });
-  return result.action === Share.dismissedAction ? null : "Template shared. Choose “Save to Files” to keep it.";
+  return result.action === Share.dismissedAction ? null : t("myBusiness.import.shared");
 }

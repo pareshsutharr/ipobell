@@ -7,6 +7,8 @@ import { Card, PressableScale, Screen, Text } from "@/components/ui";
 import { PageHeader } from "@/features/shell/components/PageHeader";
 import { track } from "@/lib/analytics";
 import { LANGUAGES, useLanguage, useT } from "@/lib/i18n";
+import { setupNotificationChannels } from "@/lib/notifications/channels";
+import { palette } from "@/lib/theme/tokens";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
 export default function LanguageScreen() {
@@ -27,6 +29,8 @@ export default function LanguageScreen() {
                 key={l.code}
                 onPress={() => {
                   setLang(l.code);
+                  // Android shows the alert channels' names in the phone's settings: rename them in the new language
+                  setupNotificationChannels(palette.gold).catch(() => undefined);
                   track("language_change", { language: l.code });
                 }}
                 accessibilityRole="radio"
@@ -50,7 +54,7 @@ export default function LanguageScreen() {
           })}
         </Card>
         <Text variant="caption" color="textFaint">
-          {t("lang.note")}
+          {t("shell.lang.note")}
         </Text>
       </ScrollView>
     </Screen>

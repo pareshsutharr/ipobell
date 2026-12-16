@@ -112,9 +112,9 @@ describe("the screens", () => {
   });
 
   it("say that posts are users' own views and ask guests to sign in before writing", () => {
-    for (const f of ["index.tsx", "new.tsx", "[id].tsx"]) expect(read(dir, "forum", f)).toContain("FORUM_NOTE");
-    expect(read(dir, "forum", "new.tsx")).toContain("SIGN_IN_TO_POST");
-    expect(read(dir, "forum", "[id].tsx")).toContain("SIGN_IN_TO_POST");
+    for (const f of ["index.tsx", "new.tsx", "[id].tsx"]) expect(read(dir, "forum", f)).toContain('t("news.forum.note")');
+    expect(read(dir, "forum", "new.tsx")).toContain('t("news.forum.signIn")');
+    expect(read(dir, "forum", "[id].tsx")).toContain('t("news.forum.signIn")');
   });
 
   it("offer no way to edit a post, and never ask the tables directly", () => {

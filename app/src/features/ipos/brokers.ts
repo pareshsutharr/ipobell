@@ -6,6 +6,8 @@
 // 23 Nov 2026): it is always shown first with a "Most preferred" label, and the note on the page says so. The
 // other brokers are in A to Z order so that no position among them means anything. Package names and web pages were checked on
 // 16 Nov 2026 (Play Store listing and page both answering); a wrong or changed one just falls back to the website.
+import { english } from "@/features/ipos/countdownText";
+import type { Translate } from "@/lib/i18n";
 
 export interface Broker {
   id: string;
@@ -46,6 +48,17 @@ export const BROKERS_TITLE = "Invest through your broker";
 export const BROKERS_NOTE =
   "Be IPO Ready is not a broker and does not place orders. Growth Avenues is shown first because it is the broker Be IPO Ready prefers. You can pick any broker you already have an account with: we open their app if it is on this phone, otherwise their website, and you apply there. We remember the broker you pick on this phone and show it as your broker. The other brokers are in A to Z order; we have no arrangement with them and are not paid by them.";
 
+/** The same wording in the person's language. The English text is the constants above. */
+export function preferredLabel(t: Translate = english): string {
+  return t("ipoList.brokers.preferred");
+}
+export function brokersTitle(t: Translate = english): string {
+  return t("ipoList.brokers.title");
+}
+export function brokersNote(t: Translate = english): string {
+  return t("ipoList.brokers.note");
+}
+
 export function findBroker(id: string | null | undefined): Broker | null {
   return BROKERS.find((b) => b.id === id) ?? null;
 }
@@ -58,8 +71,8 @@ export function orderBrokers(savedId: string | null | undefined): Broker[] {
 }
 
 /** The label of the invest button: it names the saved broker, so the person knows where the tap goes. */
-export function investLabel(saved: Broker | null): string {
-  return saved ? `Invest now · ${saved.name}` : "Invest now";
+export function investLabel(saved: Broker | null, t: Translate = english): string {
+  return saved ? `${t("card.investNow")} · ${saved.name}` : t("card.investNow");
 }
 
 const IST = "+05:30";

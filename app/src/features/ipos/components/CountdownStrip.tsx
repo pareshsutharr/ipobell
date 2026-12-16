@@ -8,7 +8,7 @@ import { Text } from "@/components/ui/Text";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 import { currentMinute, ipoCountdown, subscribeMinute, type Countdown } from "@/features/ipos/countdown";
 import { countdownColors } from "@/features/ipos/countdownColors";
-import { countdownLabel } from "@/features/ipos/countdownText";
+import { countdownLabel, countdownWhen } from "@/features/ipos/countdownText";
 import { useT } from "@/lib/i18n";
 import type { IpoListItem } from "@/features/ipos/types";
 
@@ -27,16 +27,18 @@ export function useIpoCountdown(ipo: Row): Countdown | null {
 export function CountdownStrip({ countdown }: { countdown: Countdown }) {
   const { mode } = useTheme();
   const c = countdownColors(countdown, mode === "dark");
-  const text = countdownLabel(countdown, useT());
+  const t = useT();
+  const text = countdownLabel(countdown, t);
+  const when = countdownWhen(countdown, t);
   return (
-    <View style={[styles.strip, { backgroundColor: c.bg }]} accessibilityRole="text" accessibilityLabel={`${text}. ${countdown.when}`}>
+    <View style={[styles.strip, { backgroundColor: c.bg }]} accessibilityRole="text" accessibilityLabel={`${text}. ${when}`}>
       <Ionicons name={countdown.icon} size={14} color={c.ink} />
       <Text variant="caption" color={c.ink} weight="semibold" numeric numberOfLines={1} style={{ flexShrink: 1 }}>
         {text}
       </Text>
       <View style={{ flex: 1 }} />
       <Text variant="caption" color={c.ink} numeric numberOfLines={1} style={{ opacity: 0.85, fontSize: 11 }}>
-        {countdown.when}
+        {when}
       </Text>
     </View>
   );

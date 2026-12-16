@@ -35,6 +35,11 @@ An **upload keystore** was generated locally and is git-ignored:
 
 - [ ] **Back up `app/credentials/` somewhere safe** (password manager / encrypted drive). Losing it means you cannot update the app unless Play App Signing is enabled (keep it enabled; it is the default when you create the app).
 - [ ] Add the SHA-1 above to Firebase → Project settings → Android app, and to the Google Cloud **Android** OAuth client (needed for Google sign-in on release builds). After the first Play upload also add the **App signing key** SHA-1 from Play Console → Setup → App integrity.
+- Play App Signing SHA-1s (Play Console → Protected with Play → App signing → Copy SHA-1 certificate fingerprints, 10 Dec 2026). Play re-signs every install with these, so each needs its own Google Cloud Android OAuth client (`in.ipobell.app`), or Google sign-in fails with DEVELOPER_ERROR:
+  - `1C:20:52:6B:04:60:ED:59:46:A5:CF:92:5E:F1:71:88:09:EF:DC:37`
+  - `13:39:F6:4B:E6:81:36:6F:74:96:1A:02:6F:DD:43:B9:F9:62:17:FA`
+  - `29:C7:8E:56:05:12:15:B8:64:D3:B6:DF:43:C4:4A:1C:37:79:A7:76`
+  - Debug key (dev builds): `5E:8F:16:06:2E:A3:CD:2C:4A:0D:54:78:76:BA:A6:F3:8C:AB:F6:25`
 
 ## D. Build the release bundle (local, no cloud queue)
 

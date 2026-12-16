@@ -7,20 +7,22 @@ import { Alert, KeyboardAvoidingView, Platform, RefreshControl, ScrollView, Styl
 
 import { Button, Chip, EmptyState, ErrorState, ListSkeleton, PressableScale, Screen, Text } from "@/components/ui";
 import { isGuestUser } from "@/features/applications/family";
-import { cleanBody, REPORT_REASONS, type ReportReason } from "@/features/comments/comments";
+import { cleanBody, REPORT_REASONS, reportReasonLabel, type ReportReason } from "@/features/comments/comments";
 import { ForumError, useAddReply, useDeletePost, useForumReplies, useForumTopic, useReportPost, type PostKind } from "@/features/forum/api";
-import { categoryLabel, FORUM_FAILURE_TEXT, FORUM_NOTE, leftText, postProblem, REPLY_MAX, repliesText, SIGN_IN_TO_POST } from "@/features/forum/forum";
+import { categoryLabel, forumFailureText, isForumFailure, leftText, postProblem, REPLY_MAX, repliesText } from "@/features/forum/forum";
 import { Avatar } from "@/features/profile/Avatar";
 import { PageHeader } from "@/features/shell/components/PageHeader";
 import { track } from "@/lib/analytics";
 import { useAuth } from "@/lib/auth/store";
 import { timeAgo } from "@/lib/format";
+import { useT, type Translate } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
-const message = (e: unknown) => (e instanceof ForumError ? e.message : FORUM_FAILURE_TEXT.failed);
+const message = (e: unknown, t: Translate) => (e instanceof ForumError ? (isForumFailure(e.kind) ? forumFailureText(e.kind, t) : e.message) : forumFailureText("failed", t));
 
 export default function TopicScreen() {
   const { colors, spacing, radius, fonts } = useTheme();
+  const t = useT();
   const { id } = useLocalSearchParams<{ id: string }>();
   const guest = isGuestUser(useAuth((s) => s.user));
   const topicQuery = useForumTopic(id);
@@ -36,7 +38,7 @@ export default function TopicScreen() {
   const failure = topicQuery.error instanceof ForumError ? topicQuery.error.kind : topicQuery.error ? "failed" : null;
 
   const onSend = async () => {
-    const p = postProblem(draft, REPLY_MAX);
+    const p = postProblem(draft, REPLY_MAX, t);
     if (p) return setProblem(p);
     try {
       await addReply.mutateAsync(cleanBody(draft));
@@ -44,15 +46,15 @@ export default function TopicScreen() {
       setDraft("");
       setProblem(null);
     } catch (e) {
-      setProblem(message(e));
+      setProblem(message(e, t));
     }
   };
 
   const onDelete = (kind: PostKind, postId: string) => {
-    Alert.alert(kind === "topic" ? "Delete your topic?" : "Delete your reply?", kind === "topic" ? "The topic and all its replies will be removed. This cannot be undone." : "This cannot be undone.", [
-      { text: "Cancel", style: "cancel" },
+    Alert.alert(kind === "topic" ? t("news.forum.deleteTopicQ") : t("news.forum.deleteReplyQ"), kind === "topic" ? t("news.forum.deleteTopicMsg") : t("news.common.cannotUndo"), [
+      { text: t("news.common.cancel"), style: "cancel" },
       {
-        text: "Delete",
+        text: t("news.common.delete"),
         style: "destructive",
         onPress: () =>
           remove.mutate(
@@ -61,7 +63,7 @@ export default function TopicScreen() {
               onSuccess: () => {
                 if (kind === "topic") router.back();
               },
-              onError: (e) => Alert.alert("Could not delete", message(e)),
+              onError: (e) => Alert.alert(t("news.forum.couldNotDelete"), message(e, t)),
             },
           ),
       },
@@ -69,13 +71,13 @@ export default function TopicScreen() {
   };
 
   const onReport = (kind: PostKind, postId: string) => {
-    if (guest) return Alert.alert("Sign in to report", SIGN_IN_TO_POST);
+    if (guest) return Alert.alert(t("news.common.signInToReport"), t("news.forum.signIn"));
     const send = (reason: ReportReason) =>
       report.mutate(
         { kind, id: postId, reason },
-        { onSuccess: () => Alert.alert("Thank you", "Our team will look at this post."), onError: (e) => Alert.alert("Could not report", message(e)) },
+        { onSuccess: () => Alert.alert(t("news.common.thanks"), t("news.forum.teamWillLook")), onError: (e) => Alert.alert(t("news.forum.couldNotReport"), message(e, t)) },
       );
-    Alert.alert("Report this post", "Why are you reporting it?", [...REPORT_REASONS.map((r) => ({ text: r.label, onPress: () => send(r.value) })), { text: "Cancel", style: "cancel" as const }]);
+    Alert.alert(t("news.forum.reportPost"), t("news.common.whyReport"), [...REPORT_REASONS.map((r) => ({ text: reportReasonLabel(r.value, t), onPress: () => send(r.value) })), { text: t("news.common.cancel"), style: "cancel" as const }]);
   };
 
   const renderPost = ({ kind, postId, name, avatar, at, body, mine, hidden }: { kind: PostKind; postId: string; name: string; avatar: string | null; at: string; body: string; mine: boolean; hidden: boolean }) => (
@@ -91,23 +93,23 @@ export default function TopicScreen() {
           </Text>
         </View>
         {mine ? (
-          <PressableScale onPress={() => onDelete(kind, postId)} accessibilityRole="button" accessibilityLabel={kind === "topic" ? "Delete your topic" : "Delete your reply"} hitSlop={10}>
+          <PressableScale onPress={() => onDelete(kind, postId)} accessibilityRole="button" accessibilityLabel={kind === "topic" ? t("news.forum.deleteTopicA11y") : t("news.forum.deleteReplyA11y")} hitSlop={10}>
             <Ionicons name="trash-outline" size={17} color={colors.textFaint} />
           </PressableScale>
         ) : (
-          <PressableScale onPress={() => onReport(kind, postId)} accessibilityRole="button" accessibilityLabel={kind === "topic" ? "Report this topic" : "Report this reply"} hitSlop={10}>
+          <PressableScale onPress={() => onReport(kind, postId)} accessibilityRole="button" accessibilityLabel={kind === "topic" ? t("news.forum.reportTopicA11y") : t("news.forum.reportReplyA11y")} hitSlop={10}>
             <Ionicons name="flag-outline" size={17} color={colors.textFaint} />
           </PressableScale>
         )}
       </View>
-      {hidden ? <Chip label="Hidden after reports. Only you can see it." tone="warning" size="sm" variant="soft" /> : null}
+      {hidden ? <Chip label={t("news.forum.hiddenOwn")} tone="warning" size="sm" variant="soft" /> : null}
       <Text variant="body">{body}</Text>
     </View>
   );
 
   return (
     <Screen>
-      <PageHeader title="Topic" subtitle={topic ? categoryLabel(topic.category) : undefined} />
+      <PageHeader title={t("news.forum.topic")} subtitle={topic ? categoryLabel(topic.category, t) : undefined} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <ScrollView
           contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: 24, gap: spacing.md }}
@@ -117,22 +119,22 @@ export default function TopicScreen() {
           {topicQuery.isLoading ? (
             <ListSkeleton />
           ) : failure ? (
-            <ErrorState message={FORUM_FAILURE_TEXT[failure]} onRetry={() => void topicQuery.refetch()} />
+            <ErrorState message={forumFailureText(failure, t)} onRetry={() => void topicQuery.refetch()} />
           ) : !topic ? (
-            <EmptyState icon="chatbubbles-outline" title="This topic is no longer there" message="It may have been deleted by its writer or removed by our team." actionLabel="Back to the forum" onAction={() => router.back()} />
+            <EmptyState icon="chatbubbles-outline" title={t("news.forum.goneTitle")} message={t("news.forum.goneMsg")} actionLabel={t("news.forum.back")} onAction={() => router.back()} />
           ) : (
             <>
               <Text variant="h2">{topic.title}</Text>
               {renderPost({ kind: "topic", postId: topic.id, name: topic.authorName, avatar: topic.authorAvatar, at: topic.createdAt, body: topic.body, mine: topic.mine, hidden: topic.hidden })}
               <Text variant="overline" color="textFaint">
-                {repliesText(topic.replies)}
+                {repliesText(topic.replies, t)}
               </Text>
               {repliesQuery.isLoading ? <ListSkeleton /> : null}
-              {repliesQuery.error ? <ErrorState message={message(repliesQuery.error)} onRetry={() => void repliesQuery.refetch()} /> : null}
+              {repliesQuery.error ? <ErrorState message={message(repliesQuery.error, t)} onRetry={() => void repliesQuery.refetch()} /> : null}
               {replies.map((r) => renderPost({ kind: "reply", postId: r.id, name: r.authorName, avatar: r.authorAvatar, at: r.createdAt, body: r.body, mine: r.mine, hidden: r.hidden }))}
-              {repliesQuery.hasNextPage ? <Button title="Show more replies" variant="secondary" loading={repliesQuery.isFetchingNextPage} onPress={() => void repliesQuery.fetchNextPage()} /> : null}
+              {repliesQuery.hasNextPage ? <Button title={t("news.forum.showMore")} variant="secondary" loading={repliesQuery.isFetchingNextPage} onPress={() => void repliesQuery.fetchNextPage()} /> : null}
               <Text variant="caption" color="textFaint">
-                {FORUM_NOTE}
+                {t("news.forum.note")}
               </Text>
             </>
           )}
@@ -143,9 +145,9 @@ export default function TopicScreen() {
             {guest ? (
               <View style={{ gap: 8 }}>
                 <Text variant="bodySm" color="textMuted">
-                  {SIGN_IN_TO_POST}
+                  {t("news.forum.signIn")}
                 </Text>
-                <Button title="Sign in" icon="log-in-outline" onPress={() => router.push("/sign-in")} />
+                <Button title={t("news.common.signIn")} icon="log-in-outline" onPress={() => router.push("/sign-in")} />
               </View>
             ) : (
               <>
@@ -153,27 +155,27 @@ export default function TopicScreen() {
                   <Text variant="caption" color="loss" accessibilityLiveRegion="polite">
                     {problem}
                   </Text>
-                ) : leftText(draft, REPLY_MAX) ? (
+                ) : leftText(draft, REPLY_MAX, t) ? (
                   <Text variant="caption" color="textFaint">
-                    {leftText(draft, REPLY_MAX)}
+                    {leftText(draft, REPLY_MAX, t)}
                   </Text>
                 ) : null}
                 <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 10 }}>
                   <TextInput
                     testID="forum-reply"
                     value={draft}
-                    onChangeText={(t) => {
+                    onChangeText={(v) => {
                       setProblem(null);
-                      setDraft(t);
+                      setDraft(v);
                     }}
-                    placeholder="Write a reply"
+                    placeholder={t("news.forum.writeReply")}
                     placeholderTextColor={colors.textFaint}
                     multiline
                     maxLength={REPLY_MAX + 50}
-                    accessibilityLabel="Write a reply"
+                    accessibilityLabel={t("news.forum.writeReply")}
                     style={[styles.input, { borderColor: colors.borderStrong, borderRadius: radius.md, color: colors.text, fontFamily: fonts.regular, backgroundColor: colors.surface }]}
                   />
-                  <Button title="Send" icon="send-outline" loading={addReply.isPending} disabled={!draft.trim()} onPress={onSend} testID="forum-send" />
+                  <Button title={t("news.forum.send")} icon="send-outline" loading={addReply.isPending} disabled={!draft.trim()} onPress={onSend} testID="forum-send" />
                 </View>
               </>
             )}

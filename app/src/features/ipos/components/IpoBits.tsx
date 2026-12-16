@@ -6,8 +6,10 @@ import { StyleSheet, View } from "react-native";
 
 import { Chip, type ChipTone } from "@/components/ui/Chip";
 import { Text } from "@/components/ui/Text";
+import { english } from "@/features/ipos/countdownText";
 import type { Board, IpoListItem, IpoStatus } from "@/features/ipos/types";
 import { daysUntil, initials, inr, pct, times } from "@/lib/format";
+import { useT, type Translate } from "@/lib/i18n";
 import { useSignedColor, useTheme } from "@/lib/theme/ThemeProvider";
 
 export function statusTone(status: IpoStatus): ChipTone {
@@ -23,59 +25,62 @@ export function statusTone(status: IpoStatus): ChipTone {
   }
 }
 
-export function statusLabel(ipo: Pick<IpoListItem, "status" | "close_date" | "open_date" | "listing_date" | "dates_tba">): string {
+export function statusLabel(ipo: Pick<IpoListItem, "status" | "close_date" | "open_date" | "listing_date" | "dates_tba">, t: Translate = english): string {
   switch (ipo.status) {
     case "open": {
       const d = daysUntil(ipo.close_date);
-      if (d === 0) return "Closes today";
-      if (d === 1) return "Closes tomorrow";
-      return "Open";
+      if (d === 0) return t("ipoList.bits.closesToday");
+      if (d === 1) return t("ipoList.bits.closesTomorrow");
+      return t("status.open");
     }
     case "upcoming": {
-      if (ipo.dates_tba) return "Dates TBA";
+      if (ipo.dates_tba) return t("ipoList.bits.datesTba");
       const d = daysUntil(ipo.open_date);
-      if (d === 0) return "Opens today";
-      if (d === 1) return "Opens tomorrow";
-      return "Upcoming";
+      if (d === 0) return t("ipoList.bits.opensToday");
+      if (d === 1) return t("ipoList.bits.opensTomorrow");
+      return t("status.upcoming");
     }
     case "closed": {
       const d = daysUntil(ipo.listing_date);
-      if (d === 0) return "Lists today";
-      return "Closed";
+      if (d === 0) return t("ipoList.bits.listsToday");
+      return t("status.closed");
     }
     case "listed":
-      return "Listed";
+      return t("status.listed");
   }
 }
 
 /** Coloured dot + short status text. */
 export function StatusBadge({ ipo, size = "md" }: { ipo: Pick<IpoListItem, "status" | "close_date" | "open_date" | "listing_date" | "dates_tba">; size?: "sm" | "md" }) {
-  return <Chip label={statusLabel(ipo)} tone={statusTone(ipo.status)} dot size={size} />;
+  const t = useT();
+  return <Chip label={statusLabel(ipo, t)} tone={statusTone(ipo.status)} dot size={size} />;
 }
 
-export function boardLabel(board: Board, subType?: string | null): string {
-  if (board !== "sme") return "Mainboard";
-  if (subType && /nse/i.test(subType)) return "NSE SME";
-  if (subType && /bse/i.test(subType)) return "BSE SME";
-  return "SME";
+export function boardLabel(board: Board, subType?: string | null, t: Translate = english): string {
+  if (board !== "sme") return t("home.mainboard");
+  if (subType && /nse/i.test(subType)) return t("ipoList.bits.nseSme");
+  if (subType && /bse/i.test(subType)) return t("ipoList.bits.bseSme");
+  return t("home.sme");
 }
 
 /** Plain grey board text (no pill). */
 export function BoardTag({ board, subType, size = "sm" }: { board: Board; subType?: string | null; size?: "sm" | "md" }) {
+  const t = useT();
   return (
     <Text variant={size === "sm" ? "caption" : "label"} color="textMuted">
-      {boardLabel(board, subType)}
+      {boardLabel(board, subType, t)}
     </Text>
   );
 }
 
 export function CompanyLogo({ uri, name, size = 44 }: { uri: string | null | undefined; name: string; size?: number }) {
   const { colors } = useTheme();
+  const t = useT();
   const r = Math.round(size * 0.22);
   return (
     <View style={[styles.logoWrap, { width: size, height: size, borderRadius: r, backgroundColor: colors.surface, borderColor: colors.border }]}>
       {uri ? (
-        <Image source={{ uri }} style={{ width: size - 8, height: size - 8 }} contentFit="contain" transition={150} cachePolicy="memory-disk" accessibilityLabel={`${name} logo`} />
+        <Image source={{ uri }} style={{ width: size - 8, height: size - 8 }} contentFit="contain" transition={150} cachePolicy="memory-disk" accessibilityLabel={t("ipoList.bits.logo", { name })} />
       ) : (
         <Text variant="label" color="textMuted" weight="semibold">
           {initials(name)}
@@ -88,17 +93,18 @@ export function CompanyLogo({ uri, name, size = 44 }: { uri: string | null | und
 /** GMP as plain coloured text: "Expected Premium ₹36 (2.2%)". */
 export function GmpChip({ gmp, gmpPercent, size = "md" }: { gmp: number | null; gmpPercent: number | null; size?: "sm" | "md" }) {
   const { colors } = useTheme();
+  const t = useT();
   if (gmp === null) {
     return (
       <Text variant={size === "sm" ? "caption" : "numSm"} color="textFaint">
-        Expected Premium —
+        {t("ipoList.bits.premium")} —
       </Text>
     );
   }
   const color = gmp > 0 ? colors.gain : gmp < 0 ? colors.loss : colors.textMuted;
   return (
     <Text variant={size === "sm" ? "caption" : "numSm"} color={color} numeric>
-      Expected Premium {inr(gmp)}
+      {t("ipoList.bits.premium")} {inr(gmp)}
       {gmpPercent !== null ? ` (${pct(gmpPercent, { sign: false, decimals: 1 })})` : ""}
     </Text>
   );
@@ -132,6 +138,7 @@ export function GainText({ value, variant = "numMd", prefix }: { value: number |
 /** Thin subscription bar with a 1x marker. */
 export function SubscriptionMeter({ total, retail, nii, qib, compact }: { total: number | null; retail?: number | null; nii?: number | null; qib?: number | null; compact?: boolean }) {
   const { colors } = useTheme();
+  const t = useT();
   if (total === null) return null;
   const cap = total <= 1 ? 1 : total <= 10 ? 10 : total <= 50 ? 50 : 200;
   const w = Math.max(2, Math.min(100, (total / cap) * 100));
@@ -140,7 +147,7 @@ export function SubscriptionMeter({ total, retail, nii, qib, compact }: { total:
     <View style={{ gap: 6 }}>
       <View style={styles.meterRow}>
         <Text variant="caption" color="textMuted">
-          Subscribed
+          {t("ipoList.bits.subscribed")}
         </Text>
         <Text variant="numSm" color={color} numeric>
           {times(total)}
@@ -153,7 +160,7 @@ export function SubscriptionMeter({ total, retail, nii, qib, compact }: { total:
       {!compact && (retail !== undefined || nii !== undefined || qib !== undefined) ? (
         <View style={styles.breakdown}>
           {[
-            ["Retail", retail],
+            [t("ipoList.compare.retail"), retail],
             ["NII", nii],
             ["QIB", qib],
           ].map(([label, v]) => (

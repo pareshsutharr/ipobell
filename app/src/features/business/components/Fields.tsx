@@ -5,6 +5,7 @@ import React from "react";
 import { StyleSheet, TextInput, View, type KeyboardTypeOptions, type StyleProp, type ViewStyle } from "react-native";
 
 import { PressableScale, Text, useToneColors, type ChipTone } from "@/components/ui";
+import type { Translate } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
 interface FieldProps {
@@ -167,6 +168,12 @@ export function PillChoice<T extends string | number | boolean>({ options, value
 export const YES_NO: Option<boolean>[] = [
   { value: true, label: "Yes" },
   { value: false, label: "No" },
+];
+
+/** Yes / No in the chosen language. */
+export const yesNo = (t: Translate): Option<boolean>[] => [
+  { value: true, label: t("businessTools.common.yes") },
+  { value: false, label: t("businessTools.common.no") },
 ];
 
 /** Thin progress / score bar. */

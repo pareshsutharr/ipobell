@@ -5,34 +5,36 @@ import { StyleSheet, View } from "react-native";
 
 import { Section, Text } from "@/components/ui";
 import { useFeatureSwitches } from "@/features/flags/useFeatureSwitches";
-import { computeDataScore, DATA_SCORE_LABEL, DATA_SCORE_NOTE, scoreInputs, scoreText } from "@/features/ipos/dataScore";
+import { computeDataScore, scoreInputs, scoreText } from "@/features/ipos/dataScore";
 import { useFinancials } from "@/features/ipos/hooks";
 import type { Ipo } from "@/features/ipos/types";
+import { useT } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
 export function DataScoreSection({ ipo }: { ipo: Ipo }) {
   const { colors } = useTheme();
+  const t = useT();
   const switches = useFeatureSwitches();
   const { data: rows } = useFinancials(ipo.id);
   if (!switches.dataScore) return null;
-  const score = computeDataScore(scoreInputs(ipo, rows));
+  const score = computeDataScore(scoreInputs(ipo, rows, t), t);
   // Nothing reported at all: the financials section already says so.
   if (score.available === 0) return null;
 
   return (
-    <Section title={DATA_SCORE_LABEL} subtitle="Arithmetic on reported figures. Not a rating or a recommendation.">
+    <Section title={t("ipoDetail.score.title")} subtitle={t("ipoDetail.score.subtitle")}>
       {score.enough ? (
         <View style={styles.total}>
           <Text variant="display" numeric>
-            {scoreText(score)}
+            {scoreText(score, t)}
           </Text>
           <Text variant="caption" color="textMuted" style={{ flex: 1 }}>
-            {score.missing.length ? `points. Not specified: ${score.missing.join(", ")}, so the total is out of ${score.max}.` : "points, from the four figures below."}
+            {score.missing.length ? t("ipoDetail.score.totalMissing", { missing: score.missing.join(", "), max: score.max }) : t("ipoDetail.score.totalAll")}
           </Text>
         </View>
       ) : (
         <Text variant="bodySm" color="textMuted">
-          No total is shown: fewer than three of the four figures are reported for this company.
+          {t("ipoDetail.score.noTotal")}
         </Text>
       )}
 
@@ -44,7 +46,7 @@ export function DataScoreSection({ ipo }: { ipo: Ipo }) {
                 {p.title}
               </Text>
               <Text variant="title" numeric color={p.points === null ? "textFaint" : "text"}>
-                {p.points === null ? "Not specified" : `${p.points} of ${p.max}`}
+                {p.points === null ? t("ipoDetail.score.notSpecified") : t("ipoDetail.score.of", { points: p.points, max: p.max })}
               </Text>
             </View>
             <Text variant="bodySm" color="textMuted" style={{ marginTop: 2 }}>
@@ -59,7 +61,7 @@ export function DataScoreSection({ ipo }: { ipo: Ipo }) {
       </View>
 
       <Text variant="caption" color="textFaint" style={{ marginTop: 12, lineHeight: 17 }}>
-        {DATA_SCORE_NOTE}
+        {t("ipoDetail.score.note")}
       </Text>
     </Section>
   );

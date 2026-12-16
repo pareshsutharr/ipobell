@@ -82,6 +82,8 @@ export default function TabsLayout() {
       backBehavior="history"
       screenOptions={{
         headerShown: false,
+        // A typed reply sits right on the keyboard, not on a tab bar pushed up with it.
+        tabBarHideOnKeyboard: true,
         tabBarActiveTintColor: colors.brandDeep,
         tabBarInactiveTintColor: colors.textMuted,
         tabBarStyle: {

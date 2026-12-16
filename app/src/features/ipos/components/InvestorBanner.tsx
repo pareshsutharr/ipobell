@@ -4,16 +4,25 @@
 //   2. Allotment check    → the Allotment tab (for the person and their family)
 //   3. News and updates   → the News tab
 // The Business view shows BusinessBanner in the same place.
-import React from "react";
+import React, { useMemo } from "react";
 
+import { english } from "@/features/ipos/countdownText";
 import { BannerCarousel, type BannerSlide } from "@/features/shell/components/BannerCarousel";
+import { useT, type Translate } from "@/lib/i18n";
 
-export const INVESTOR_SLIDES: BannerSlide[] = [
-  { key: "alerts", image: require("../../../../assets/banners/investor-alerts.jpg"), accent: "#1E5BD8", title: "Get your custom alerts", body: "IPO dates, allotment, listing and Expected Premium", button: "Set alerts", href: "/notifications", tab: false },
-  { key: "allotment", image: require("../../../../assets/banners/investor-allotment.jpg"), accent: "#0F8A5F", title: "Check IPO allotment", body: "For you and your family, in one place", button: "Check now", href: "/allotment", tab: true },
-  { key: "news", image: require("../../../../assets/banners/investor-news.jpg"), accent: "#0F2D52", title: "IPO news and updates", body: "The latest on every IPO, as it happens", button: "Read news", href: "/headlines", tab: true },
-];
+/** The three slides, worded in the person's language. */
+export function investorSlides(t: Translate = english): BannerSlide[] {
+  return [
+    { key: "alerts", image: require("../../../../assets/banners/investor-alerts.jpg"), accent: "#1E5BD8", title: t("ipoList.banner.alertsTitle"), body: t("ipoList.banner.alertsBody"), button: t("ipoList.banner.alertsButton"), href: "/notifications", tab: false },
+    { key: "allotment", image: require("../../../../assets/banners/investor-allotment.jpg"), accent: "#0F8A5F", title: t("ipoList.banner.allotTitle"), body: t("ipoList.banner.allotBody"), button: t("ipoList.banner.allotButton"), href: "/allotment", tab: true },
+    { key: "news", image: require("../../../../assets/banners/investor-news.jpg"), accent: "#0F2D52", title: t("ipoList.banner.newsTitle"), body: t("ipoList.banner.newsBody"), button: t("ipoList.banner.newsButton"), href: "/headlines", tab: true },
+  ];
+}
+
+export const INVESTOR_SLIDES: BannerSlide[] = investorSlides();
 
 export function InvestorBanner() {
-  return <BannerCarousel slides={INVESTOR_SLIDES} name="investor" />;
+  const t = useT();
+  const slides = useMemo(() => investorSlides(t), [t]);
+  return <BannerCarousel slides={slides} name="investor" />;
 }

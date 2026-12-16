@@ -5,6 +5,7 @@ import { StyleSheet, View } from "react-native";
 import { IconButton } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
 import { useTheme } from "@/lib/theme/ThemeProvider";
+import { useSay } from "@/lib/wording";
 
 interface Props {
   title: string;
@@ -18,9 +19,10 @@ interface Props {
 /** Simple page header: back button, title, optional right slot. */
 export function PageHeader({ title, subtitle, right, onBack, noBack }: Props) {
   const { spacing } = useTheme();
+  const t = useSay();
   return (
     <View style={[styles.row, { paddingHorizontal: spacing.lg, paddingVertical: spacing.md }]}>
-      {!noBack ? <IconButton icon="arrow-back" accessibilityLabel="Go back" onPress={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace("/")))} /> : null}
+      {!noBack ? <IconButton icon="arrow-back" accessibilityLabel={t("shell.common.goBack")} onPress={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace("/")))} /> : null}
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text variant="h2" numberOfLines={1}>
           {title}

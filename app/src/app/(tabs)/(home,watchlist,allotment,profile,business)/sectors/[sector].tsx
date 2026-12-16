@@ -10,17 +10,14 @@ import { flattenPages, totalOf } from "@/features/ipos/paging";
 import { isNotSetUpError, paramToState, stateLabel } from "@/features/ipos/states";
 import type { IpoListItem, IpoStatus } from "@/features/ipos/types";
 import { PageHeader } from "@/features/shell/components/PageHeader";
+import { useT } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
-const STATUSES: { value: IpoStatus; label: string }[] = [
-  { value: "open", label: "Open" },
-  { value: "upcoming", label: "Upcoming" },
-  { value: "closed", label: "Closed" },
-  { value: "listed", label: "Listed" },
-];
+const STATUSES: IpoStatus[] = ["open", "upcoming", "closed", "listed"];
 
 export default function SectorIposScreen() {
   const { colors, spacing } = useTheme();
+  const t = useT();
   const params = useLocalSearchParams<{ sector: string }>();
   const sector = paramToState(params.sector);
   const [status, setStatus] = useState<IpoStatus | null>(null);
@@ -40,9 +37,9 @@ export default function SectorIposScreen() {
 
   const Header = (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: spacing.sm }}>
-      <FilterChip label="All" selected={status === null} onPress={() => setStatus(null)} count={mine?.total} />
+      <FilterChip label={t("home.all")} selected={status === null} onPress={() => setStatus(null)} count={mine?.total} />
       {STATUSES.map((s) => (
-        <FilterChip key={s.value} label={s.label} selected={status === s.value} onPress={() => setStatus(s.value)} count={mine ? mine[s.value] : undefined} />
+        <FilterChip key={s} label={t(`status.${s}`)} selected={status === s} onPress={() => setStatus(s)} count={mine ? mine[s] : undefined} />
       ))}
     </ScrollView>
   );
@@ -50,10 +47,10 @@ export default function SectorIposScreen() {
   const Footer = (
     <View style={{ paddingVertical: spacing.xl, gap: spacing.md }}>
       {isFetchingNextPage ? (
-        <ActivityIndicator color={colors.primary} accessibilityLabel="Loading more IPOs" />
+        <ActivityIndicator color={colors.primary} accessibilityLabel={t("ipoList.home.loadingMore")} />
       ) : !hasNextPage && rows.length > 0 ? (
         <Text variant="caption" color="textFaint" align="center">
-          All {total ?? rows.length} shown
+          {t("ipoList.home.allShown", { n: total ?? rows.length })}
         </Text>
       ) : null}
       <Disclaimer compact />
@@ -70,7 +67,7 @@ export default function SectorIposScreen() {
     );
   } else if (list.isError && !list.data) {
     body = isNotSetUpError(list.error) ? (
-      <EmptyState icon="pie-chart-outline" title="Sector view is being set up" message="This view will appear once our servers are updated. Please check back soon." />
+      <EmptyState icon="pie-chart-outline" title={t("ipoList.sectors.setupTitle")} message={t("ipoList.list.setupMsg")} />
     ) : (
       <ErrorState message={list.error instanceof Error ? list.error.message : undefined} onRetry={() => list.refetch()} />
     );
@@ -82,7 +79,7 @@ export default function SectorIposScreen() {
         keyExtractor={(item) => item.id}
         ListHeaderComponent={Header}
         ListFooterComponent={Footer}
-        ListEmptyComponent={<EmptyState icon="file-tray-outline" title={status ? `No ${status} IPOs here` : "No IPOs here"} message={status ? "Try another status." : undefined} compact />}
+        ListEmptyComponent={<EmptyState icon="file-tray-outline" title={status ? t(`ipoList.list.empty.${status}`) : t("ipoList.list.emptyAny")} message={status ? t("ipoList.list.tryStatus") : undefined} compact />}
         refreshControl={<RefreshControl refreshing={list.isRefetching && !isFetchingNextPage} onRefresh={() => void list.refetch()} tintColor={colors.primary} colors={[colors.primary]} />}
         onEndReached={loadMore}
         onEndReachedThreshold={0.6}
@@ -94,7 +91,7 @@ export default function SectorIposScreen() {
 
   return (
     <Screen>
-      <PageHeader title={stateLabel(sector)} subtitle={sector ? "IPOs in this sector" : "IPOs whose sector is not known yet"} />
+      <PageHeader title={stateLabel(sector, t)} subtitle={sector ? t("ipoList.sectors.oneSub") : t("ipoList.sectors.oneSubUnknown")} />
       <View style={{ flex: 1 }}>{body}</View>
     </Screen>
   );

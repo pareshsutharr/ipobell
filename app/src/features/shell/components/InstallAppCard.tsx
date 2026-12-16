@@ -8,6 +8,7 @@ import { Image, Platform, StyleSheet, View } from "react-native";
 import { Button, IconButton, Text } from "@/components/ui";
 import { track } from "@/lib/analytics";
 import { useTheme } from "@/lib/theme/ThemeProvider";
+import { useSay } from "@/lib/wording";
 
 const CLOSED_KEY = "bip.installCard.closed";
 
@@ -46,6 +47,7 @@ function startMode(): Mode {
 /** `flush`: the parent already has side padding. */
 export function InstallAppCard({ flush }: { flush?: boolean } = {}) {
   const { colors, spacing, radius } = useTheme();
+  const t = useSay();
   const [mode, setMode] = useState<Mode>(startMode);
 
   useEffect(() => {
@@ -95,16 +97,16 @@ export function InstallAppCard({ flush }: { flush?: boolean } = {}) {
         <Image source={{ uri: "/icons/icon-192.png" }} style={styles.icon} accessibilityIgnoresInvertColors />
         <View style={{ flex: 1, gap: 2 }}>
           <Text variant="title" color="#FFFFFF">
-            Get the Be IPO Ready app
+            {t("shell.install.title")}
           </Text>
           <Text variant="caption" color="rgba(255,255,255,0.8)">
-            {mode === "ios" ? "Add it to your Home Screen. Opens full screen, like an app." : "Install it on this phone. Free, opens full screen, no Play Store needed."}
+            {mode === "ios" ? t("shell.install.iosBody") : t("shell.install.body")}
           </Text>
         </View>
-        <IconButton icon="close" accessibilityLabel="Close" onPress={close} color="#FFFFFF" />
+        <IconButton icon="close" accessibilityLabel={t("shell.common.close")} onPress={close} color="#FFFFFF" />
       </View>
       {mode === "prompt" ? (
-        <Button title="Install the app" icon="download-outline" variant="gold" onPress={() => void install()} />
+        <Button title={t("shell.install.button")} icon="download-outline" variant="gold" onPress={() => void install()} />
       ) : (
         <View style={{ gap: 8 }}>
           <View style={styles.step}>
@@ -112,7 +114,7 @@ export function InstallAppCard({ flush }: { flush?: boolean } = {}) {
               1.
             </Text>
             <Text variant="caption" color="#FFFFFF" style={{ flex: 1 }}>
-              Tap the Share button <Ionicons name="share-outline" size={14} color="#FFFFFF" /> at the bottom of Safari
+              {t("shell.install.step1Before")} <Ionicons name="share-outline" size={14} color="#FFFFFF" /> {t("shell.install.step1After")}
             </Text>
           </View>
           <View style={styles.step}>
@@ -120,7 +122,7 @@ export function InstallAppCard({ flush }: { flush?: boolean } = {}) {
               2.
             </Text>
             <Text variant="caption" color="#FFFFFF" style={{ flex: 1 }}>
-              Choose “Add to Home Screen”, then Add
+              {t("shell.install.step2")}
             </Text>
           </View>
         </View>

@@ -34,13 +34,12 @@ import {
 import {
   bodyProblem,
   cleanBody,
-  COMMENT_FAILURE_TEXT,
-  COMMENTS_NOTE,
+  commentFailureText,
+  isCommentFailure,
   MAX_COMMENT_LENGTH,
-  POSTING_NOTE,
   remainingText,
   REPORT_REASONS,
-  SIGN_IN_TO_COMMENT,
+  reportReasonLabel,
   type Comment,
   type ReportReason,
 } from "@/features/comments/comments";
@@ -51,11 +50,23 @@ import { track } from "@/lib/analytics";
 import { useProfile } from "@/lib/auth/hooks";
 import { useAuth } from "@/lib/auth/store";
 import { timeAgo } from "@/lib/format";
+import { useT } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
 export default function CommentsScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const { colors, spacing, radius, fonts } = useTheme();
+  const t = useT();
+  /** The sentence for a failure, in the person's language. */
+  const failText = useCallback(
+    (e: unknown) =>
+      e instanceof CommentError
+        ? isCommentFailure(e.kind)
+          ? commentFailureText(e.kind, t)
+          : e.message
+        : commentFailureText("failed", t),
+    [t],
+  );
   const user = useAuth((s) => s.user);
   const guest = isGuestUser(user);
   const profile = useProfile();
@@ -74,12 +85,13 @@ export default function CommentsScreen() {
     () => (comments.data?.pages ?? []).flat(),
     [comments.data],
   );
-  const left = remainingText(text);
+  const left = remainingText(text, t);
+  const over = cleanBody(text).length > MAX_COMMENT_LENGTH;
   const canSend =
     cleanBody(text).length >= 2 && !post.isPending && Boolean(ipoId);
 
   const send = useCallback(async () => {
-    const problem = bodyProblem(text);
+    const problem = bodyProblem(text, t);
     if (problem) return setError(problem);
     setError(null);
     try {
@@ -89,27 +101,20 @@ export default function CommentsScreen() {
       list.current?.scrollToOffset({ offset: 0, animated: true });
       track("comment_post", { slug, length: cleanBody(text).length });
     } catch (e) {
-      setError(
-        e instanceof CommentError ? e.message : COMMENT_FAILURE_TEXT.failed,
-      );
+      setError(failText(e));
     }
-  }, [text, post, slug]);
+  }, [text, post, slug, t, failText]);
 
   const confirmDelete = (c: Comment) => {
-    Alert.alert("Delete your comment?", "This cannot be undone.", [
-      { text: "Cancel", style: "cancel" },
+    Alert.alert(t("news.comments.deleteQ"), t("news.common.cannotUndo"), [
+      { text: t("news.common.cancel"), style: "cancel" },
       {
-        text: "Delete",
+        text: t("news.common.delete"),
         style: "destructive",
         onPress: () =>
           remove.mutate(c.id, {
             onError: (e) =>
-              Alert.alert(
-                "Couldn't delete",
-                e instanceof CommentError
-                  ? e.message
-                  : COMMENT_FAILURE_TEXT.failed,
-              ),
+              Alert.alert(t("news.comments.couldntDelete"), failText(e)),
           }),
       },
     ]);
@@ -121,13 +126,13 @@ export default function CommentsScreen() {
       {
         onSuccess: () => {
           track("comment_report", { slug, reason });
-          Alert.alert("Thank you", "Our team will look at this comment.");
+          Alert.alert(
+            t("news.common.thanks"),
+            t("news.comments.teamWillLook"),
+          );
         },
         onError: (e) =>
-          Alert.alert(
-            "Couldn't report",
-            e instanceof CommentError ? e.message : COMMENT_FAILURE_TEXT.failed,
-          ),
+          Alert.alert(t("news.comments.couldntReport"), failText(e)),
       },
     );
   };
@@ -135,23 +140,23 @@ export default function CommentsScreen() {
   const askReport = (c: Comment) => {
     if (guest)
       return Alert.alert(
-        "Sign in to report",
-        "Create an account or sign in to report a comment.",
+        t("news.common.signInToReport"),
+        t("news.comments.signInToReportMsg"),
         [
-          { text: "Not now", style: "cancel" },
+          { text: t("news.comments.notNow"), style: "cancel" },
           {
-            text: "Sign in",
+            text: t("news.common.signIn"),
             onPress: () =>
               router.push({ pathname: "/sign-in", params: { link: "1" } }),
           },
         ],
       );
-    const labels = REPORT_REASONS.map((r) => r.label);
+    const labels = REPORT_REASONS.map((r) => reportReasonLabel(r.value, t));
     if (Platform.OS === "ios") {
       ActionSheetIOS.showActionSheetWithOptions(
         {
-          title: "Report this comment",
-          options: [...labels, "Cancel"],
+          title: t("news.comments.report"),
+          options: [...labels, t("news.common.cancel")],
           cancelButtonIndex: labels.length,
         },
         (i) => {
@@ -160,29 +165,29 @@ export default function CommentsScreen() {
       );
     } else {
       // Android alerts hold three buttons: the common reasons first, the rest under "More"
-      Alert.alert("Report this comment", "Why are you reporting it?", [
+      Alert.alert(t("news.comments.report"), t("news.common.whyReport"), [
         {
-          text: REPORT_REASONS[0].label,
+          text: labels[0],
           onPress: () => sendReport(c, REPORT_REASONS[0].value),
         },
         {
-          text: REPORT_REASONS[1].label,
+          text: labels[1],
           onPress: () => sendReport(c, REPORT_REASONS[1].value),
         },
         {
-          text: "More",
+          text: t("news.comments.more"),
           onPress: () =>
-            Alert.alert("Report this comment", undefined, [
+            Alert.alert(t("news.comments.report"), undefined, [
               {
-                text: REPORT_REASONS[2].label,
+                text: labels[2],
                 onPress: () => sendReport(c, REPORT_REASONS[2].value),
               },
               {
-                text: REPORT_REASONS[3].label,
+                text: labels[3],
                 onPress: () => sendReport(c, REPORT_REASONS[3].value),
               },
               {
-                text: REPORT_REASONS[4].label,
+                text: labels[4],
                 onPress: () => sendReport(c, REPORT_REASONS[4].value),
               },
             ]),
@@ -191,11 +196,12 @@ export default function CommentsScreen() {
     }
   };
 
-  const title = ipo.data?.display_name ?? ipo.data?.name ?? "IPO";
+  const title =
+    ipo.data?.display_name ?? ipo.data?.name ?? t("news.comments.ipo");
 
   return (
     <Screen>
-      <PageHeader title="Comments" subtitle={title} />
+      <PageHeader title={t("news.comments.title")} subtitle={title} />
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         style={{ flex: 1 }}
@@ -208,13 +214,9 @@ export default function CommentsScreen() {
         ) : comments.isError && !comments.data ? (
           <EmptyState
             icon="chatbubbles-outline"
-            title="Comments are not available"
-            message={
-              comments.error instanceof CommentError
-                ? comments.error.message
-                : COMMENT_FAILURE_TEXT.failed
-            }
-            actionLabel="Try again"
+            title={t("news.comments.unavailable")}
+            message={failText(comments.error)}
+            actionLabel={t("news.comments.tryAgain")}
             onAction={() => void comments.refetch()}
           />
         ) : (
@@ -251,14 +253,14 @@ export default function CommentsScreen() {
                   lineHeight: 17,
                 }}
               >
-                {COMMENTS_NOTE}
+                {t("news.comments.note")}
               </Text>
             }
             ListEmptyComponent={
               <EmptyState
                 icon="chatbubbles-outline"
-                title="No comments yet"
-                message={`Be the first to share your view on ${title}.`}
+                title={t("news.comments.empty")}
+                message={t("news.comments.emptyMsg", { name: title })}
               />
             }
             ListFooterComponent={
@@ -303,7 +305,7 @@ export default function CommentsScreen() {
                           color="brand"
                           style={{ fontSize: 10, lineHeight: 13 }}
                         >
-                          You
+                          {t("news.comments.you")}
                         </Text>
                       </View>
                     ) : null}
@@ -324,7 +326,7 @@ export default function CommentsScreen() {
                       color="warning"
                       style={{ marginTop: 4 }}
                     >
-                      Hidden from others after reports. Our team will review it.
+                      {t("news.comments.hidden")}
                     </Text>
                   ) : null}
                 </View>
@@ -336,8 +338,8 @@ export default function CommentsScreen() {
                   accessibilityRole="button"
                   accessibilityLabel={
                     item.mine
-                      ? "Delete your comment"
-                      : `Report comment by ${item.authorName}`
+                      ? t("news.comments.deleteA11y")
+                      : t("news.comments.reportA11y", { name: item.authorName })
                   }
                   style={styles.more}
                 >
@@ -366,11 +368,11 @@ export default function CommentsScreen() {
             {guest ? (
               <View style={{ gap: 8, paddingVertical: 4 }}>
                 <Text variant="bodySm" color="textMuted">
-                  {SIGN_IN_TO_COMMENT}
+                  {t("news.comments.signIn")}
                 </Text>
                 <View style={{ flexDirection: "row", gap: 10 }}>
                   <Button
-                    title="Create account"
+                    title={t("news.comments.createAccount")}
                     size="sm"
                     variant="dark"
                     onPress={() =>
@@ -381,7 +383,7 @@ export default function CommentsScreen() {
                     }
                   />
                   <Button
-                    title="Sign in"
+                    title={t("news.common.signIn")}
                     size="sm"
                     variant="secondary"
                     onPress={() => router.push("/sign-in")}
@@ -414,7 +416,7 @@ export default function CommentsScreen() {
                       setText(t.slice(0, MAX_COMMENT_LENGTH + 50));
                       setError(null);
                     }}
-                    placeholder="Write a comment"
+                    placeholder={t("news.comments.write")}
                     placeholderTextColor={colors.textFaint}
                     multiline
                     maxLength={MAX_COMMENT_LENGTH + 50}
@@ -428,13 +430,13 @@ export default function CommentsScreen() {
                         backgroundColor: colors.surface,
                       },
                     ]}
-                    accessibilityLabel="Write a comment"
+                    accessibilityLabel={t("news.comments.write")}
                   />
                   <PressableScale
                     onPress={() => void send()}
                     disabled={!canSend}
                     accessibilityRole="button"
-                    accessibilityLabel="Post comment"
+                    accessibilityLabel={t("news.comments.postA11y")}
                     style={[
                       styles.send,
                       {
@@ -458,12 +460,12 @@ export default function CommentsScreen() {
                     style={{ flex: 1 }}
                     numberOfLines={1}
                   >
-                    {POSTING_NOTE}
+                    {t("news.comments.postingNote")}
                   </Text>
                   {left ? (
                     <Text
                       variant="caption"
-                      color={left.endsWith("too many") ? "loss" : "textFaint"}
+                      color={over ? "loss" : "textFaint"}
                       numeric
                     >
                       {left}

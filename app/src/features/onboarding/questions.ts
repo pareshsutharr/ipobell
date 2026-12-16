@@ -172,21 +172,37 @@ export function stepAnswered(step: Step, a: Answers): boolean {
   }
 }
 
-/** What stops this step from being left, as a sentence; null if it can be left. */
-export function stepProblem(step: Step, draft: Record<string, unknown>): string | null {
+export type StepProblem = "company_name" | "phone" | "call_needs_phone" | "choose_many" | "choose_one";
+
+const PROBLEM_TEXT: Record<StepProblem, string> = {
+  company_name: "Enter your company's name.",
+  phone: "Enter a 10-digit mobile number, or leave it empty.",
+  call_needs_phone: "Add your mobile number so we can call you, or untick the box.",
+  choose_many: "Choose at least one.",
+  choose_one: "Choose one to continue.",
+};
+
+/** What stops this step from being left; null if it can be left. The screen words it in the person's language. */
+export function stepProblemCode(step: Step, draft: Record<string, unknown>): StepProblem | null {
   if (step.key === "company") {
     const name = text(draft.company_name, 120);
-    if (!name || name.length < 2) return "Enter your company's name.";
+    if (!name || name.length < 2) return "company_name";
     return null;
   }
   if (step.key === "contact") {
     const typed = typeof draft.phone === "string" && draft.phone.trim().length > 0;
-    if (typed && !cleanPhone(draft.phone)) return "Enter a 10-digit mobile number, or leave it empty.";
-    if (draft.wants_call === true && !cleanPhone(draft.phone)) return "Add your mobile number so we can call you, or untick the box.";
+    if (typed && !cleanPhone(draft.phone)) return "phone";
+    if (draft.wants_call === true && !cleanPhone(draft.phone)) return "call_needs_phone";
     return null;
   }
-  if (step.kind === "multi") return Array.isArray(draft[step.key]) && (draft[step.key] as unknown[]).length ? null : "Choose at least one.";
-  return has(step.choices ?? [], draft[step.key]) ? null : "Choose one to continue.";
+  if (step.kind === "multi") return Array.isArray(draft[step.key]) && (draft[step.key] as unknown[]).length ? null : "choose_many";
+  return has(step.choices ?? [], draft[step.key]) ? null : "choose_one";
+}
+
+/** What stops this step from being left, as an English sentence; null if it can be left. */
+export function stepProblem(step: Step, draft: Record<string, unknown>): string | null {
+  const code = stepProblemCode(step, draft);
+  return code ? PROBLEM_TEXT[code] : null;
 }
 
 /** How many of the role's questions are answered, and whether the setup counts as done. */

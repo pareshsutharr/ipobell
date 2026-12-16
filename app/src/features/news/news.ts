@@ -1,4 +1,7 @@
 // News headlines as the screen shows them. Pure: cleaning what the server sent, removing repeats, grouping by day.
+import { englishT } from "@/features/news/topics";
+import type { Translate } from "@/lib/i18n";
+
 export interface NewsItem {
   id: string;
   title: string;
@@ -68,7 +71,7 @@ function istDay(ms: number): string {
 }
 
 /** Newest first, split by the day the headline was published (IST). */
-export function groupByDay(items: NewsItem[], now: Date = new Date()): NewsDay[] {
+export function groupByDay(items: NewsItem[], now: Date = new Date(), t: Translate = englishT): NewsDay[] {
   const today = istDay(now.getTime());
   const yesterday = istDay(now.getTime() - 86_400_000);
   const sorted = [...items].sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt));
@@ -78,7 +81,7 @@ export function groupByDay(items: NewsItem[], now: Date = new Date()): NewsDay[]
     const key = istDay(Date.parse(item.publishedAt));
     if (key !== current) {
       current = key;
-      const heading = key === today ? "Today" : key === yesterday ? "Yesterday" : `${Number(key.slice(8))} ${MONTHS[Number(key.slice(5, 7)) - 1]} ${key.slice(0, 4)}`;
+      const heading = key === today ? t("news.day.today") : key === yesterday ? t("news.day.yesterday") : `${Number(key.slice(8))} ${MONTHS[Number(key.slice(5, 7)) - 1]} ${key.slice(0, 4)}`;
       days.push({ heading, items: [] });
     }
     days[days.length - 1].items.push(item);
@@ -87,11 +90,11 @@ export function groupByDay(items: NewsItem[], now: Date = new Date()): NewsDay[]
 }
 
 /** "5 min ago", "3 h ago", "2 d ago": short enough to sit beside the publisher's name. */
-export function shortAgo(iso: string, now: Date = new Date()): string {
+export function shortAgo(iso: string, now: Date = new Date(), t: Translate = englishT): string {
   const mins = Math.max(0, Math.round((now.getTime() - Date.parse(iso)) / 60_000));
-  if (mins < 1) return "just now";
-  if (mins < 60) return `${mins} min ago`;
+  if (mins < 1) return t("news.ago.now");
+  if (mins < 60) return t("news.ago.min", { n: mins });
   const hours = Math.round(mins / 60);
-  if (hours < 24) return `${hours} h ago`;
-  return `${Math.round(hours / 24)} d ago`;
+  if (hours < 24) return t("news.ago.hours", { n: hours });
+  return t("news.ago.days", { n: Math.round(hours / 24) });
 }

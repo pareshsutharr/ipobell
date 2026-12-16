@@ -6,15 +6,18 @@ import { StyleSheet, View } from "react-native";
 import { Button, Card, Text } from "@/components/ui";
 import { isWin } from "@/features/applications/celebration";
 import { ConfettiRain } from "@/features/applications/components/ConfettiRain";
-import { relationLabel, sharesLine, statusLook, type FamilyResult, type StatusTone } from "@/features/applications/family";
+import { relationLabel, resultMessage, sharesLine, statusLook, type FamilyResult, type StatusTone } from "@/features/applications/family";
 import { maskPan } from "@/features/applications/pan";
 import { timeAgo } from "@/lib/format";
+import { useLanguage, useT } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
 interface Props {
   result: FamilyResult;
   ipoName: string;
   registrarName: string | null;
+  /** The IPO's allotment date (yyyy-mm-dd), for wording the result in languages other than English. */
+  allotmentDate?: string | null;
   /** Ask the registrar again for this person. */
   onRetry?: () => void;
   retrying?: boolean;
@@ -22,9 +25,11 @@ interface Props {
   onOpenRegistrar?: () => void;
 }
 
-export function FamilyResultCard({ result, ipoName, registrarName, onRetry, retrying, onOpenRegistrar }: Props) {
+export function FamilyResultCard({ result, ipoName, registrarName, allotmentDate = null, onRetry, retrying, onOpenRegistrar }: Props) {
   const { colors } = useTheme();
-  const look = statusLook(result.status);
+  const t = useT();
+  const lang = useLanguage((s) => s.lang);
+  const look = statusLook(result.status, t);
   const tone: Record<StatusTone, { fg: string; bg: string }> = {
     gain: { fg: colors.gain, bg: colors.gainSoft },
     loss: { fg: colors.loss, bg: colors.lossSoft },
@@ -33,8 +38,10 @@ export function FamilyResultCard({ result, ipoName, registrarName, onRetry, retr
     neutral: { fg: colors.textMuted, bg: colors.surfaceAlt },
   };
   const c = tone[look.tone];
-  const relation = relationLabel(result.relation);
-  const shares = sharesLine(result.status, result.sharesAllotted, result.sharesApplied);
+  const relation = relationLabel(result.relation, t);
+  const shares = sharesLine(result.status, result.sharesAllotted, result.sharesApplied, t);
+  // The server words its message in English; in another language the same sentence is built here.
+  const message = lang === "en" ? result.message : resultMessage(result, { registrarName, allotmentDate }, t);
   const showRetry = Boolean(onRetry) && result.canRetry;
   const showRegistrar = Boolean(onOpenRegistrar) && (result.status === "manual" || result.status === "lookup_failed");
 
@@ -52,7 +59,7 @@ export function FamilyResultCard({ result, ipoName, registrarName, onRetry, retr
             {maskPan(result.panLast4)}
           </Text>
         </View>
-        <View style={[styles.pill, { backgroundColor: c.bg }]} accessible accessibilityLabel={`Status: ${look.label}`}>
+        <View style={[styles.pill, { backgroundColor: c.bg }]} accessible accessibilityLabel={t("allotment.card.statusA11y", { status: look.label })}>
           <Ionicons name={look.icon} size={14} color={c.fg} />
           <Text variant="caption" color={c.fg} weight="bold" numberOfLines={1}>
             {look.label}
@@ -66,19 +73,19 @@ export function FamilyResultCard({ result, ipoName, registrarName, onRetry, retr
         </Text>
       ) : null}
       <Text variant="bodySm" color="textMuted" style={{ lineHeight: 19 }}>
-        {result.message}
+        {message}
       </Text>
 
       <Text variant="caption" color="textFaint" numberOfLines={2}>
         {ipoName}
         {registrarName ? ` · ${registrarName}` : ""}
-        {result.lastCheckedAt ? ` · Checked ${timeAgo(result.lastCheckedAt)}` : ""}
+        {result.lastCheckedAt ? ` · ${t("allotment.checkedAgo", { ago: timeAgo(result.lastCheckedAt) })}` : ""}
       </Text>
 
       {showRetry || showRegistrar ? (
         <View style={styles.actions}>
-          {showRetry ? <Button title={result.retryAfterSeconds ? `Retry in ${result.retryAfterSeconds}s` : "Check again"} size="sm" variant="secondary" icon="refresh" loading={retrying} disabled={retrying || Boolean(result.retryAfterSeconds)} onPress={onRetry} /> : null}
-          {showRegistrar ? <Button title={`Open ${registrarName ?? "registrar"} page`} size="sm" variant={result.status === "manual" ? "dark" : "secondary"} icon="open-outline" onPress={onOpenRegistrar} /> : null}
+          {showRetry ? <Button title={result.retryAfterSeconds ? t("allotment.card.retryIn", { n: result.retryAfterSeconds }) : t("allotment.card.checkAgain")} size="sm" variant="secondary" icon="refresh" loading={retrying} disabled={retrying || Boolean(result.retryAfterSeconds)} onPress={onRetry} /> : null}
+          {showRegistrar ? <Button title={registrarName ? t("allotment.card.openNamed", { registrar: registrarName }) : t("allotment.card.openRegistrar")} size="sm" variant={result.status === "manual" ? "dark" : "secondary"} icon="open-outline" onPress={onOpenRegistrar} /> : null}
         </View>
       ) : null}
     </Card>

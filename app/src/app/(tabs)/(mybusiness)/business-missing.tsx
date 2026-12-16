@@ -7,11 +7,12 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "re
 
 import { Button, Card, PressableScale, Screen, Text } from "@/components/ui";
 import { FigureField, type Typed } from "@/features/business/components/FigureField";
-import { carriedForward, figuresProblem, monthLabel, QUESTIONS, shiftMonth, type Figures, type KpiInput, type Months } from "@/features/business/kpi";
+import { carriedForward, figuresProblem, monthLabel, QUESTIONS, say, shiftMonth, type Figures, type KpiInput, type Months } from "@/features/business/kpi";
 import { missingFor } from "@/features/business/missing";
 import { saveMonths, useKpiData } from "@/features/business/useKpi";
 import { PageHeader } from "@/features/shell/components/PageHeader";
 import { useAuth } from "@/lib/auth/store";
+import { useT } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
 /** More than this at once is tiring; older months can be completed from the dashboard. */
@@ -19,6 +20,7 @@ const MAX_MONTHS = 6;
 
 export default function DashboardMissingScreen() {
   const { colors, spacing } = useTheme();
+  const t = useT();
   const params = useLocalSearchParams<{ months?: string }>();
   const userId = useAuth((s) => s.user?.id ?? null) ?? "none";
   const { ready, selection, company, months } = useKpiData();
@@ -53,33 +55,33 @@ export default function DashboardMissingScreen() {
         if (value !== null) answers[input.key] = value;
       }
       if (!Object.keys(answers).length) continue;
-      const wrong = figuresProblem(industry, { ...months[m.month], ...answers });
+      const wrong = figuresProblem(industry, { ...months[m.month], ...answers }, t);
       if (wrong) {
-        setProblem(`${monthLabel(m.month)}: ${wrong}`);
+        setProblem(`${monthLabel(m.month, false, t)}: ${wrong}`);
         return;
       }
       added[m.month] = answers;
     }
     if (!Object.keys(added).length) {
-      setProblem("Answer at least one question, or tap Skip.");
+      setProblem(t("myBusiness.missing.answerOne"));
       return;
     }
     setSaving(true);
     void saveMonths(userId, company.id, industry, added)
       .then(done)
-      .catch(() => setProblem("Could not save on this phone. Please try again."))
+      .catch(() => setProblem(t("myBusiness.err.savePhone")))
       .finally(() => setSaving(false));
   };
 
   const field = (month: string, input: KpiInput, start: Figures) => (
     <FigureField
       key={id(month, input.key)}
-      input={input}
-      question={QUESTIONS[industry as string][input.key]}
+      input={{ ...input, label: say(t, input.label) }}
+      question={say(t, QUESTIONS[industry as string][input.key])}
       value={valueOf(month, input.key, start)}
       typed={typed[id(month, input.key)]}
       earlier={months[shiftMonth(month, -1)]?.[input.key]}
-      earlierLabel={monthLabel(shiftMonth(month, -1))}
+      earlierLabel={monthLabel(shiftMonth(month, -1), false, t)}
       onChange={(t) => {
         setProblem(null);
         setTyped((all) => ({ ...all, [id(month, input.key)]: t }));
@@ -89,23 +91,23 @@ export default function DashboardMissingScreen() {
 
   return (
     <Screen>
-      <PageHeader title="A few things are missing" subtitle={company.name} />
+      <PageHeader title={t("myBusiness.missing.title")} subtitle={company.name} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <ScrollView contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: 96, gap: spacing.lg }} keyboardShouldPersistTaps="handled">
           {!ready ? null : list.length === 0 ? (
             <>
-              <Text variant="body">Nothing is missing.</Text>
-              <Button title="Open my dashboard" onPress={done} />
+              <Text variant="body">{t("myBusiness.missing.nothing")}</Text>
+              <Button title={t("myBusiness.missing.open")} onPress={done} />
             </>
           ) : (
             <>
               <Text variant="bodySm" color="textMuted">
-                Your data did not include these. Answer what you know; your dashboard will show more.
+                {t("myBusiness.missing.intro")}
               </Text>
               {list.map((m) =>
                 m.needed.length || (more && m.optional.length) ? (
                   <Card key={m.month} style={{ gap: 14 }}>
-                    <Text variant="h3">{monthLabel(m.month)}</Text>
+                    <Text variant="h3">{monthLabel(m.month, false, t)}</Text>
                     {m.needed.map((i) => field(m.month, i, m.start))}
                     {more ? m.optional.map((i) => field(m.month, i, m.start)) : null}
                   </Card>
@@ -115,7 +117,7 @@ export default function DashboardMissingScreen() {
                 <PressableScale onPress={() => setMore(!more)} accessibilityRole="button" accessibilityState={{ expanded: more }} style={styles.more}>
                   <Ionicons name={more ? "chevron-up" : "chevron-down"} size={16} color={colors.primary} />
                   <Text variant="label" color="primary">
-                    {more ? "Hide the optional questions" : `Show ${optionalCount} optional questions`}
+                    {more ? t("myBusiness.missing.hide") : t("myBusiness.missing.show", { n: optionalCount })}
                   </Text>
                 </PressableScale>
               ) : null}
@@ -125,8 +127,8 @@ export default function DashboardMissingScreen() {
                 </Text>
               ) : null}
               <View style={{ gap: 10 }}>
-                <Button title="Save my answers" icon="checkmark" loading={saving} onPress={save} />
-                <Button title="Skip for now" variant="secondary" onPress={done} />
+                <Button title={t("myBusiness.missing.save")} icon="checkmark" loading={saving} onPress={save} />
+                <Button title={t("myBusiness.missing.skip")} variant="secondary" onPress={done} />
               </View>
             </>
           )}

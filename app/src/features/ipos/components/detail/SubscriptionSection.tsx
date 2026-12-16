@@ -7,6 +7,7 @@ import { Section, Skeleton, Text } from "@/components/ui";
 import { useSubscription, useSubscriptionTrend } from "@/features/ipos/hooks";
 import type { Ipo, SubscriptionRow } from "@/features/ipos/types";
 import { compactNumber, dateShort, timeAgo, times } from "@/lib/format";
+import { useT, type Translate, type TranslationKey } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
 const ORDER = ["QIB", "NII", "RETAIL", "EMPLOYEE", "SHAREHOLDER", "ANCHOR", "TOTAL"];
@@ -19,14 +20,24 @@ const LABELS: Record<string, string> = {
   ANCHOR: "Anchor",
   TOTAL: "Total",
 };
+/** The category names shown, in the person's language. QIB and NII (HNI) are the same in every language. */
+const LABEL_KEYS: Record<string, TranslationKey> = {
+  RETAIL: "ipoDetail.sub.retail",
+  EMPLOYEE: "ipoDetail.sub.employee",
+  SHAREHOLDER: "ipoDetail.sub.shareholder",
+  ANCHOR: "ipoDetail.sub.anchor",
+  TOTAL: "ipoDetail.sub.total",
+};
+const categoryLabel = (key: string, t: Translate): string | undefined => (LABEL_KEYS[key] ? t(LABEL_KEYS[key]) : LABELS[key]);
 
 function Live() {
   const { colors } = useTheme();
+  const t = useT();
   return (
     <View style={styles.live}>
       <View style={[styles.liveDot, { backgroundColor: colors.gain }]} />
       <Text variant="caption" color={colors.gain}>
-        Live
+        {t("ipoDetail.sub.live")}
       </Text>
     </View>
   );
@@ -49,13 +60,14 @@ function Bar({ value, max }: { value: number | null; max: number }) {
 
 function CategoryRow({ row, max, subs, last }: { row: SubscriptionRow; max: number; subs?: SubscriptionRow[]; last?: boolean }) {
   const { colors } = useTheme();
+  const t = useT();
   const [open, setOpen] = useState(false);
   const total = row.category_key === "TOTAL";
-  const t = row.times_subscribed;
+  const x = row.times_subscribed;
   const hasSubs = Boolean(subs && subs.length);
   const meta = [
-    row.shares_offered !== null ? `Offered ${compactNumber(row.shares_offered)}` : null,
-    row.shares_applied !== null ? `Bid ${compactNumber(row.shares_applied)}` : null,
+    row.shares_offered !== null ? t("ipoDetail.sub.offered", { n: compactNumber(row.shares_offered) }) : null,
+    row.shares_applied !== null ? t("ipoDetail.sub.bid", { n: compactNumber(row.shares_applied) }) : null,
     row.demand_crore !== null ? `₹${compactNumber(row.demand_crore)} Cr` : null,
   ].filter(Boolean);
   return (
@@ -63,15 +75,15 @@ function CategoryRow({ row, max, subs, last }: { row: SubscriptionRow; max: numb
       <Pressable onPress={() => hasSubs && setOpen((o) => !o)} disabled={!hasSubs} style={styles.catHead} accessibilityRole={hasSubs ? "button" : undefined}>
         <View style={styles.catLabel}>
           <Text variant={total ? "title" : "body"} color={colors.text}>
-            {LABELS[row.category_key] ?? row.label ?? row.category_key}
+            {categoryLabel(row.category_key, t) ?? row.label ?? row.category_key}
           </Text>
           {hasSubs ? <Ionicons name={open ? "chevron-up" : "chevron-down"} size={14} color={colors.textFaint} /> : null}
         </View>
-        <Text variant={total ? "numMd" : "numSm"} color={t !== null && t >= 1 ? colors.gain : colors.text} numeric>
-          {times(t)}
+        <Text variant={total ? "numMd" : "numSm"} color={x !== null && x >= 1 ? colors.gain : colors.text} numeric>
+          {times(x)}
         </Text>
       </Pressable>
-      <Bar value={t} max={max} />
+      <Bar value={x} max={max} />
       {meta.length ? (
         <Text variant="caption" color="textFaint" style={{ marginTop: 6 }} numeric>
           {meta.join(" · ")}
@@ -85,7 +97,7 @@ function CategoryRow({ row, max, subs, last }: { row: SubscriptionRow; max: numb
                 {s.label ?? s.category_key}
               </Text>
               <Text variant="caption" color="textFaint" numeric>
-                {compactNumber(s.shares_applied)} sh
+                {t("ipoDetail.sub.sharesShort", { n: compactNumber(s.shares_applied) })}
               </Text>
               <Text variant="numSm" color={s.times_subscribed !== null && s.times_subscribed >= 1 ? colors.gain : colors.text} numeric style={styles.subTimes}>
                 {s.times_subscribed !== null ? times(s.times_subscribed) : "—"}
@@ -122,6 +134,7 @@ function fallbackRows(ipo: Ipo): SubscriptionRow[] {
 
 export function SubscriptionSection({ ipo }: { ipo: Ipo }) {
   const { colors } = useTheme();
+  const t = useT();
   const { data, isLoading } = useSubscription(ipo.id);
   const { data: trend } = useSubscriptionTrend(ipo.id);
 
@@ -155,8 +168,8 @@ export function SubscriptionSection({ ipo }: { ipo: Ipo }) {
 
   return (
     <Section
-      title="Subscription"
-      subtitle={updated ? `Updated ${timeAgo(updated)}${applications ? ` · ${compactNumber(applications)} applications` : ""}` : undefined}
+      title={t("ipoDetail.sub.title")}
+      subtitle={updated ? (applications ? t("ipoDetail.sub.updatedApps", { ago: timeAgo(updated), n: compactNumber(applications) }) : t("ipoDetail.sub.updated", { ago: timeAgo(updated) })) : undefined}
       right={ipo.status === "open" ? <Live /> : undefined}
     >
       {isLoading && !top.length ? (
@@ -174,7 +187,7 @@ export function SubscriptionSection({ ipo }: { ipo: Ipo }) {
       {dayWise.length > 1 ? (
         <View style={{ marginTop: 16 }}>
           <Text variant="caption" color="textMuted" style={{ marginBottom: 8 }}>
-            Day-wise total
+            {t("ipoDetail.sub.dayWise")}
           </Text>
           <View style={styles.trendRow}>
             {dayWise.map(([day, v], i) => {

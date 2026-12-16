@@ -17,14 +17,15 @@ import { PageHeader } from "@/features/shell/components/PageHeader";
 import { trackTool } from "@/lib/analytics";
 import { useAuth } from "@/lib/auth/store";
 import { dateShort } from "@/lib/format";
+import { useT, type TranslationKey } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
-const FIELDS: { key: keyof CompanyInput; label: string; hint?: string }[] = [
-  { key: "revenue", label: "Revenue" },
-  { key: "ebitda", label: "EBITDA", hint: "Operating profit before interest, tax, depreciation." },
-  { key: "pat", label: "Profit after tax (PAT)" },
-  { key: "debt", label: "Total debt" },
-  { key: "netWorth", label: "Net worth", hint: "Share capital plus reserves." },
+const FIELDS: { key: keyof CompanyInput; label: TranslationKey | null; hint?: TranslationKey }[] = [
+  { key: "revenue", label: "myBusiness.money.revenue" },
+  { key: "ebitda", label: null, hint: "myBusiness.peers.ebitdaHint" },
+  { key: "pat", label: "myBusiness.peers.patShort" },
+  { key: "debt", label: "myBusiness.peers.totalDebt" },
+  { key: "netWorth", label: "myBusiness.peers.netWorth", hint: "myBusiness.peers.netWorthHint" },
 ];
 
 /** The figures typed here, kept on this phone so they are filled in next time. */
@@ -36,6 +37,7 @@ function tone(m: MetricComparison): "neutral" | "info" {
 
 export default function PeersScreen() {
   const { colors, spacing } = useTheme();
+  const t = useT();
   const params = useLocalSearchParams<{ sector?: string }>();
   const rules = useBusinessRules();
   const sectors = rules.issueSize.sectorPe.map((s) => s.sector);
@@ -63,11 +65,11 @@ export default function PeersScreen() {
       .catch(() => undefined);
   }, [userId]);
   useEffect(() => {
-    if (Object.values(texts).every((t) => !t)) return;
+    if (Object.values(texts).every((v) => !v)) return;
     void AsyncStorage.setItem(`${SAVED_KEY}:${userId ?? "none"}`, JSON.stringify({ texts, input })).catch(() => undefined);
   }, [userId, texts, input]);
   const peers = usePeers(sector);
-  const rows = useMemo(() => compareCompany(input, peers.data), [input, peers.data]);
+  const rows = useMemo(() => compareCompany(input, peers.data, t), [input, peers.data, t]);
   const entered = Object.values(input).filter((v) => v !== null).length;
   const peerCount = peers.data?.length ?? 0;
 
@@ -76,15 +78,15 @@ export default function PeersScreen() {
   }, []);
   useEffect(() => {
     if (!sector || entered < 2) return;
-    const t = setTimeout(() => trackTool("peers", "complete", { sector, peers: peerCount, entered }), 1500);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => trackTool("peers", "complete", { sector, peers: peerCount, entered }), 1500);
+    return () => clearTimeout(timer);
   }, [sector, entered, peerCount]);
 
   return (
     <Screen>
-      <PageHeader title="Compare my company" subtitle="Your numbers against listed peers" />
+      <PageHeader title={t("myBusiness.peers.title")} subtitle={t("myBusiness.peers.subtitle")} />
       <ScrollView contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: 48, gap: spacing.xl }} keyboardShouldPersistTaps="handled">
-        <Field label="Industry sector" hint="Peers are IPO companies in this sector, as classified from their business description." required>
+        <Field label={t("myBusiness.peers.sector")} hint={t("myBusiness.peers.sectorHint")} required>
           {showSectors || !sector ? (
             <OptionList options={sectors.map((s) => ({ value: s, label: s }))} value={sector} onChange={(v) => { setSector(v); setShowSectors(false); }} compact />
           ) : (
@@ -96,22 +98,22 @@ export default function PeersScreen() {
           <>
             <Card variant="alt" style={{ gap: 4 }}>
               <Text variant="title">
-                {peers.isLoading ? "Looking up listed peers…" : peerCount === 0 ? "No listed peers yet" : `${peerCount} listed ${peerCount === 1 ? "peer" : "peers"} in ${sector}`}
+                {peers.isLoading ? t("myBusiness.peers.looking") : peerCount === 0 ? t("myBusiness.peers.none") : t(peerCount === 1 ? "myBusiness.peers.countOne" : "myBusiness.peers.countMany", { n: peerCount, sector })}
               </Text>
               <Text variant="caption" color="textMuted">
                 {peerCount === 0 && !peers.isLoading
-                  ? "There is no IPO in this sector yet. You can still enter your figures; the comparison will fill in as IPOs arrive."
+                  ? t("myBusiness.peers.noIpo")
                   : peerCount < MIN_PEERS
-                    ? `At least ${MIN_PEERS} peers with a figure are needed before we say where you sit.`
-                    : "Peer figures are for each company's latest full financial year, in ₹ crore, as reported in its offer document."}
+                    ? t("myBusiness.peers.atLeast", { n: MIN_PEERS })
+                    : t("myBusiness.peers.figuresNote")}
               </Text>
             </Card>
 
             <View style={{ gap: spacing.md }}>
-              <Text variant="h3">Your latest full year (₹ crore)</Text>
+              <Text variant="h3">{t("myBusiness.peers.latestYear")}</Text>
               {FIELDS.map((f) => (
-                <Field key={f.key} label={f.label} hint={f.hint}>
-                  <NumberField value={texts[f.key]} onChange={(t, n) => { setTexts((x) => ({ ...x, [f.key]: t })); setInput((x) => ({ ...x, [f.key]: n })); }} placeholder="e.g. 25" allowNegative={f.key === "pat" || f.key === "ebitda"} />
+                <Field key={f.key} label={f.label ? t(f.label) : "EBITDA"} hint={f.hint ? t(f.hint) : undefined}>
+                  <NumberField value={texts[f.key]} onChange={(text, n) => { setTexts((x) => ({ ...x, [f.key]: text })); setInput((x) => ({ ...x, [f.key]: n })); }} placeholder={t("myBusiness.eg", { n: 25 })} allowNegative={f.key === "pat" || f.key === "ebitda"} />
                 </Field>
               ))}
             </View>
@@ -124,12 +126,12 @@ export default function PeersScreen() {
                       <Text variant="title" style={{ flex: 1 }}>
                         {m.label}
                       </Text>
-                      <Chip label={positionLabel(m)} tone={tone(m)} size="sm" variant="soft" />
+                      <Chip label={positionLabel(m, t)} tone={tone(m)} size="sm" variant="soft" />
                     </View>
                     <View style={styles.metricRow}>
                       <View style={{ flex: 1 }}>
                         <Text variant="caption" color="textFaint">
-                          You
+                          {t("myBusiness.peers.you")}
                         </Text>
                         <Text variant="numMd" numeric>
                           {formatMetric(m.yours, m.unit)}
@@ -137,7 +139,7 @@ export default function PeersScreen() {
                       </View>
                       <View style={{ flex: 1 }}>
                         <Text variant="caption" color="textFaint">
-                          Typical peer (median)
+                          {t("myBusiness.peers.median")}
                         </Text>
                         <Text variant="numMd" numeric color={m.peers.median === null ? "textFaint" : "text"}>
                           {formatMetric(m.peers.median, m.unit)}
@@ -145,7 +147,7 @@ export default function PeersScreen() {
                       </View>
                       <View style={{ flex: 1, alignItems: "flex-end" }}>
                         <Text variant="caption" color="textFaint">
-                          Middle half
+                          {t("myBusiness.peers.middle")}
                         </Text>
                         <Text variant="numSm" numeric color={m.peers.low === null ? "textFaint" : "text"}>
                           {m.peers.n >= MIN_PEERS ? `${formatMetric(m.peers.low, m.unit)} – ${formatMetric(m.peers.high, m.unit)}` : "—"}
@@ -154,12 +156,12 @@ export default function PeersScreen() {
                     </View>
                     {m.lowerIsLighter && m.position ? (
                       <Text variant="caption" color="textMuted" style={{ marginTop: 6 }}>
-                        {m.position === "below" ? "Less debt for each rupee of equity than most peers." : m.position === "above" ? "More debt for each rupee of equity than most peers." : "Similar debt for each rupee of equity."}
+                        {m.position === "below" ? t("myBusiness.peers.lessDebt") : m.position === "above" ? t("myBusiness.peers.moreDebt") : t("myBusiness.peers.similarDebt")}
                       </Text>
                     ) : null}
                     {m.key === "ebitda_margin" ? (
                       <Text variant="caption" color="textFaint" style={{ marginTop: 6 }}>
-                        Peers do not report EBITDA in our data, so only your figure is shown.
+                        {t("myBusiness.peers.noEbitda")}
                       </Text>
                     ) : null}
                   </View>
@@ -169,7 +171,7 @@ export default function PeersScreen() {
 
             {peerCount > 0 ? (
               <View style={{ gap: 8 }}>
-                <Text variant="h3">The peers</Text>
+                <Text variant="h3">{t("myBusiness.peers.list")}</Text>
                 <Card padding={0}>
                   {(peers.data ?? []).slice(0, 12).map((p, i, arr) => (
                     <PressableScale key={p.slug} onPress={() => router.push({ pathname: "/ipo/[slug]", params: { slug: p.slug } })} accessibilityRole="button" style={[styles.peer, i < arr.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }]}>
@@ -178,9 +180,9 @@ export default function PeersScreen() {
                           {p.name}
                         </Text>
                         <Text variant="caption" color="textFaint" numberOfLines={1}>
-                          {p.board === "sme" ? "SME" : "Mainboard"}
-                          {p.listingDate ? ` · listed ${dateShort(p.listingDate)}` : ` · ${p.status}`}
-                          {p.revenue !== null ? ` · revenue ₹${p.revenue.toLocaleString("en-IN", { maximumFractionDigits: 0 })} Cr` : ""}
+                          {p.board === "sme" ? t("home.sme") : t("home.mainboard")}
+                          {p.listingDate ? ` · ${t("ipoList.stats.listedOn", { date: dateShort(p.listingDate) })}` : ` · ${p.status}`}
+                          {p.revenue !== null ? t("myBusiness.peers.revenue", { amount: `₹${p.revenue.toLocaleString("en-IN", { maximumFractionDigits: 0 })} Cr` }) : ""}
                         </Text>
                       </View>
                       <Text variant="caption" color="textMuted" numeric>
@@ -192,7 +194,7 @@ export default function PeersScreen() {
                 </Card>
                 {peerCount > 12 ? (
                   <Text variant="caption" color="textFaint">
-                    Showing the 12 most recent of {peerCount}. The figures above use all of them.
+                    {t("myBusiness.peers.showing", { n: peerCount })}
                   </Text>
                 ) : null}
               </View>
@@ -201,9 +203,9 @@ export default function PeersScreen() {
             <LeadForm
               source="business-hub"
               tool="peers"
-              title="Walk through this with an advisor"
-              subtitle="We compare you with the right listed peers, not just the sector, and show what would move your numbers before an IPO."
-              cta="Request a call"
+              title={t("myBusiness.peers.leadTitle")}
+              subtitle={t("myBusiness.peers.leadSub")}
+              cta={t("myBusiness.peers.leadCta")}
               message={`Compare my company | ${sector} | ${peerCount} peers | Revenue ₹${input.revenue ?? "n/a"} Cr, PAT ₹${input.pat ?? "n/a"} Cr, Debt ₹${input.debt ?? "n/a"} Cr`}
               payload={{ Tool: "Compare my company", Industry: sector, "Peers found": peerCount, "Revenue (₹ Cr)": input.revenue ?? "not given", "EBITDA (₹ Cr)": input.ebitda ?? "not given", "PAT (₹ Cr)": input.pat ?? "not given", "Debt (₹ Cr)": input.debt ?? "not given", "Net worth (₹ Cr)": input.netWorth ?? "not given" }}
             />
@@ -212,7 +214,7 @@ export default function PeersScreen() {
 
         <Card variant="plain" padding={0} style={{ gap: 6 }}>
           <Text variant="caption" color="textFaint">
-            How it works: for each figure we take the listed IPOs in your sector and find the middle half (25th to 75th percentile). “Above most peers” means above that band, “below” means under it. A position is not a judgement: a smaller company can be the better business. Your figures stay on this phone unless you send them to our team.
+            {t("myBusiness.peers.how")}
           </Text>
         </Card>
       </ScrollView>

@@ -7,6 +7,7 @@ import type { WatchlistRow } from "@/features/ipos/types";
 import { useUserId } from "@/lib/auth/hooks";
 import { qk } from "@/lib/query";
 import { errorMessage, supabase } from "@/lib/supabase";
+import { say } from "@/lib/wording";
 
 export const FREE_WATCHLIST_LIMIT = 50;
 
@@ -53,7 +54,7 @@ export function useToggleWatchlist() {
 
   const mutation = useMutation({
     mutationFn: async ({ ipoId, watched }: { ipoId: string; watched: boolean }) => {
-      if (!userId) throw new Error("Not signed in");
+      if (!userId) throw new Error(say("shell.ui.notSignedIn"));
       if (watched) {
         const { error } = await supabase.from("watchlist").delete().eq("user_id", userId).eq("ipo_id", ipoId);
         if (error) throw error;

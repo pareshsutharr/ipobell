@@ -11,6 +11,7 @@ import { parseMonths, type Figures, type Months } from "@/features/business/kpi"
 import { mergeMonths } from "@/features/business/missing";
 import { useOnboardingStatus } from "@/features/onboarding/useOnboarding";
 import { useAuth } from "@/lib/auth/store";
+import { useT } from "@/lib/i18n";
 
 const INDUSTRY_KEY = "ipobell.kpi.industry.v1";
 const COMPANIES_KEY = "ipobell.kpi.companies.v1";
@@ -28,6 +29,11 @@ const read = async (key: string): Promise<unknown> => {
   return raw ? JSON.parse(raw) : null;
 };
 const write = (key: string, value: unknown) => AsyncStorage.setItem(key, JSON.stringify(value));
+
+/** The industry chosen for the owner's main company on this phone, or null. */
+export async function readMainSelection(userId: string): Promise<IndustrySelection | null> {
+  return parseSelection(await read(`${INDUSTRY_KEY}:${userId}`).catch(() => null));
+}
 
 const readOthers = async (userId: string) => parseCompanies(await read(`${COMPANIES_KEY}:${userId}`).catch(() => null));
 
@@ -253,7 +259,8 @@ export function useKpiData() {
     }, [load]),
   );
 
-  const companies = listCompanies(mainName, data.main, data.others);
+  const t = useT();
+  const companies = listCompanies(mainName, data.main, data.others, t("myBusiness.company.my"));
   const company = activeCompany(companies, data.wanted);
 
   const switchCompany = useCallback(

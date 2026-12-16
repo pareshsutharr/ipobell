@@ -8,6 +8,7 @@ import {
   boardFilter, BUSINESS_STEPS, CALL_CONSENT_TEXT, cleanAnswers, cleanPhone, enquiryMessage, enquiryPayload, INVESTOR_STEPS, progress, SECTORS, stepAnswered, stepProblem, stepsFor,
 } from "@/features/onboarding/questions";
 import { SECTOR_PE } from "@/features/business/tools";
+import { en } from "@/lib/i18n/en";
 
 const SRC = join(__dirname, "..");
 const read = (...p: string[]) => readFileSync(join(SRC, ...p), "utf8");
@@ -113,7 +114,8 @@ describe("what is sent to the team", () => {
     const screen = read("app", "onboarding.tsx");
     expect(screen).toContain('if (role === "business" && answers.wants_call && answers.phone) {');
     expect(screen.match(/submitLead\(/g)).toHaveLength(1);
-    expect(screen).toContain("{CALL_CONSENT_TEXT}");
+    expect(screen).toContain('{t("shell.onb.callConsent")}');
+    expect(en["shell.onb.callConsent"]).toBe(CALL_CONSENT_TEXT);
     expect(CALL_CONSENT_TEXT).toMatch(/call me/);
   });
 
@@ -131,13 +133,13 @@ describe("the flow", () => {
     expect(choose).toContain('router.replace({ pathname: "/onboarding", params: { role } });');
     expect(choose).toContain("if (!answered?.done) {");
     const screen = read("app", "onboarding.tsx");
-    expect(screen).toContain('accessibilityLabel="Skip for now"');
+    expect(screen).toContain('accessibilityLabel={t("shell.onb.skipForNow")}');
     expect(screen).toContain('router.replace(role === "business" ? "/my-business" : "/");');
     expect(read("app", "_layout.tsx")).toContain('<Stack.Screen name="onboarding" />');
   });
 
   it("the answers can be changed later from Profile, and a business owner is reminded on Get Listed", () => {
-    expect(read("app", "(tabs)", "(profile)", "profile.tsx")).toContain('title="Your details"');
+    expect(read("app", "(tabs)", "(profile)", "profile.tsx")).toContain('title={t("shell.profile.yourDetails")}');
     expect(read("app", "(tabs)", "(business)", "business.tsx")).toContain("<BusinessProfilePrompt />");
   });
 

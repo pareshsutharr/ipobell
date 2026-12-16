@@ -35,8 +35,8 @@ export function dataKey(base: string, userId: string, companyId: string, industr
 }
 
 /** The main company is listed once it has an industry, or while there is no other. */
-export function listCompanies(mainName: string, main: IndustrySelection | null, others: Company[]): Company[] {
-  const first: Company = { id: MAIN_ID, name: cleanName(mainName) || "My company", selection: main };
+export function listCompanies(mainName: string, main: IndustrySelection | null, others: Company[], fallbackName = "My company"): Company[] {
+  const first: Company = { id: MAIN_ID, name: cleanName(mainName) || fallbackName, selection: main };
   return main || others.length === 0 ? [first, ...others] : others;
 }
 

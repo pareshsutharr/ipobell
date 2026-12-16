@@ -5,11 +5,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { draftFromModel, pagesAsPrompt, selectPages, unknownPageRefs, type PageText, type SummaryDraft } from "@/lib/drhp-summary";
-import { gemini, GeminiNotConfiguredError, parseJsonObject } from "@/lib/gemini";
+import { claude, ClaudeNotConfiguredError, parseJsonObject } from "@/lib/claude";
 import { docTypeLabel } from "@/lib/pdf-text";
 import { supabaseServer } from "@/lib/supabase/server";
 
-export const maxDuration = 120;
+export const maxDuration = 300;
 
 export interface GenerateSummaryResponse {
   draft: SummaryDraft;
@@ -74,11 +74,9 @@ export async function POST(request: NextRequest) {
     if (!selected.pages.length) return NextResponse.json({ error: "The uploaded document has no readable text." }, { status: 422 });
 
     const company = (ipo.display_name as string | null) ?? (ipo.name as string);
-    const result = await gemini({
+    const result = await claude({
       system: SYSTEM,
       jsonSchema: SCHEMA,
-      temperature: 0.2,
-      maxOutputTokens: 8000,
       prompt: `Company: ${company}\nDocument: ${docTypeLabel(doc.doc_type as string)}, ${pages.length} pages. You are given ${selected.pages.length} of them, chosen for the sections a summary needs.\n\nWrite the summary as JSON matching the schema.\n\n${pagesAsPrompt(selected.pages)}`,
     });
     const sent = selected.pages.map((p) => p.page_no);
@@ -94,7 +92,7 @@ export async function POST(request: NextRequest) {
     };
     return NextResponse.json(response);
   } catch (e) {
-    if (e instanceof GeminiNotConfiguredError) return NextResponse.json({ error: e.message }, { status: 503 });
+    if (e instanceof ClaudeNotConfiguredError) return NextResponse.json({ error: e.message }, { status: 503 });
     return NextResponse.json({ error: e instanceof Error ? e.message : "Unexpected error" }, { status: 500 });
   }
 }

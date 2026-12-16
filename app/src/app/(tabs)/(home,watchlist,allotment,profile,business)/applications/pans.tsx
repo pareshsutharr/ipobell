@@ -8,16 +8,18 @@ import { Button, Card, EmptyState, ErrorState, FilterChip, IconButton, ListSkele
 import { FamilyError, type UserPan } from "@/features/applications/api";
 import { MemberForm } from "@/features/applications/components/MemberForm";
 import { SignInRequired } from "@/features/applications/components/SignInRequired";
-import { canAddMember, cleanName, FAILURE_TEXT, FAMILY_INTRO, isGuestUser, MAX_FAMILY_PANS, memberCounter, PAN_HOLDER_CONSENT_TEXT, relationLabel, RELATIONS, type Relation } from "@/features/applications/family";
+import { canAddMember, cleanName, failureText, isGuestUser, MAX_FAMILY_PANS, memberCounter, relationLabel, RELATIONS, type Relation } from "@/features/applications/family";
 import { useConfirmConsent, useDeletePan, usePans, useUpdatePan } from "@/features/applications/hooks";
 import { maskPan } from "@/features/applications/pan";
 import { PageHeader } from "@/features/shell/components/PageHeader";
 import { useAuth } from "@/lib/auth/store";
 import { dateShort } from "@/lib/format";
+import { useT } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
 export default function FamilyMembersScreen() {
   const { colors, spacing, radius, fonts } = useTheme();
+  const t = useT();
   const guest = useAuth((s) => isGuestUser(s.user));
   const pans = usePans();
   const updatePan = useUpdatePan();
@@ -43,40 +45,40 @@ export default function FamilyMembersScreen() {
   const commitEdit = useCallback(async () => {
     if (!editingId) return;
     const label = cleanName(editName);
-    if (!label) return setEditError(FAILURE_TEXT.invalid_name);
+    if (!label) return setEditError(failureText("invalid_name", t));
     try {
       await updatePan.mutateAsync({ id: editingId, label, relation: editRelation });
       setEditingId(null);
     } catch {
-      setEditError("Couldn't save the change. Please try again.");
+      setEditError(t("allotment.pans.saveChangeFailed"));
     }
-  }, [editingId, editName, editRelation, updatePan]);
+  }, [editingId, editName, editRelation, updatePan, t]);
 
   const confirmDelete = (p: UserPan) => {
-    Alert.alert("Remove family member?", `${p.label} (${maskPan(p.pan_last4)}) will be deleted, together with the allotment results tracked for this PAN. This cannot be undone.`, [
-      { text: "Cancel", style: "cancel" },
-      { text: "Remove", style: "destructive", onPress: () => deletePan.mutate(p.id, { onError: () => Alert.alert("Couldn't remove", "Please check your connection and try again.") }) },
+    Alert.alert(t("allotment.pans.removeTitle"), t("allotment.pans.removeBody", { member: `${p.label} (${maskPan(p.pan_last4)})` }), [
+      { text: t("allotment.cancel"), style: "cancel" },
+      { text: t("allotment.remove"), style: "destructive", onPress: () => deletePan.mutate(p.id, { onError: () => Alert.alert(t("allotment.pans.couldNotRemove"), t("allotment.pans.checkConnection")) }) },
     ]);
   };
 
   const askConsent = (p: UserPan) => {
-    Alert.alert("Confirm permission", `${p.label} (${maskPan(p.pan_last4)})\n\n${PAN_HOLDER_CONSENT_TEXT}`, [
-      { text: "Not now", style: "cancel" },
-      { text: "I confirm", onPress: () => confirmConsent.mutate([p.id], { onError: (e) => Alert.alert("Couldn't save", e instanceof FamilyError ? e.message : FAILURE_TEXT.failed) }) },
+    Alert.alert(t("allotment.consent.title"), `${p.label} (${maskPan(p.pan_last4)})\n\n${t("allotment.consent.holder")}`, [
+      { text: t("allotment.consent.notNow"), style: "cancel" },
+      { text: t("allotment.consent.iConfirm"), onPress: () => confirmConsent.mutate([p.id], { onError: (e) => Alert.alert(t("allotment.alert.couldNotSave"), failureText(e instanceof FamilyError ? e.kind : "failed", t)) }) },
     ]);
   };
 
   return (
     <Screen>
       <PageHeader
-        title="Family Members"
-        subtitle={`${memberCounter(count)} saved`}
-        right={!adding && canAdd ? <IconButton icon="add" size={26} accessibilityLabel="Add family member" onPress={() => setAdding(true)} /> : undefined}
+        title={t("allotment.pans.title")}
+        subtitle={t("allotment.pans.savedCount", { count: memberCounter(count) })}
+        right={!adding && canAdd ? <IconButton icon="add" size={26} accessibilityLabel={t("allotment.addMember")} onPress={() => setAdding(true)} /> : undefined}
       />
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
           <Text variant="bodySm" color="textMuted" style={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.md, lineHeight: 20 }}>
-            {FAMILY_INTRO}
+            {t("allotment.family.intro")}
           </Text>
 
           {guest ? <SignInRequired savedCount={count} /> : null}
@@ -95,11 +97,11 @@ export default function FamilyMembersScreen() {
             <ErrorState onRetry={() => void pans.refetch()} />
           ) : count === 0 && !adding ? (
             guest ? null : (
-              <EmptyState icon="people-outline" title="No family members yet" message="Add yourself and the family members who have allowed it, then check everyone's allotment in one go." actionLabel="Add family member" onAction={() => setAdding(true)} />
+              <EmptyState icon="people-outline" title={t("allotment.pans.emptyTitle")} message={t("allotment.pans.emptyBody")} actionLabel={t("allotment.addMember")} onAction={() => setAdding(true)} />
             )
           ) : (
             (pans.data ?? []).map((p) => {
-              const relation = relationLabel(p.relation);
+              const relation = relationLabel(p.relation, t);
               const editing = editingId === p.id;
               return (
                 <View key={p.id} style={[styles.row, { paddingHorizontal: spacing.lg, borderBottomColor: colors.border }]}>
@@ -119,7 +121,7 @@ export default function FamilyMembersScreen() {
                           autoFocus
                           maxLength={40}
                           returnKeyType="done"
-                          accessibilityLabel="Display name"
+                          accessibilityLabel={t("allotment.form.displayName")}
                           style={[styles.inlineInput, { color: colors.text, fontFamily: fonts.medium, borderBottomColor: colors.borderStrong }]}
                         />
                       ) : (
@@ -130,18 +132,18 @@ export default function FamilyMembersScreen() {
                       <Text variant="caption" color="textMuted" numeric numberOfLines={1}>
                         {relation && relation !== p.label ? `${relation} · ` : ""}
                         {maskPan(p.pan_last4)}
-                        {p.created_at ? ` · Added ${dateShort(p.created_at.slice(0, 10))}` : ""}
+                        {p.created_at ? ` · ${t("allotment.pans.added", { date: dateShort(p.created_at.slice(0, 10)) })}` : ""}
                       </Text>
                     </View>
                     {editing ? (
                       <>
-                        <IconButton icon="checkmark" accessibilityLabel="Save changes" onPress={() => void commitEdit()} />
-                        <IconButton icon="close" size={20} color={colors.textMuted} accessibilityLabel="Cancel editing" onPress={() => setEditingId(null)} />
+                        <IconButton icon="checkmark" accessibilityLabel={t("allotment.pans.saveChanges")} onPress={() => void commitEdit()} />
+                        <IconButton icon="close" size={20} color={colors.textMuted} accessibilityLabel={t("allotment.pans.cancelEditing")} onPress={() => setEditingId(null)} />
                       </>
                     ) : guest ? null : (
                       <>
-                        <IconButton icon="pencil-outline" size={18} color={colors.textMuted} accessibilityLabel={`Edit ${p.label}`} onPress={() => startEdit(p)} />
-                        <IconButton icon="trash-outline" size={18} color={colors.loss} accessibilityLabel={`Remove ${p.label}`} onPress={() => confirmDelete(p)} />
+                        <IconButton icon="pencil-outline" size={18} color={colors.textMuted} accessibilityLabel={t("allotment.pans.editMember", { name: p.label })} onPress={() => startEdit(p)} />
+                        <IconButton icon="trash-outline" size={18} color={colors.loss} accessibilityLabel={t("allotment.pans.removeMember", { name: p.label })} onPress={() => confirmDelete(p)} />
                       </>
                     )}
                   </View>
@@ -150,18 +152,18 @@ export default function FamilyMembersScreen() {
                     <View style={{ gap: 8, marginTop: 10 }}>
                       <View style={styles.chips}>
                         {RELATIONS.map((r) => (
-                          <FilterChip key={r.key} label={r.label} selected={editRelation === r.key} onPress={() => setEditRelation(r.key)} />
+                          <FilterChip key={r.key} label={t(r.labelKey)} selected={editRelation === r.key} onPress={() => setEditRelation(r.key)} />
                         ))}
                       </View>
                       <Text variant="caption" color={editError ? "loss" : "textFaint"}>
-                        {editError ?? "The PAN itself cannot be edited. Remove the member and add again to change it."}
+                        {editError ?? t("allotment.pans.panNotEditable")}
                       </Text>
                     </View>
                   ) : !p.holder_confirmed && !guest ? (
-                    <PressableScale onPress={() => askConsent(p)} style={[styles.consent, { backgroundColor: colors.warningSoft, borderRadius: radius.sm }]} accessibilityRole="button" accessibilityLabel={`Confirm permission for ${p.label}`}>
+                    <PressableScale onPress={() => askConsent(p)} style={[styles.consent, { backgroundColor: colors.warningSoft, borderRadius: radius.sm }]} accessibilityRole="button" accessibilityLabel={t("allotment.pans.confirmFor", { name: p.label })}>
                       <Ionicons name="alert-circle-outline" size={16} color={colors.warning} />
                       <Text variant="caption" color="warning" style={{ flex: 1 }}>
-                        Permission not confirmed yet. Tap to confirm before the next check.
+                        {t("allotment.pans.notConfirmed")}
                       </Text>
                     </PressableScale>
                   ) : null}
@@ -172,23 +174,23 @@ export default function FamilyMembersScreen() {
 
           {!guest && count >= MAX_FAMILY_PANS ? (
             <Text variant="caption" color="warning" style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.md }}>
-              {FAILURE_TEXT.limit}
+              {failureText("limit", t)}
             </Text>
           ) : null}
 
           <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.xl, gap: 10 }}>
-            {!guest && !adding && canAdd && count > 0 ? <Button title="Add family member" variant="secondary" icon="person-add-outline" onPress={() => setAdding(true)} /> : null}
+            {!guest && !adding && canAdd && count > 0 ? <Button title={t("allotment.addMember")} variant="secondary" icon="person-add-outline" onPress={() => setAdding(true)} /> : null}
             {!guest ? (
               <PressableScale onPress={() => router.push("/applications/add")} style={[styles.cta, { borderColor: colors.borderStrong, borderRadius: radius.md }]} accessibilityRole="button">
                 <Ionicons name="ribbon-outline" size={18} color={colors.text} />
                 <Text variant="label" style={{ flex: 1 }}>
-                  Check allotment for an IPO
+                  {t("allotment.checkForIpo")}
                 </Text>
                 <Ionicons name="chevron-forward" size={16} color={colors.textFaint} />
               </PressableScale>
             ) : null}
             <Text variant="caption" color="textFaint" style={{ lineHeight: 17 }}>
-              {"PANs are encrypted on our servers and used only to look up allotment status with the IPO's registrar for IPOs you choose. Removing a member deletes the PAN and its results."}
+              {t("allotment.pans.privacy")}
             </Text>
           </View>
         </ScrollView>

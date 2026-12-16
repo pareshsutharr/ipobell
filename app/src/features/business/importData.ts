@@ -1,6 +1,7 @@
 // Monthly figures from a spreadsheet: the format for each industry, the template, reading a filled sheet and
 // turning a Google link into a download. Pure: no network, no files.
-import { figuresProblem, KPI_SETS, monthKey, monthLabel, QUESTIONS, shiftMonth, type Figures, type KpiInput, type Months } from "@/features/business/kpi";
+import { englishT, figuresProblem, KPI_SETS, monthKey, monthLabel, QUESTIONS, shiftMonth, type Figures, type KpiInput, type Months } from "@/features/business/kpi";
+import type { Translate } from "@/lib/i18n";
 import type { Cell, Sheet } from "@/features/business/sheetParse";
 
 export const DATA_SHEET = "Data";
@@ -92,8 +93,9 @@ export interface ImportResult {
 
 export class ImportError extends Error {}
 
-/** Reads the first sheet that has a Month column and at least one column of this industry. */
-export function readMonths(industry: string, sheets: Sheet[], today: Date): ImportResult {
+/** Reads the first sheet that has a Month column and at least one column of this industry. Column names are
+ *  matched in English, as written in the template; `t` only words the problems found. */
+export function readMonths(industry: string, sheets: Sheet[], today: Date, t: Translate = englishT): ImportResult {
   const columns = columnsFor(industry);
   const byName = new Map(columns.flatMap((c) => [[plain(c.label), c.key] as const, [plain(c.key), c.key] as const]));
   const ordered = [...sheets].sort((a, b) => Number(b.name === DATA_SHEET) - Number(a.name === DATA_SHEET));
@@ -121,12 +123,12 @@ export function readMonths(industry: string, sheets: Sheet[], today: Date): Impo
       const empty = !Object.keys(figures).length && !bad.length;
       if (empty) continue;
       const month = monthOfCell(row[monthColumn]);
-      if (!month) problems.push(`A row was left out: "${String(row[monthColumn] ?? "")}" is not a month.`);
-      else if (month > current) problems.push(`${monthLabel(month)} was left out: it is in the future.`);
-      else if (bad.length) problems.push(`${monthLabel(month)} was left out: ${bad.join(", ")} must be a number.`);
+      if (!month) problems.push(t("myBusiness.import.badMonth", { cell: String(row[monthColumn] ?? "") }));
+      else if (month > current) problems.push(t("myBusiness.import.future", { month: monthLabel(month, false, t) }));
+      else if (bad.length) problems.push(t("myBusiness.import.notNumber", { month: monthLabel(month, false, t), columns: bad.join(", ") }));
       else {
-        const wrong = figuresProblem(industry, figures);
-        if (wrong) problems.push(`${monthLabel(month)} was left out: ${wrong}`);
+        const wrong = figuresProblem(industry, figures, t);
+        if (wrong) problems.push(t("myBusiness.import.leftOut", { month: monthLabel(month, false, t), problem: wrong }));
         else months[month] = figures;
       }
     }

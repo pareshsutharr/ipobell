@@ -1,5 +1,25 @@
 // Version 2: the monthly figures an owner enters and the KPIs worked out from them, per industry.
 // Pure: no network, no storage. A KPI with a missing figure (or a zero divisor) is null, never a guess.
+// The labels, questions and other wording below stay in English as data; `say(t, text)` shows them in the chosen
+// language. Functions that write a sentence take an optional `t` and write English without one.
+import type { Translate, TranslationKey, Vars } from "@/lib/i18n";
+import { myBusinessEn } from "@/lib/i18n/areas/myBusiness";
+import { en } from "@/lib/i18n/en";
+
+/** English wording, for callers that do not pass a language (tests, and text sent to our team). */
+export const englishT: Translate = (key: TranslationKey, vars?: Vars) => {
+  const text: string = en[key];
+  return vars ? text.replace(/\{(\w+)\}/g, (whole: string, name: string) => (name in vars ? String(vars[name]) : whole)) : text;
+};
+
+const BY_TEXT = new Map<string, TranslationKey>(Object.entries(myBusinessEn).map(([key, text]) => [text, key as TranslationKey]));
+
+/** A fixed English phrase of the business data (a measure, a question, a category…) in the chosen language. Text
+ *  that is not one of those phrases (a company name, a sector from the server) comes back unchanged. */
+export function say(t: Translate, english: string): string {
+  const key = BY_TEXT.get(english);
+  return key ? t(key) : english;
+}
 
 export type Unit = "percent" | "rupees" | "lakh" | "count" | "times";
 
@@ -158,7 +178,6 @@ export const KPI_SETS: Record<string, { inputs: KpiInput[]; kpis: Kpi[] }> = {
   },
 };
 
-const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 export function monthKey(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
@@ -169,10 +188,12 @@ export function shiftMonth(key: string, by: number): string {
   return monthKey(new Date(y, m - 1 + by, 1));
 }
 
-export function monthLabel(key: string, short = false): string {
+/** "November 2026", or "Nov" when short. */
+export function monthLabel(key: string, short = false, t: Translate = englishT): string {
   const [y, m] = key.split("-").map(Number);
-  const name = MONTH_NAMES[m - 1] ?? "";
-  return short ? name.slice(0, 3) : `${name} ${y}`;
+  if (!(m >= 1 && m <= 12)) return "";
+  const name = t(`myBusiness.${short ? "mon" : "month"}.${m}` as TranslationKey);
+  return short ? name : `${name} ${y}`;
 }
 
 export function formatKpi(value: number | null, unit: Unit): string {
@@ -194,24 +215,25 @@ export interface Change {
 }
 
 /** This month against the month before. Percentages are compared in points, everything else in per cent. */
-export function changeOf(now: number | null, before: number | null, kpi: Pick<Kpi, "unit" | "better">): Change | null {
+export function changeOf(now: number | null, before: number | null, kpi: Pick<Kpi, "unit" | "better">, t: Translate = englishT): Change | null {
   if (now === null || before === null) return null;
   const diff = kpi.unit === "percent" ? now - before : before === 0 ? null : ((now - before) / Math.abs(before)) * 100;
   if (diff === null) return null;
   const size = Math.abs(diff).toLocaleString("en-IN", { maximumFractionDigits: 1 });
   const direction = size === "0" ? "same" : diff > 0 ? "up" : "down";
-  const text = direction === "same" ? "No change" : `${diff > 0 ? "+" : "−"}${size}${kpi.unit === "percent" ? " points" : "%"}`;
+  const signed = `${diff > 0 ? "+" : "−"}${size}`;
+  const text = direction === "same" ? t("myBusiness.change.none") : kpi.unit === "percent" ? t("myBusiness.change.points", { change: signed }) : `${signed}%`;
   return { text, direction, good: direction === "same" || !kpi.better ? null : direction === kpi.better };
 }
 
 /** What stops these figures being saved, as a sentence; null if they can be. */
-export function figuresProblem(industry: string, f: Figures): string | null {
+export function figuresProblem(industry: string, f: Figures, t: Translate = englishT): string | null {
   const inputs = KPI_SETS[industry]?.inputs ?? [];
-  if (!inputs.some((i) => has(f[i.key]))) return "Enter at least one figure.";
+  if (!inputs.some((i) => has(f[i.key]))) return t("myBusiness.err.atLeastOne");
   for (const i of inputs) {
-    if (has(f[i.key]) && f[i.key] < 0) return `${i.label} cannot be less than zero.`;
+    if (has(f[i.key]) && f[i.key] < 0) return t("myBusiness.err.belowZero", { label: say(t, i.label) });
     const limit = i.atMost ? inputs.find((x) => x.key === i.atMost) : undefined;
-    if (limit && has(f[i.key]) && has(f[limit.key]) && f[i.key] > f[limit.key]) return `${i.label} cannot be more than ${limit.label.toLowerCase()}.`;
+    if (limit && has(f[i.key]) && has(f[limit.key]) && f[i.key] > f[limit.key]) return t("myBusiness.err.moreThan", { label: say(t, i.label), limit: say(t, limit.label).toLowerCase() });
   }
   return null;
 }

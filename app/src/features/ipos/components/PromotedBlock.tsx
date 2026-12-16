@@ -8,8 +8,9 @@ import { StyleSheet, View } from "react-native";
 import { Text } from "@/components/ui";
 import { useFeatureSwitches } from "@/features/flags/useFeatureSwitches";
 import { IpoCard } from "@/features/ipos/components/IpoCard";
-import { parsePromoted, PROMOTED_LABEL, PROMOTED_NOTE, promotedBlock } from "@/features/ipos/promoted";
+import { parsePromoted, promotedBlock, promotedLabel, promotedNote } from "@/features/ipos/promoted";
 import type { IpoListItem } from "@/features/ipos/types";
+import { useT } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
@@ -22,6 +23,9 @@ async function fetchPromoted(): Promise<string[]> {
 export function PromotedBlock({ lists, onWatchlistLimit }: { lists: (IpoListItem[] | undefined)[]; onWatchlistLimit: () => void }) {
   const { colors, spacing, radius } = useTheme();
   const switches = useFeatureSwitches();
+  const t = useT();
+  const PROMOTED_LABEL = promotedLabel(t);
+  const PROMOTED_NOTE = promotedNote(t);
   const { data: ids } = useQuery({ queryKey: ["promoted-ipos"], queryFn: fetchPromoted, enabled: switches.promotedIpos, staleTime: 10 * 60 * 1000, retry: 0 });
   const items = promotedBlock(switches.promotedIpos, ids, lists);
   if (!items.length) return null;

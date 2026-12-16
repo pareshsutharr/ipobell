@@ -9,12 +9,14 @@ import { Card, PressableScale, Skeleton, Text } from "@/components/ui";
 import { caseStudyMeta, useCaseStudies } from "@/features/business/caseStudies";
 import { openExternal } from "@/lib/analytics";
 import { env } from "@/lib/env";
+import { useT } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
 const SHOWN = 3;
 
 export function CaseStudies() {
   const { colors, radius } = useTheme();
+  const t = useT();
   const { cases, loading } = useCaseStudies();
   if (loading) {
     return (
@@ -31,18 +33,18 @@ export function CaseStudies() {
     <View style={{ gap: 10 }}>
       <View style={styles.head}>
         <Text variant="h3" style={{ flex: 1 }}>
-          {cases.length === 1 ? "Case study" : "Case studies"}
+          {cases.length === 1 ? t("businessTools.cs.one") : t("businessTools.cs.title")}
         </Text>
         {cases.length > SHOWN ? (
           <PressableScale onPress={() => router.push("/business/case-studies")} accessibilityRole="button" hitSlop={8}>
             <Text variant="label" color="brand">
-              See all {cases.length}
+              {t("businessTools.cs.seeAll", { n: cases.length })}
             </Text>
           </PressableScale>
         ) : null}
       </View>
       {cases.slice(0, SHOWN).map((c) => (
-        <PressableScale key={c.id} onPress={() => router.push({ pathname: "/business/case-studies/[slug]", params: { slug: c.slug } })} accessibilityRole="button" accessibilityLabel={`Case study: ${c.title}`} scaleTo={0.99}>
+        <PressableScale key={c.id} onPress={() => router.push({ pathname: "/business/case-studies/[slug]", params: { slug: c.slug } })} accessibilityRole="button" accessibilityLabel={t("businessTools.cs.a11y", { title: c.title })} scaleTo={0.99}>
           <Card variant="alt" padding={0} style={{ overflow: "hidden" }}>
             {c.heroImageUrl ? <Image source={{ uri: c.heroImageUrl }} style={[styles.hero, { borderTopLeftRadius: radius.md, borderTopRightRadius: radius.md }]} contentFit="cover" cachePolicy="memory-disk" /> : null}
             <View style={{ padding: 16, gap: 6 }}>
@@ -57,7 +59,7 @@ export function CaseStudies() {
               </Text>
               <View style={styles.more}>
                 <Text variant="label" color="brand">
-                  Read the story
+                  {t("businessTools.cs.readStory")}
                 </Text>
                 <Ionicons name="arrow-forward" size={13} color={colors.brand} />
               </View>
@@ -67,7 +69,7 @@ export function CaseStudies() {
       ))}
       <PressableScale onPress={() => openExternal(env.links.caseStudies, "Case studies")} accessibilityRole="link" style={styles.more}>
         <Text variant="label" color="textMuted">
-          More on our website
+          {t("businessTools.cs.website")}
         </Text>
         <Ionicons name="open-outline" size={13} color={colors.textMuted} />
       </PressableScale>

@@ -261,7 +261,8 @@ describe("where it is wired in", () => {
   });
 
   it("the screen says the figures are private and when they are sent", () => {
-    const screen = read("app", "(tabs)", "(home,watchlist,allotment,profile,business)", "business", "tracker.tsx");
+    // The wording lives in the My Business language file; the screen shows it by key.
+    const screen = read("app", "(tabs)", "(home,watchlist,allotment,profile,business)", "business", "tracker.tsx") + read("lib", "i18n", "areas", "myBusiness.ts");
     expect(screen).toContain("Only you can see these figures.");
     expect(screen).toContain("sent to our team only if you book a call from this screen");
     expect(screen).not.toMatch(/guarantee|eligible for an IPO|you qualify/i);

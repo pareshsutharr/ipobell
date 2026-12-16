@@ -13,10 +13,12 @@ import { shortAgo } from "@/features/news/news";
 import { PageHeader } from "@/features/shell/components/PageHeader";
 import { track } from "@/lib/analytics";
 import { openInApp } from "@/lib/browser";
+import { useT } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
 export function NewsStory({ id }: { id: string | undefined }) {
   const { colors, spacing, radius } = useTheme();
+  const t = useT();
   const query = useNewsItem(id);
   const item = query.data ?? null;
   const video = item?.kind === "video";
@@ -32,16 +34,16 @@ export function NewsStory({ id }: { id: string | undefined }) {
 
   return (
     <Screen>
-      <PageHeader title={video ? "Video" : "News"} subtitle={item?.source} right={item ? <IconButton icon="share-social-outline" accessibilityLabel="Share this story" onPress={share} /> : undefined} />
+      <PageHeader title={video ? t("news.story.video") : t("news.story.news")} subtitle={item?.source} right={item ? <IconButton icon="share-social-outline" accessibilityLabel={t("news.story.shareA11y")} onPress={share} /> : undefined} />
       <ScrollView contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: 48, gap: spacing.lg }}>
         {query.isLoading ? (
           <ListSkeleton />
         ) : query.error instanceof NewsNotSetUp ? (
-          <EmptyState icon="newspaper-outline" title="News is being set up" message="Please check back soon." />
+          <EmptyState icon="newspaper-outline" title={t("news.view.notSetUpTitle")} message={t("news.common.checkBack")} />
         ) : query.error ? (
           <ErrorState onRetry={() => void query.refetch()} />
         ) : !item ? (
-          <EmptyState icon="newspaper-outline" title="This story is no longer here" message="Headlines are kept for three weeks." actionLabel="Back to the news" onAction={() => router.back()} />
+          <EmptyState icon="newspaper-outline" title={t("news.story.goneTitle")} message={t("news.story.goneMsg")} actionLabel={t("news.story.back")} onAction={() => router.back()} />
         ) : (
           <>
             {item.imageUrl ? (
@@ -56,16 +58,17 @@ export function NewsStory({ id }: { id: string | undefined }) {
             ) : null}
             <Text variant="h2">{item.title}</Text>
             <Text variant="caption" color="textMuted">
-              {item.source} · {shortAgo(item.publishedAt)}
+              {item.source} · {shortAgo(item.publishedAt, new Date(), t)}
             </Text>
             {item.summary ? (
               <Text variant="body" style={{ lineHeight: 24 }}>
                 {item.summary}
               </Text>
             ) : null}
-            <Button title={video ? "Watch the video" : `Read the full story on ${item.source}`} icon={video ? "play-outline" : "reader-outline"} fullWidth onPress={open} testID="news-open" />
+            <Button title={video ? t("news.story.watch") : t("news.story.readOn", { source: item.source })} icon={video ? "play-outline" : "reader-outline"} fullWidth onPress={open} testID="news-open" />
             <Text variant="caption" color="textFaint">
-              {item.summary ? `This summary and picture are from ${item.source}. ` : ""}The full {video ? "video" : "article"} belongs to its publisher and opens on the publisher’s own page, inside the app. Be IPO Ready does not write, check or endorse it, and nothing here is a recommendation to apply for or avoid any IPO.
+              {item.summary ? `${t("news.story.fromSource", { source: item.source })} ` : ""}
+              {video ? t("news.story.footerVideo") : t("news.story.footerArticle")}
             </Text>
           </>
         )}

@@ -10,7 +10,7 @@ import { findRegistrar } from "@/features/allotment/registrars";
 import { type IpoApplication } from "@/features/applications/api";
 import { isWin } from "@/features/applications/celebration";
 import { SignInRequired } from "@/features/applications/components/SignInRequired";
-import { BUCKET_LABEL, bucketOf, dashboardStats, familyStatus, isGuestUser, MAX_FAMILY_PANS, mayAutoCheck, sharesLine, statusLook, type Bucket } from "@/features/applications/family";
+import { BUCKET_LABEL_KEY, bucketOf, dashboardStats, familyStatus, isGuestUser, MAX_FAMILY_PANS, mayAutoCheck, resultMessage, sharesLine, statusLook, type Bucket } from "@/features/applications/family";
 import { useApplications, useApplicationsRealtime, useDeleteApplication, usePans } from "@/features/applications/hooks";
 import { maskPan } from "@/features/applications/pan";
 import { useCheckWithConsent } from "@/features/applications/useCheckWithConsent";
@@ -20,6 +20,7 @@ import { PageHeader } from "@/features/shell/components/PageHeader";
 import { useUserId } from "@/lib/auth/hooks";
 import { useAuth } from "@/lib/auth/store";
 import { dateShort, daysUntil, timeAgo } from "@/lib/format";
+import { useLanguage, useT, type Translate } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
 function registrarUrl(r: Registrar | null | undefined): string | null {
@@ -28,8 +29,8 @@ function registrarUrl(r: Registrar | null | undefined): string | null {
   return findRegistrar(r?.driver ?? r?.name)?.url ?? null;
 }
 
-function registrarShort(r: Registrar | null | undefined): string {
-  return findRegistrar(r?.driver ?? r?.name)?.short ?? r?.name ?? "Registrar";
+function registrarShort(r: Registrar | null | undefined, t: Translate): string {
+  return findRegistrar(r?.driver ?? r?.name)?.short ?? r?.name ?? t("allotment.registrar");
 }
 interface Group {
   key: string;
@@ -46,35 +47,37 @@ function canRecheck(a: IpoApplication): boolean {
   return d === null || d <= 0;
 }
 
-function statusView(a: IpoApplication, colors: ReturnType<typeof useTheme>["colors"]): { text: string; color: string; sub?: string } {
+function statusView(a: IpoApplication, colors: ReturnType<typeof useTheme>["colors"], t: Translate): { text: string; color: string; sub?: string } {
   const allot = a.ipo?.allotment_date ?? null;
   const d = daysUntil(allot);
   const status = familyStatus(a.status);
-  const look = statusLook(status);
-  const checked = a.last_checked_at ? `Checked ${timeAgo(a.last_checked_at)}` : undefined;
-  const shares = sharesLine(status, a.shares_allotted, a.shares_applied);
+  const look = statusLook(status, t);
+  const checked = a.last_checked_at ? t("allotment.checkedAgo", { ago: timeAgo(a.last_checked_at) }) : undefined;
+  const shares = sharesLine(status, a.shares_allotted, a.shares_applied, t);
   switch (status) {
     case "allotted":
-      return { text: shares ? `Allotted · ${shares}` : look.label, color: colors.gain, sub: checked };
+      return { text: shares ? `${look.label} · ${shares}` : look.label, color: colors.gain, sub: checked };
     case "partial":
-      return { text: shares ? `Partly allotted · ${shares}` : look.label, color: colors.gain, sub: checked };
+      return { text: shares ? `${look.label} · ${shares}` : look.label, color: colors.gain, sub: checked };
     case "not_allotted":
       return { text: look.label, color: colors.loss, sub: checked };
     case "not_applied":
-      return { text: look.label, color: colors.textMuted, sub: a.next_check_at ? "We'll check again" : checked };
+      return { text: look.label, color: colors.textMuted, sub: a.next_check_at ? t("allotment.row.checkAgain") : checked };
     case "manual":
-      return { text: `Check on ${registrarShort(a.ipo?.registrar)}`, color: colors.brand, sub: "Tap to open the registrar's page" };
+      return { text: t("allotment.row.checkOn", { registrar: registrarShort(a.ipo?.registrar, t) }), color: colors.brand, sub: t("allotment.row.tapToOpen") };
     case "lookup_failed":
-      return { text: look.label, color: colors.warning, sub: "Tap to try again" };
+      return { text: look.label, color: colors.warning, sub: t("allotment.row.tapToRetry") };
     default:
-      if (!mayAutoCheck(a.ipo?.registrar?.driver)) return { text: `Check on ${registrarShort(a.ipo?.registrar)}`, color: colors.brand, sub: "Checked on the registrar's page" };
-      if (d !== null && d > 0) return { text: `Checking from ${dateShort(allot)}`, color: colors.textMuted };
-      return { text: a.last_checked_at ? look.label : "Checking…", color: colors.textMuted, sub: a.last_checked_at ? "We'll keep checking" : "Starts on allotment day" };
+      if (!mayAutoCheck(a.ipo?.registrar?.driver)) return { text: t("allotment.row.checkOn", { registrar: registrarShort(a.ipo?.registrar, t) }), color: colors.brand, sub: t("allotment.row.checkedOnPage") };
+      if (d !== null && d > 0) return { text: t("allotment.row.checkingFrom", { date: dateShort(allot) }), color: colors.textMuted };
+      return { text: a.last_checked_at ? look.label : t("allotment.checking"), color: colors.textMuted, sub: a.last_checked_at ? t("allotment.row.keepChecking") : t("allotment.row.startsOnDay") };
   }
 }
 
 export default function MyIposScreen() {
   const { colors, spacing } = useTheme();
+  const t = useT();
+  const lang = useLanguage((st) => st.lang);
   const userId = useUserId();
   const guest = useAuth((st) => isGuestUser(st.user));
   const runCheck = useCheckWithConsent();
@@ -114,20 +117,20 @@ export default function MyIposScreen() {
   const panLabel = useCallback(
     (panId: string) => {
       const p = pans.data?.find((x) => x.id === panId);
-      return p ? `${p.label} · ${maskPan(p.pan_last4)}` : "Family member";
+      return p ? `${p.label} · ${maskPan(p.pan_last4)}` : t("allotment.familyMember");
     },
-    [pans.data],
+    [pans.data, t],
   );
 
   // Assisted check: registrar page inside the app with IPO + PAN prefilled; the user only solves the CAPTCHA.
   const openRegistrar = useCallback(async (a: IpoApplication) => {
     const url = registrarUrl(a.ipo?.registrar);
     if (!url) {
-      Alert.alert("Registrar page unavailable", "The registrar hasn't published a status page for this IPO yet.");
+      Alert.alert(t("allotment.alert.pageUnavailableTitle"), t("allotment.alert.pageUnavailableBody"));
       return;
     }
     router.push({ pathname: "/applications/check", params: { application_id: a.id } });
-  }, []);
+  }, [t]);
 
 
 
@@ -144,10 +147,12 @@ export default function MyIposScreen() {
       if (isWin(r.status)) return; // allotted: the row turns green by itself
       if (r.status === "manual") return void openRegistrar(a);
       if (r.status === "lookup_failed" || r.status === "pending" || r.status === "not_applied") {
-        Alert.alert(statusLook(r.status).label, r.message, r.status === "lookup_failed" && r.manualUrl ? [{ text: "OK", style: "cancel" }, { text: "Open registrar's page", onPress: () => void openRegistrar(a) }] : [{ text: "OK" }]);
+        // the server words its message in English; in another language the same sentence is built here
+        const message = lang === "en" ? r.message : resultMessage(r, { registrarName: result?.ipo.registrar ?? null, allotmentDate: result?.ipo.allotmentDate ?? a.ipo.allotment_date }, t);
+        Alert.alert(statusLook(r.status, t).label, message, r.status === "lookup_failed" && r.manualUrl ? [{ text: t("allotment.ok"), style: "cancel" }, { text: t("allotment.alert.openRegistrarPage"), onPress: () => void openRegistrar(a) }] : [{ text: t("allotment.ok") }]);
       }
     },
-    [openRegistrar, runCheck, checkingId],
+    [openRegistrar, runCheck, checkingId, lang, t],
   );
 
   const noPans = pans.isSuccess && (pans.data?.length ?? 0) === 0;
@@ -159,34 +164,34 @@ export default function MyIposScreen() {
       {/* Dashboard: who is saved, what was applied for, and how it went */}
       <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.xs }}>
         <View style={styles.tiles}>
-          <StatTile icon="people-outline" label="Members" value={`${stats.members}`} hint={`of ${MAX_FAMILY_PANS}`} onPress={() => router.push("/applications/pans")} />
-          <StatTile icon="document-text-outline" label="Applied" value={`${stats.applied}`} hint={stats.ipos === 1 ? "in 1 IPO" : `in ${stats.ipos} IPOs`} />
+          <StatTile icon="people-outline" label={t("allotment.tile.members")} value={`${stats.members}`} hint={t("allotment.tile.ofMax", { max: MAX_FAMILY_PANS })} onPress={() => router.push("/applications/pans")} />
+          <StatTile icon="document-text-outline" label={t("allotment.tile.applied")} value={`${stats.applied}`} hint={stats.ipos === 1 ? t("allotment.tile.inOneIpo") : t("allotment.tile.inNIpos", { n: stats.ipos })} />
         </View>
         <View style={[styles.tiles, { marginTop: 10 }]}>
-          <StatTile icon="checkmark-circle" label="Allotted" value={`${stats.allotted}`} hint={stats.sharesAllotted > 0 ? `${stats.sharesAllotted.toLocaleString("en-IN")} shares` : undefined} tone="gain" onPress={stats.allotted ? () => setFilter(activeFilter === "allotted" ? "all" : "allotted") : undefined} selected={activeFilter === "allotted"} />
-          <StatTile icon="close-circle" label="Not allotted" value={`${stats.notAllotted}`} tone="loss" onPress={stats.notAllotted ? () => setFilter(activeFilter === "not_allotted" ? "all" : "not_allotted") : undefined} selected={activeFilter === "not_allotted"} />
+          <StatTile icon="checkmark-circle" label={t("allotment.status.allotted")} value={`${stats.allotted}`} hint={stats.sharesAllotted > 0 ? t("allotment.shares.count", { n: stats.sharesAllotted.toLocaleString("en-IN") }) : undefined} tone="gain" onPress={stats.allotted ? () => setFilter(activeFilter === "allotted" ? "all" : "allotted") : undefined} selected={activeFilter === "allotted"} />
+          <StatTile icon="close-circle" label={t("allotment.status.notAllotted")} value={`${stats.notAllotted}`} tone="loss" onPress={stats.notAllotted ? () => setFilter(activeFilter === "not_allotted" ? "all" : "not_allotted") : undefined} selected={activeFilter === "not_allotted"} />
         </View>
         {stats.inProgress + stats.noApplication > 0 ? (
           <Text variant="caption" color="textMuted" style={{ marginTop: 10 }}>
-            {[stats.inProgress ? `${stats.inProgress} in progress` : null, stats.noApplication ? `${stats.noApplication} with no application found` : null].filter(Boolean).join(" · ")}
+            {[stats.inProgress ? t("allotment.dash.inProgressN", { n: stats.inProgress }) : null, stats.noApplication ? t("allotment.dash.noApplicationN", { n: stats.noApplication }) : null].filter(Boolean).join(" · ")}
           </Text>
         ) : null}
         <View style={{ flexDirection: "row", gap: 10, marginTop: 14 }}>
-          <Button title="Check allotment" variant="dark" icon="ribbon-outline" onPress={() => router.push("/applications/add")} style={{ flex: 1 }} />
-          <Button title="Family" variant="secondary" icon="people-outline" onPress={() => router.push("/applications/pans")} />
+          <Button title={t("card.checkAllotment")} variant="dark" icon="ribbon-outline" onPress={() => router.push("/applications/add")} style={{ flex: 1 }} />
+          <Button title={t("allotment.dash.family")} variant="secondary" icon="people-outline" onPress={() => router.push("/applications/pans")} />
         </View>
       </View>
 
       {noPans ? (
         <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.lg }}>
           <Card variant="alt">
-            <Text variant="title">Start by adding your family</Text>
+            <Text variant="title">{t("allotment.dash.startTitle")}</Text>
             <Text variant="bodySm" color="textMuted" style={{ marginTop: 4, lineHeight: 20 }}>
-              Save your PAN and those of family members who have allowed it. Then pick an IPO and see everyone&apos;s allotment result in one place.
+              {t("allotment.dash.startBody")}
             </Text>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 14 }}>
-              <Button title="Add family member" size="sm" variant="dark" icon="person-add-outline" onPress={() => router.push("/applications/pans")} />
-              <Button title="How it works" size="sm" variant="secondary" onPress={() => setHelpOpen(true)} />
+              <Button title={t("allotment.addMember")} size="sm" variant="dark" icon="person-add-outline" onPress={() => router.push("/applications/pans")} />
+              <Button title={t("allotment.help.title")} size="sm" variant="secondary" onPress={() => setHelpOpen(true)} />
             </View>
           </Card>
         </View>
@@ -195,19 +200,19 @@ export default function MyIposScreen() {
       {hasApps ? (
         <View style={{ paddingTop: spacing.lg }}>
           <Text variant="h3" style={{ paddingHorizontal: spacing.lg }}>
-            Applications
+            {t("allotment.dash.applications")}
           </Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: spacing.lg, gap: 8, paddingTop: 10, paddingBottom: 4 }}>
-            <FilterChip label="All" count={stats.applied} selected={activeFilter === "all"} onPress={() => setFilter("all")} />
-            {(Object.keys(BUCKET_LABEL) as Bucket[])
+            <FilterChip label={t("home.all")} count={stats.applied} selected={activeFilter === "all"} onPress={() => setFilter("all")} />
+            {(Object.keys(BUCKET_LABEL_KEY) as Bucket[])
               .filter((b) => bucketCount[b] > 0)
               .map((b) => (
-                <FilterChip key={b} label={BUCKET_LABEL[b]} count={bucketCount[b]} selected={activeFilter === b} onPress={() => setFilter(b)} />
+                <FilterChip key={b} label={t(BUCKET_LABEL_KEY[b])} count={bucketCount[b]} selected={activeFilter === b} onPress={() => setFilter(b)} />
               ))}
           </ScrollView>
         </View>
       ) : !noPans && !loading ? (
-        <EmptyState icon="ribbon-outline" title="No applications yet" message="Choose an IPO and the family members who applied. Everyone gets a separate result." actionLabel="Check allotment" onAction={() => router.push("/applications/add")} />
+        <EmptyState icon="ribbon-outline" title={t("allotment.dash.emptyTitle")} message={t("allotment.dash.emptyBody")} actionLabel={t("card.checkAllotment")} onAction={() => router.push("/applications/add")} />
       ) : null}
     </View>
   );
@@ -215,22 +220,24 @@ export default function MyIposScreen() {
   const footer = (
     <View>
 
-      <Section title="How it works">
+      <Section title={t("allotment.help.title")}>
         <PressableScale onPress={() => setHelpOpen((v) => !v)} style={styles.helpHeader} accessibilityRole="button" accessibilityState={{ expanded: helpOpen }}>
           <Text variant="title" style={{ flex: 1 }}>
-            Automatic checks and manual lookups
+            {t("allotment.help.heading")}
           </Text>
           <Ionicons name={helpOpen ? "chevron-up" : "chevron-down"} size={18} color={colors.textFaint} />
         </PressableScale>
         {helpOpen ? (
           <View style={{ marginTop: 12, gap: 10 }}>
-            {[
-              ["Automatic", "For IPOs handled by MUFG Intime (Link Intime) and Bigshare, and for KFintech IPOs our team has set up, we ask the registrar's status service from allotment day, every 20 minutes, until a result is found."],
-              ["On the registrar's page", "Registrars that use a CAPTCHA are checked on their own page inside the app, with the IPO and PAN filled in. You only solve the CAPTCHA."],
-              ["Results", "Not allotted means the registrar found the application with no shares. No application found means the registrar has no record for that PAN. Could not check means we could not reach the registrar; try again."],
-              ["Application number", "Optional. Found in the ASBA / UPI mandate confirmation from your bank or broker."],
-              ["Privacy", "PANs are stored encrypted and used only for these lookups. Remove a member any time from Family Members."],
-            ].map(([title, body]) => (
+            {(
+              [
+                ["allotment.help.autoTitle", "allotment.help.autoBody"],
+                ["allotment.help.pageTitle", "allotment.help.pageBody"],
+                ["allotment.help.resultsTitle", "allotment.help.resultsBody"],
+                ["allotment.help.appNoTitle", "allotment.help.appNoBody"],
+                ["allotment.help.privacyTitle", "allotment.help.privacyBody"],
+              ] as const
+            ).map(([titleKey, bodyKey]) => [t(titleKey), t(bodyKey)]).map(([title, body]) => (
               <View key={title} style={{ gap: 2 }}>
                 <Text variant="label">{title}</Text>
                 <Text variant="bodySm" color="textMuted">
@@ -243,7 +250,7 @@ export default function MyIposScreen() {
       </Section>
 
       <Text variant="caption" color="textFaint" style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.lg }}>
-        {"Allotment results come from the registrar's public status service and may lag the official basis of allotment."}
+        {t("allotment.dash.sourceNote")}
       </Text>
       <Disclaimer compact />
     </View>
@@ -251,7 +258,7 @@ export default function MyIposScreen() {
 
   return (
     <Screen>
-      <PageHeader title="Allotment" subtitle="For you and your family" noBack right={guest ? undefined : <IconButton icon="add" size={26} accessibilityLabel="Check allotment for an IPO" onPress={() => router.push("/applications/add")} />} />
+      <PageHeader title={t("tabs.allotment")} subtitle={t("allotment.subtitle")} noBack right={guest ? undefined : <IconButton icon="add" size={26} accessibilityLabel={t("allotment.checkForIpo")} onPress={() => router.push("/applications/add")} />} />
       {guest ? (
         <SignInRequired savedCount={pans.data?.length ?? 0} />
       ) : loading ? (
@@ -269,7 +276,7 @@ export default function MyIposScreen() {
           contentContainerStyle={{ paddingBottom: 32 }}
           renderSectionHeader={({ section }) => {
             const ipo = (section as Group).ipo;
-            const reg = registrarShort(ipo.registrar);
+            const reg = registrarShort(ipo.registrar, t);
             return (
               <PressableScale
                 onPress={() => router.push({ pathname: "/ipo/[slug]", params: { slug: ipo.slug } })}
@@ -282,7 +289,7 @@ export default function MyIposScreen() {
                     {ipo.display_name ?? ipo.name}
                   </Text>
                   <Text variant="caption" color="textMuted" numberOfLines={1}>
-                    {boardLabel(ipo.board, ipo.sub_type)} · Allotment {dateShort(ipo.allotment_date)} · Listing {dateShort(ipo.listing_date)} · {reg}
+                    {boardLabel(ipo.board, ipo.sub_type, t)} · {t("card.allotmentListing", { allotment: dateShort(ipo.allotment_date), listing: dateShort(ipo.listing_date) })} · {reg}
                   </Text>
                 </View>
                 <Ionicons name="chevron-forward" size={16} color={colors.textFaint} />
@@ -290,7 +297,7 @@ export default function MyIposScreen() {
             );
           }}
           renderItem={({ item }) => {
-            const s = statusView(item, colors);
+            const s = statusView(item, colors, t);
             return (
               <PressableScale onPress={() => void onRowPress(item)} disabled={checkingId === item.id} style={[styles.row, { paddingHorizontal: spacing.lg, borderBottomColor: colors.border }]} accessibilityRole="button">
                 <View style={{ flex: 1, minWidth: 0 }}>
@@ -299,15 +306,15 @@ export default function MyIposScreen() {
                   </Text>
                   {item.application_no ? (
                     <Text variant="caption" color="textFaint" numberOfLines={1}>
-                      App no. {item.application_no}
+                      {t("allotment.row.appNo", { no: item.application_no })}
                     </Text>
                   ) : null}
                 </View>
                 <View style={{ alignItems: "flex-end", maxWidth: "58%" }}>
                   <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
-                    <Ionicons name={statusLook(familyStatus(item.status)).icon} size={14} color={s.color} />
+                    <Ionicons name={statusLook(familyStatus(item.status), t).icon} size={14} color={s.color} />
                     <Text variant="label" color={s.color} numberOfLines={1} align="right" style={{ flexShrink: 1 }}>
-                      {checkingId === item.id ? "Checking…" : s.text}
+                      {checkingId === item.id ? t("allotment.checking") : s.text}
                     </Text>
                   </View>
                   {s.sub ? (
@@ -320,12 +327,12 @@ export default function MyIposScreen() {
                   icon="trash-outline"
                   size={18}
                   color={colors.textFaint}
-                  accessibilityLabel="Remove application"
+                  accessibilityLabel={t("allotment.row.removeA11y")}
                   style={{ width: 32, height: 32 }}
                   onPress={() =>
-                    Alert.alert("Remove application?", `${panLabel(item.pan_id)} · ${item.ipo?.display_name ?? item.ipo?.name ?? ""}`, [
-                      { text: "Cancel", style: "cancel" },
-                      { text: "Remove", style: "destructive", onPress: () => remove.mutate(item.id) },
+                    Alert.alert(t("allotment.row.removeTitle"), `${panLabel(item.pan_id)} · ${item.ipo?.display_name ?? item.ipo?.name ?? ""}`, [
+                      { text: t("allotment.cancel"), style: "cancel" },
+                      { text: t("allotment.remove"), style: "destructive", onPress: () => remove.mutate(item.id) },
                     ])
                   }
                 />

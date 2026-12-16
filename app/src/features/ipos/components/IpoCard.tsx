@@ -59,7 +59,7 @@ export const IpoCard = memo(function IpoCard({ ipo, onWatchlistLimit }: Props) {
   const found = useInsightMarker(ipo.id);
   const marker = business ? found : undefined;
   const rating = ratingVisible(found?.rating, business, found?.show_to_investors);
-  const markerTone = useToneColors(marker ? verdictMeta(marker.verdict).tone : "neutral");
+  const markerTone = useToneColors(marker ? verdictMeta(marker.verdict, t).tone : "neutral");
   // Rows from the state-wise list carry their state; other lists look it up from the shared map.
   const lookedUp = useIpoState(ipo.id);
   const state = (ipo as { state?: string | null }).state ?? lookedUp;
@@ -69,8 +69,8 @@ export const IpoCard = memo(function IpoCard({ ipo, onWatchlistLimit }: Props) {
   // Bidding over, not listed yet, and the allotment is out or due today: offer the in-app allotment check.
   const stage = allotmentStage(ipo);
   const canCheckAllotment = !canInvest && ipo.status === "closed" && (stage === "out" || stage === "today");
-  const { label: investEnglish, invest } = useInvestNow({ slug: ipo.slug, name: ipo.display_name ?? ipo.name });
-  const investTitle = investEnglish.replace("Invest now", t("card.investNow")); // the broker's name stays as it is
+  // in the person's language; the broker's name stays as it is
+  const { label: investTitle, invest } = useInvestNow({ slug: ipo.slug, name: ipo.display_name ?? ipo.name });
   // An IPO with something coming up is a box: a white card with a thin grey outline, and a pale strip in the
   // stage's colour across its top. IPOs with nothing coming up stay plain rows.
 
@@ -94,7 +94,7 @@ export const IpoCard = memo(function IpoCard({ ipo, onWatchlistLimit }: Props) {
     <PressableScale
       onPress={() => router.push({ pathname: "/ipo/[slug]", params: { slug: ipo.slug } })}
       accessibilityRole="button"
-      accessibilityLabel={`${ipo.name} IPO`}
+      accessibilityLabel={t("ipoList.card.label", { name: ipo.name })}
       style={countdown ? [styles.box, { marginHorizontal: spacing.lg, backgroundColor: colors.surface, borderColor: colors.border }] : [styles.row, { paddingHorizontal: spacing.lg, borderBottomColor: colors.border }]}
     >
       {countdown ? <CountdownStrip countdown={countdown} /> : null}
@@ -110,12 +110,12 @@ export const IpoCard = memo(function IpoCard({ ipo, onWatchlistLimit }: Props) {
               <View style={[styles.marker, { backgroundColor: colors.brandSoft }]}>
                 <Ionicons name="reader-outline" size={10} color={colors.brand} />
                 <Text variant="caption" color="brand" weight="bold" style={{ fontSize: 10, lineHeight: 12 }}>
-                  INSIGHT
+                  {t("ipoList.card.insight")}
                 </Text>
               </View>
             ) : null}
             <Text variant="caption" color="textMuted" numberOfLines={1} style={{ flexShrink: 1 }}>
-              {boardLabel(ipo.board, ipo.sub_type)}
+              {boardLabel(ipo.board, ipo.sub_type, t)}
               {state ? ` · ${state}` : ""} · {dates}
             </Text>
           </View>
@@ -160,11 +160,11 @@ export const IpoCard = memo(function IpoCard({ ipo, onWatchlistLimit }: Props) {
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flex: 1, minWidth: 0 }}>
           <View style={[styles.dot, { backgroundColor: status.fg }]} />
           <Text variant="caption" color={status.fg} numberOfLines={1} style={{ flexShrink: 1 }}>
-            {countdown ? t(`status.${ipo.status}`) : statusLabel(ipo)}
+            {countdown ? t(`status.${ipo.status}`) : statusLabel(ipo, t)}
             {ipo.status !== "upcoming" && ipo.status !== "listed" && ipo.sub_total !== null ? (
               <Text variant="caption" color="textMuted" numeric>
                 {"  ·  "}
-                {times(ipo.sub_total)} subscribed
+                {t("ipoList.card.subscribed", { times: times(ipo.sub_total) })}
               </Text>
             ) : null}
           </Text>
@@ -173,7 +173,7 @@ export const IpoCard = memo(function IpoCard({ ipo, onWatchlistLimit }: Props) {
           ipo.cmp !== null ? (
             <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
               <Text variant="caption" color="textMuted" numeric>
-                CMP {inr(ipo.cmp)}
+                {t("ipoList.card.cmp", { price: inr(ipo.cmp) })}
               </Text>
               <GainText value={ipo.current_gain_percent} variant="numSm" />
             </View>

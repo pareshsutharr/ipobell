@@ -1,6 +1,8 @@
 // Listing statistics helpers (pure, unit-tested). The numbers come from the `get_listing_stats` database function;
 // this file only derives what the screen shows from them.
+import { english } from "@/features/ipos/countdownText";
 import type { ListingStats } from "@/features/ipos/types";
+import type { Translate } from "@/lib/i18n";
 
 export const STAT_PERIODS = [
   { months: 3, label: "3 months" },
@@ -9,9 +11,15 @@ export const STAT_PERIODS = [
   { months: 0, label: "All" },
 ] as const;
 
-export function periodLabel(months: number): string {
-  if (months <= 0) return "all listed IPOs on record";
-  return months === 12 ? "the last 12 months" : `the last ${months} months`;
+/** The words on a period chip ("3 months", "1 year", "All") in the person's language. */
+export function periodChip(months: number, t: Translate = english): string {
+  if (months <= 0) return t("home.all");
+  return months === 12 ? t("ipoList.stats.chip1y") : t("ipoList.stats.chipMonths", { n: months });
+}
+
+export function periodLabel(months: number, t: Translate = english): string {
+  if (months <= 0) return t("ipoList.stats.periodAll");
+  return months === 12 ? t("ipoList.stats.period12") : t("ipoList.stats.periodN", { n: months });
 }
 
 /** Share of IPOs that listed above their issue price, in percent (one decimal). Null when there are none. */
@@ -35,13 +43,13 @@ export interface StatsSummary {
 
 export const SMALL_SAMPLE = 5;
 
-export function summarise(s: ListingStats | null | undefined): StatsSummary {
+export function summarise(s: ListingStats | null | undefined, t: Translate = english): StatsSummary {
   const count = s?.count ?? 0;
   const positive = s?.positive_count ?? 0;
   return {
     count,
     hitRate: hitRate(s),
-    hitRateDetail: count ? `${positive} of ${count} listed above issue price` : "No listings in this period",
+    hitRateDetail: count ? t("ipoList.stats.hitDetail", { positive, count }) : t("ipoList.stats.noListings"),
     avgListingGain: count ? (s?.avg_listing_gain ?? null) : null,
     medianListingGain: count ? (s?.median_listing_gain ?? null) : null,
     avgCurrentGain: count ? (s?.avg_current_gain ?? null) : null,

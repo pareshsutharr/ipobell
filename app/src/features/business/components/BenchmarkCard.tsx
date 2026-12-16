@@ -6,12 +6,14 @@ import { StyleSheet, View } from "react-native";
 
 import { Card, PressableScale, Text } from "@/components/ui";
 import { compare, scaleOf, type Benchmark } from "@/features/business/benchmarks";
-import { formatKpi, type Kpi } from "@/features/business/kpi";
+import { formatKpi, say, type Kpi } from "@/features/business/kpi";
 import { openExternal } from "@/lib/analytics";
+import { useT } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
 export function BenchmarkCard({ benchmarks, measures, accent }: { benchmarks: Benchmark[]; measures: { kpi: Kpi; now: number | null }[]; accent: string }) {
   const { colors } = useTheme();
+  const t = useT();
   const rows = measures.flatMap((m) => {
     const b = benchmarks.find((x) => x.kpi === m.kpi.key);
     return b ? [{ ...m, b }] : [];
@@ -20,9 +22,9 @@ export function BenchmarkCard({ benchmarks, measures, accent }: { benchmarks: Be
   if (rows.length === 0) {
     return (
       <Card variant="alt" style={{ gap: 4 }}>
-        <Text variant="title">How you compare</Text>
+        <Text variant="title">{t("myBusiness.bench.title")}</Text>
         <Text variant="bodySm" color="textMuted">
-          No industry benchmark is available yet for these measures. Our team will add them.
+          {t("myBusiness.bench.none")}
         </Text>
       </Card>
     );
@@ -30,16 +32,16 @@ export function BenchmarkCard({ benchmarks, measures, accent }: { benchmarks: Be
 
   return (
     <Card style={{ gap: 16 }}>
-      <Text variant="h3">How you compare</Text>
+      <Text variant="h3">{t("myBusiness.bench.title")}</Text>
       {rows.map(({ kpi, now, b }) => {
-        const result = now === null ? null : compare(now, b, kpi);
+        const result = now === null ? null : compare(now, b, kpi, t);
         const bar = now === null ? null : scaleOf(now, b.low, b.high);
         const tone = result?.good === true ? colors.gain : result?.good === false ? colors.loss : accent;
         return (
           <View key={kpi.key} style={{ gap: 6 }}>
             <View style={styles.line}>
               <Text variant="label" style={{ flex: 1 }}>
-                {kpi.label}
+                {say(t, kpi.label)}
               </Text>
               <Text variant="numMd" numeric color={now === null ? "textFaint" : "text"}>
                 {formatKpi(now, kpi.unit)}
@@ -52,14 +54,14 @@ export function BenchmarkCard({ benchmarks, measures, accent }: { benchmarks: Be
               </View>
             ) : null}
             <Text variant="caption" color={result?.good === true ? "gain" : result?.good === false ? "loss" : "textMuted"}>
-              {result ? `${result.text} (${result.range})` : `Add this figure to compare. Benchmark: ${compare(b.low, b, kpi).range}`}
+              {result ? `${result.text} (${result.range})` : t("myBusiness.bench.add", { range: compare(b.low, b, kpi, t).range })}
             </Text>
             <PressableScale onPress={() => b.sourceUrl && openExternal(b.sourceUrl, "benchmark_source")} accessibilityRole={b.sourceUrl ? "link" : "text"} style={styles.line}>
               <Text variant="caption" color="textFaint" style={{ flex: 1 }}>
-                {b.temporary ? "Temporary figure · " : ""}
+                {b.temporary ? t("myBusiness.bench.temporary") : ""}
                 {b.sourceName}
-                {b.period ? `, ${b.period}` : ""}
-                {b.scope ? ` · ${b.scope}` : ""}
+                {b.period ? `, ${say(t, b.period)}` : ""}
+                {b.scope ? ` · ${say(t, b.scope)}` : ""}
               </Text>
               {b.sourceUrl ? <Ionicons name="open-outline" size={13} color={colors.textFaint} /> : null}
             </PressableScale>
@@ -67,7 +69,7 @@ export function BenchmarkCard({ benchmarks, measures, accent }: { benchmarks: Be
         );
       })}
       <Text variant="caption" color="textFaint">
-        Benchmarks describe other businesses, often larger ones than yours. A difference is a reason to look, not a verdict.
+        {t("myBusiness.bench.note")}
       </Text>
     </Card>
   );

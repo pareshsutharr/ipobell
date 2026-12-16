@@ -8,17 +8,26 @@ import Animated, { FadeInRight } from "react-native-reanimated";
 
 import { Button, PressableScale, Screen, Text } from "@/components/ui";
 import { submitLead } from "@/features/business/leads";
-import { CALL_CONSENT_TEXT, cleanAnswers, CONTACT_NOTE, enquiryMessage, enquiryPayload, stepProblem, stepsFor, type Answers, type OnboardingRole, type Step } from "@/features/onboarding/questions";
+import { cleanAnswers, enquiryMessage, enquiryPayload, stepProblemCode, stepsFor, type Answers, type Choice, type OnboardingRole, type Step } from "@/features/onboarding/questions";
 import { readSaved, saveAnswers } from "@/features/onboarding/store";
 import { track } from "@/lib/analytics";
 import { useProfile, useUserId } from "@/lib/auth/hooks";
+import { useT, type Translate, type TranslationKey } from "@/lib/i18n";
 import { requestPushPermission } from "@/lib/notifications/push";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
 type Draft = Record<string, unknown>;
 
+/** A choice's label and hint in the person's language. Sector names are data and stay as they are. */
+function choiceText(step: Step, c: Choice, t: Translate): { label: string; hint?: string } {
+  if (step.key === "sector") return { label: c.label, hint: c.hint };
+  const base = `shell.onb.choice.${step.key}.${c.value}`;
+  return { label: t(base as TranslationKey), hint: c.hint ? t(`${base}.hint` as TranslationKey) : undefined };
+}
+
 export default function OnboardingScreen() {
   const { colors, spacing, radius, fonts } = useTheme();
+  const t = useT();
   const params = useLocalSearchParams<{ role?: string; edit?: string }>();
   const role: OnboardingRole = params.role === "business" ? "business" : "investor";
   const editing = params.edit === "1";
@@ -100,14 +109,14 @@ export default function OnboardingScreen() {
 
   const next = useCallback(
     (d: Draft = draft) => {
-      const problem = stepProblem(step, d);
-      if (problem) return setError(problem);
+      const problem = stepProblemCode(step, d);
+      if (problem) return setError(t(`shell.onb.problem.${problem}`));
       setError(null);
       track("onboarding_step", { role, step: step.key });
       if (last) return void finish();
       setIndex((i) => i + 1);
     },
-    [draft, step, last, role, finish],
+    [draft, step, last, role, finish, t],
   );
 
   // One tap answers a single-choice question and moves on by itself, after a moment so the choice is seen.
@@ -142,20 +151,20 @@ export default function OnboardingScreen() {
     <Screen edges={["top", "bottom"]}>
       {/* Top bar: back, progress, skip */}
       <View style={[styles.top, { paddingHorizontal: spacing.lg }]}>
-        <PressableScale onPress={back} hitSlop={10} accessibilityRole="button" accessibilityLabel={index > 0 ? "Previous question" : "Go back"} style={styles.iconBtn}>
+        <PressableScale onPress={back} hitSlop={10} accessibilityRole="button" accessibilityLabel={index > 0 ? t("shell.onb.prevQuestion") : t("shell.common.goBack")} style={styles.iconBtn}>
           <Ionicons name="arrow-back" size={22} color={colors.text} />
         </PressableScale>
-        <View style={{ flex: 1, gap: 6 }} accessible accessibilityLabel={`Question ${index + 1} of ${steps.length}`}>
+        <View style={{ flex: 1, gap: 6 }} accessible accessibilityLabel={t("shell.onb.questionOf", { n: index + 1, total: steps.length })}>
           <View style={[styles.track, { backgroundColor: colors.surfaceAlt }]}>
             <View style={[styles.fill, { backgroundColor: colors.brand, width: `${((index + 1) / steps.length) * 100}%` }]} />
           </View>
           <Text variant="caption" color="textFaint" numeric>
-            {index + 1} of {steps.length}
+            {t("shell.onb.nOf", { n: index + 1, total: steps.length })}
           </Text>
         </View>
-        <PressableScale onPress={() => void skip()} hitSlop={10} disabled={busy} accessibilityRole="button" accessibilityLabel="Skip for now" style={styles.skip}>
+        <PressableScale onPress={() => void skip()} hitSlop={10} disabled={busy} accessibilityRole="button" accessibilityLabel={t("shell.onb.skipForNow")} style={styles.skip}>
           <Text variant="label" color="textMuted">
-            {editing ? "Close" : "Skip"}
+            {editing ? t("shell.common.close") : t("shell.onb.skip")}
           </Text>
         </PressableScale>
       </View>
@@ -164,10 +173,10 @@ export default function OnboardingScreen() {
         <ScrollView contentContainerStyle={{ paddingHorizontal: spacing.xl, paddingTop: spacing.lg, paddingBottom: 24 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           <Animated.View key={step.key} entering={FadeInRight.duration(220)}>
             <Text variant="display" style={{ fontSize: 26, lineHeight: 33 }}>
-              {step.title}
+              {t(`shell.onb.step.${step.key}.title`)}
             </Text>
             <Text variant="body" color="textMuted" style={{ marginTop: 8, lineHeight: 22 }}>
-              {step.help}
+              {t(`shell.onb.step.${step.key}.help`)}
             </Text>
 
             <View style={{ marginTop: 22, gap: 10 }}>
@@ -175,31 +184,31 @@ export default function OnboardingScreen() {
 
               {step.kind === "company" ? (
                 <>
-                  <Field label="Company name">
-                    <TextInput value={String(draft.company_name ?? "")} onChangeText={(t) => set("company_name", t)} placeholder="For example Shree Industries Pvt Ltd" placeholderTextColor={colors.textFaint} style={inputStyle} maxLength={120} autoCapitalize="words" returnKeyType="next" accessibilityLabel="Company name" />
+                  <Field label={t("shell.onb.companyName")}>
+                    <TextInput value={String(draft.company_name ?? "")} onChangeText={(v) => set("company_name", v)} placeholder={t("shell.onb.companyPh")} placeholderTextColor={colors.textFaint} style={inputStyle} maxLength={120} autoCapitalize="words" returnKeyType="next" accessibilityLabel={t("shell.onb.companyName")} />
                   </Field>
-                  <Field label="City (optional)">
-                    <TextInput value={String(draft.city ?? "")} onChangeText={(t) => set("city", t)} placeholder="For example Surat" placeholderTextColor={colors.textFaint} style={inputStyle} maxLength={60} autoCapitalize="words" returnKeyType="done" onSubmitEditing={() => next()} accessibilityLabel="City" />
+                  <Field label={t("shell.onb.cityOptional")}>
+                    <TextInput value={String(draft.city ?? "")} onChangeText={(v) => set("city", v)} placeholder={t("shell.onb.cityPh")} placeholderTextColor={colors.textFaint} style={inputStyle} maxLength={60} autoCapitalize="words" returnKeyType="done" onSubmitEditing={() => next()} accessibilityLabel={t("shell.onb.city")} />
                   </Field>
                 </>
               ) : null}
 
               {step.kind === "contact" ? (
                 <>
-                  <Field label="Your name">
-                    <TextInput value={String(draft.name ?? "")} onChangeText={(t) => set("name", t)} placeholder="Full name" placeholderTextColor={colors.textFaint} style={inputStyle} maxLength={80} autoCapitalize="words" autoComplete="name" textContentType="name" accessibilityLabel="Your name" />
+                  <Field label={t("shell.signIn.yourName")}>
+                    <TextInput value={String(draft.name ?? "")} onChangeText={(v) => set("name", v)} placeholder={t("shell.signIn.fullName")} placeholderTextColor={colors.textFaint} style={inputStyle} maxLength={80} autoCapitalize="words" autoComplete="name" textContentType="name" accessibilityLabel={t("shell.signIn.yourName")} />
                   </Field>
-                  <Field label="Mobile number (optional)">
-                    <TextInput value={String(draft.phone ?? "")} onChangeText={(t) => set("phone", t.replace(/[^0-9+ ]/g, "").slice(0, 16))} placeholder="10-digit mobile number" placeholderTextColor={colors.textFaint} style={inputStyle} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" maxLength={16} accessibilityLabel="Mobile number" />
+                  <Field label={t("shell.onb.mobileOptional")}>
+                    <TextInput value={String(draft.phone ?? "")} onChangeText={(v) => set("phone", v.replace(/[^0-9+ ]/g, "").slice(0, 16))} placeholder={t("shell.onb.mobilePh")} placeholderTextColor={colors.textFaint} style={inputStyle} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" maxLength={16} accessibilityLabel={t("shell.onb.mobile")} />
                   </Field>
                   <PressableScale onPress={() => set("wants_call", draft.wants_call !== true)} style={[styles.consent, { borderColor: draft.wants_call === true ? colors.brand : colors.border, borderRadius: radius.md, backgroundColor: colors.surface }]} accessibilityRole="checkbox" accessibilityState={{ checked: draft.wants_call === true }}>
                     <Ionicons name={draft.wants_call === true ? "checkbox" : "square-outline"} size={22} color={draft.wants_call === true ? colors.brand : colors.textFaint} />
                     <Text variant="bodySm" style={{ flex: 1, lineHeight: 20 }}>
-                      {CALL_CONSENT_TEXT}
+                      {t("shell.onb.callConsent")}
                     </Text>
                   </PressableScale>
                   <Text variant="caption" color="textFaint" style={{ lineHeight: 17 }}>
-                    {CONTACT_NOTE}
+                    {t("shell.onb.contactNote")}
                   </Text>
                 </>
               ) : null}
@@ -207,29 +216,39 @@ export default function OnboardingScreen() {
 
             {error || nameMissing ? (
               <Text variant="bodySm" color="loss" style={{ marginTop: 14 }} accessibilityRole="alert">
-                {error ?? "Add your name so we know who to ask for."}
+                {error ?? t("shell.onb.nameMissing")}
               </Text>
             ) : null}
           </Animated.View>
         </ScrollView>
 
-        <View style={[styles.footer, { paddingHorizontal: spacing.xl, borderTopColor: colors.border, backgroundColor: colors.background }]}>
-          <Button
-            title={last ? (editing ? "Save" : role === "business" ? "Finish and see my tools" : "Finish") : "Continue"}
+        {/* A tap on an answer moves on by itself, so single-choice questions need no button */}
+        {step.kind === "single" && !last ? (
+          <View style={[styles.footer, styles.tapHint, { paddingHorizontal: spacing.xl, backgroundColor: colors.background }]}>
+            <Ionicons name="hand-left-outline" size={14} color={colors.textFaint} />
+            <Text variant="caption" color="textFaint">
+              {t("shell.onb.tapHint")}
+            </Text>
+          </View>
+        ) : (
+          <View style={[styles.footer, { paddingHorizontal: spacing.xl, borderTopColor: colors.border, backgroundColor: colors.background }]}>
+            <Button
+            title={last ? (editing ? t("shell.onb.save") : role === "business" ? t("shell.onb.finishTools") : t("shell.onb.finish")) : t("shell.onb.continue")}
             variant="dark"
             size="lg"
             fullWidth
             loading={busy}
-            disabled={busy || nameMissing || (step.kind !== "contact" && step.kind !== "company" && Boolean(stepProblem(step, draft)))}
+            disabled={busy || nameMissing || (step.kind !== "contact" && step.kind !== "company" && Boolean(stepProblemCode(step, draft)))}
             onPress={() => next()}
             iconRight={last ? undefined : "arrow-forward"}
           />
           {last && role === "business" && !editing && draft.wants_call !== true ? (
             <Text variant="caption" color="textFaint" align="center" style={{ marginTop: 8 }}>
-              No call will be made unless you tick the box above.
+              {t("shell.onb.noCall")}
             </Text>
           ) : null}
-        </View>
+          </View>
+        )}
       </KeyboardAvoidingView>
     </Screen>
   );
@@ -249,29 +268,31 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 
 function Choices({ step, draft, onPick }: { step: Step; draft: Draft; onPick: (value: string) => void }) {
   const { colors, radius } = useTheme();
+  const t = useT();
   const multi = step.kind === "multi";
   const selected = (value: string) => (multi ? Array.isArray(draft[step.key]) && (draft[step.key] as string[]).includes(value) : draft[step.key] === value);
   return (
     <View style={{ gap: 10 }} accessibilityRole={multi ? undefined : "radiogroup"}>
       {(step.choices ?? []).map((c) => {
         const on = selected(c.value);
+        const { label, hint } = choiceText(step, c, t);
         return (
           <PressableScale
             key={c.value}
             onPress={() => onPick(c.value)}
             accessibilityRole={multi ? "checkbox" : "radio"}
             accessibilityState={multi ? { checked: on } : { selected: on }}
-            accessibilityLabel={c.hint ? `${c.label}. ${c.hint}` : c.label}
+            accessibilityLabel={hint ? `${label}. ${hint}` : label}
             style={[styles.choice, { borderRadius: radius.md, borderColor: on ? colors.brand : colors.border, backgroundColor: on ? colors.brandSoft : colors.surface }]}
           >
             <Ionicons name={multi ? (on ? "checkbox" : "square-outline") : on ? "radio-button-on" : "radio-button-off"} size={22} color={on ? colors.brand : colors.textFaint} />
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text variant="title" numberOfLines={2}>
-                {c.label}
+                {label}
               </Text>
-              {c.hint ? (
+              {hint ? (
                 <Text variant="caption" color="textMuted" numberOfLines={2}>
-                  {c.hint}
+                  {hint}
                 </Text>
               ) : null}
             </View>
@@ -292,4 +313,5 @@ const styles = StyleSheet.create({
   choice: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 14, paddingVertical: 14, borderWidth: 1, minHeight: 56 },
   consent: { flexDirection: "row", alignItems: "flex-start", gap: 10, padding: 14, borderWidth: 1, marginTop: 4 },
   footer: { paddingTop: 12, paddingBottom: 12, borderTopWidth: StyleSheet.hairlineWidth },
+  tapHint: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, borderTopWidth: 0 },
 });

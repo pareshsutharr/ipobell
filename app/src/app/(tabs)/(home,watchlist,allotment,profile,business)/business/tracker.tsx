@@ -12,27 +12,38 @@ import { LeadForm } from "@/features/business/components/LeadForm";
 import {
   buildSummary,
   chartBars,
-  ENTRY_PROBLEM_TEXT,
+  ENTRY_PROBLEM_KEY,
   entryProblem,
   quarterChoices,
   quarterLabel,
   quarterMonths,
   sameQuarter,
   toEntry,
+  TRACKER_YEARS_BACK,
   trackerMessage,
   trackerPayload,
   type EntryInput,
   type QuarterEntry,
   type QuarterRef,
 } from "@/features/business/tracker";
-import { TRACKER_FAILURE_TEXT, TrackerError, useDeleteQuarter, useQuarters, useSaveQuarter } from "@/features/business/trackerApi";
+import { TrackerError, useDeleteQuarter, useQuarters, useSaveQuarter } from "@/features/business/trackerApi";
 import { PageHeader } from "@/features/shell/components/PageHeader";
 import { trackTool } from "@/lib/analytics";
 import { useUserId } from "@/lib/auth/hooks";
 import { crore, pct, todayIST } from "@/lib/format";
+import { useT, type TranslationKey } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
 const CHART_HEIGHT = 96;
+
+/** Why saving or loading failed, as words for the owner. */
+const FAILURE_KEY: Record<string, TranslationKey> = {
+  not_set_up: "myBusiness.tracker.f.notSetUp",
+  signed_out: "myBusiness.tracker.f.signedOut",
+  offline: "myBusiness.tracker.f.offline",
+  failed: "myBusiness.tracker.f.failed",
+};
+const failureKey = (reason: string): TranslationKey => FAILURE_KEY[reason] ?? FAILURE_KEY.failed;
 
 interface Draft {
   quarter: QuarterRef | null;
@@ -62,6 +73,7 @@ function inputOf(d: Draft): EntryInput {
 
 export default function TrackerScreen() {
   const { colors, spacing, radius } = useTheme();
+  const t = useT();
   const userId = useUserId();
   const today = todayIST();
   const query = useQuarters();
@@ -103,7 +115,7 @@ export default function TrackerScreen() {
     const input = inputOf(draft);
     const p = entryProblem(input, today);
     if (p) {
-      setProblem(ENTRY_PROBLEM_TEXT[p]);
+      setProblem(t(ENTRY_PROBLEM_KEY[p], { years: TRACKER_YEARS_BACK }));
       return;
     }
     try {
@@ -113,18 +125,18 @@ export default function TrackerScreen() {
       setOpen(false);
       setDraft(EMPTY_DRAFT);
     } catch (e) {
-      setProblem(TRACKER_FAILURE_TEXT[e instanceof TrackerError ? e.reason : "failed"]);
+      setProblem(t(failureKey(e instanceof TrackerError ? e.reason : "failed")));
     }
   };
 
   const onDelete = (e: QuarterEntry) => {
-    Alert.alert(`Delete ${quarterLabel(e)}?`, "These figures will be removed from your account.", [
-      { text: "Cancel", style: "cancel" },
+    Alert.alert(t("myBusiness.tracker.deleteTitle", { quarter: quarterLabel(e) }), t("myBusiness.tracker.deleteBody"), [
+      { text: t("myBusiness.cancel"), style: "cancel" },
       {
-        text: "Delete",
+        text: t("myBusiness.delete"),
         style: "destructive",
         onPress: () => {
-          remove.mutate(e, { onError: (err) => Alert.alert("Could not delete", TRACKER_FAILURE_TEXT[err instanceof TrackerError ? err.reason : "failed"]) });
+          remove.mutate(e, { onError: (err) => Alert.alert(t("myBusiness.tracker.cannotDelete"), t(failureKey(err instanceof TrackerError ? err.reason : "failed"))) });
         },
       },
     ]);
@@ -136,45 +148,45 @@ export default function TrackerScreen() {
 
   return (
     <Screen>
-      <PageHeader title="Financial tracker" subtitle="Your company, quarter by quarter" />
+      <PageHeader title={t("myBusiness.tracker.title")} subtitle={t("myBusiness.tracker.subtitle")} />
       <ScrollView contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: 48, gap: spacing.xl }} keyboardShouldPersistTaps="handled">
         <Card variant="alt" style={{ gap: 6 }}>
-          <Text variant="title">Enter your figures once a quarter</Text>
+          <Text variant="title">{t("myBusiness.tracker.once")}</Text>
           <Text variant="bodySm" color="textMuted">
-            Revenue and profit for each finished quarter, in ₹ crore. The tracker shows your growth, your last twelve months and which quarters are missing. Only you can see these figures.
+            {t("myBusiness.tracker.intro")}
           </Text>
         </Card>
 
         {!userId ? (
           <Card style={{ gap: 10 }}>
             <Text variant="bodySm" color="textMuted">
-              Sign in to keep your quarterly figures on your account.
+              {t("myBusiness.tracker.signInNote")}
             </Text>
-            <Button title="Sign in" icon="log-in-outline" onPress={() => router.push("/sign-in")} />
+            <Button title={t("myBusiness.tracker.signIn")} icon="log-in-outline" onPress={() => router.push("/sign-in")} />
           </Card>
         ) : query.isLoading ? (
           <ListSkeleton />
         ) : loadFailure ? (
-          <ErrorState message={TRACKER_FAILURE_TEXT[loadFailure]} onRetry={() => query.refetch()} />
+          <ErrorState message={t(failureKey(loadFailure))} onRetry={() => query.refetch()} />
         ) : (
           <>
             {summary.due ? (
               <Card variant="primary" style={{ gap: 8 }}>
                 <Text variant="overline" color="textFaint">
-                  Due now
+                  {t("myBusiness.tracker.dueNow")}
                 </Text>
                 <Text variant="h3">{quarterLabel(summary.due)}</Text>
                 <Text variant="bodySm" color="textMuted">
-                  {quarterMonths(summary.due)} has ended. Add its figures to keep your trend up to date.
+                  {t("myBusiness.tracker.ended", { months: quarterMonths(summary.due, t) })}
                 </Text>
-                <Button title={`Add ${quarterLabel(summary.due)}`} icon="add-outline" onPress={() => startNew(summary.due)} testID="tracker-add-due" />
+                <Button title={t("myBusiness.tracker.add", { quarter: quarterLabel(summary.due) })} icon="add-outline" onPress={() => startNew(summary.due)} testID="tracker-add-due" />
               </Card>
             ) : null}
 
             {open ? (
               <Card style={{ gap: spacing.lg }}>
-                <Text variant="h3">{editing ? "Edit quarter" : "Add a quarter"}</Text>
-                <Field label="Quarter" hint={draft.quarter ? quarterMonths(draft.quarter) : "Only finished quarters of the last 3 years."} required>
+                <Text variant="h3">{editing ? t("myBusiness.tracker.editQuarter") : t("myBusiness.tracker.addQuarter")}</Text>
+                <Field label={t("myBusiness.tracker.quarter")} hint={draft.quarter ? quarterMonths(draft.quarter, t) : t("myBusiness.tracker.onlyFinished")} required>
                   <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
                     {choices.map((c) => {
                       const selected = draft.quarter ? sameQuarter(draft.quarter, c) : false;
@@ -184,7 +196,7 @@ export default function TrackerScreen() {
                           onPress={() => pickQuarter(c)}
                           accessibilityRole="radio"
                           accessibilityState={{ selected }}
-                          accessibilityLabel={`${c.label}, ${c.months}${c.filled ? ", already entered" : ""}`}
+                          accessibilityLabel={`${c.label}, ${quarterMonths(c, t)}${c.filled ? t("myBusiness.tracker.alreadyEntered") : ""}`}
                           style={[styles.pill, { borderRadius: radius.md, borderColor: selected ? colors.text : colors.border, backgroundColor: selected ? colors.surfaceAlt : colors.surface }]}
                         >
                           <Text variant={selected ? "title" : "bodySm"}>{c.label}</Text>
@@ -194,20 +206,20 @@ export default function TrackerScreen() {
                     })}
                   </ScrollView>
                 </Field>
-                <Field label="Revenue for the quarter" required>
-                  <NumberField value={draft.revenue} onChange={set("revenue")} placeholder="e.g. 12.5" testID="tracker-revenue" />
+                <Field label={t("myBusiness.tracker.revenueQuarter")} required>
+                  <NumberField value={draft.revenue} onChange={set("revenue")} placeholder={t("myBusiness.eg", { n: 12.5 })} testID="tracker-revenue" />
                 </Field>
-                <Field label="Profit after tax (PAT)" hint="Use a minus sign for a loss." required>
-                  <NumberField value={draft.pat} onChange={set("pat")} placeholder="e.g. 1.2" allowNegative testID="tracker-pat" />
+                <Field label={t("myBusiness.peers.patShort")} hint={t("myBusiness.tracker.lossHint")} required>
+                  <NumberField value={draft.pat} onChange={set("pat")} placeholder={t("myBusiness.eg", { n: 1.2 })} allowNegative testID="tracker-pat" />
                 </Field>
-                <Field label="EBITDA (optional)">
-                  <NumberField value={draft.ebitda} onChange={set("ebitda")} placeholder="e.g. 2.1" allowNegative />
+                <Field label={t("myBusiness.tracker.ebitdaOptional")}>
+                  <NumberField value={draft.ebitda} onChange={set("ebitda")} placeholder={t("myBusiness.eg", { n: 2.1 })} allowNegative />
                 </Field>
-                <Field label="Net worth at quarter end (optional)">
-                  <NumberField value={draft.netWorth} onChange={set("netWorth")} placeholder="e.g. 18" allowNegative />
+                <Field label={t("myBusiness.tracker.netWorth")}>
+                  <NumberField value={draft.netWorth} onChange={set("netWorth")} placeholder={t("myBusiness.eg", { n: 18 })} allowNegative />
                 </Field>
-                <Field label="Total borrowings at quarter end (optional)" hint="With net worth, this gives your debt to equity.">
-                  <NumberField value={draft.debt} onChange={set("debt")} placeholder="e.g. 6" />
+                <Field label={t("myBusiness.tracker.borrowings")} hint={t("myBusiness.tracker.borrowingsHint")}>
+                  <NumberField value={draft.debt} onChange={set("debt")} placeholder={t("myBusiness.eg", { n: 6 })} />
                 </Field>
                 {problem ? (
                   <Text variant="bodySm" color="loss" accessibilityLiveRegion="polite">
@@ -215,21 +227,21 @@ export default function TrackerScreen() {
                   </Text>
                 ) : null}
                 <View style={{ flexDirection: "row", gap: 10 }}>
-                  <Button title={editing ? "Save changes" : "Save quarter"} icon="save-outline" loading={save.isPending} onPress={onSave} testID="tracker-save" />
-                  <Button title="Cancel" variant="secondary" onPress={() => setOpen(false)} />
+                  <Button title={editing ? t("myBusiness.tracker.saveChanges") : t("myBusiness.tracker.saveQuarter")} icon="save-outline" loading={save.isPending} onPress={onSave} testID="tracker-save" />
+                  <Button title={t("myBusiness.cancel")} variant="secondary" onPress={() => setOpen(false)} />
                 </View>
               </Card>
             ) : (
-              <Button title={entries.length ? "Add or edit a quarter" : "Add your first quarter"} icon="add-outline" variant={summary.due ? "secondary" : "primary"} onPress={() => startNew(null)} testID="tracker-add" />
+              <Button title={entries.length ? t("myBusiness.tracker.addOrEdit") : t("myBusiness.tracker.addFirst")} icon="add-outline" variant={summary.due ? "secondary" : "primary"} onPress={() => startNew(null)} testID="tracker-add" />
             )}
 
             {summary.latest ? (
               <>
                 <Card style={{ gap: 12 }}>
                   <Text variant="overline" color="textFaint">
-                    Revenue and profit by quarter
+                    {t("myBusiness.tracker.byQuarter")}
                   </Text>
-                  <View style={styles.chart} accessible accessibilityLabel={`Revenue and profit for the last ${bars.length} quarters entered`}>
+                  <View style={styles.chart} accessible accessibilityLabel={t("myBusiness.tracker.chartA11y", { n: bars.length })}>
                     {bars.map((b) => (
                       <View key={b.label} style={styles.barCol}>
                         <View style={styles.barPair}>
@@ -243,32 +255,32 @@ export default function TrackerScreen() {
                     ))}
                   </View>
                   <View style={{ flexDirection: "row", gap: 14, flexWrap: "wrap" }}>
-                    <Legend color={colors.brand} label="Revenue" />
-                    <Legend color={colors.gain} label="Profit" />
-                    <Legend color={colors.loss} label="Loss" />
+                    <Legend color={colors.brand} label={t("myBusiness.money.revenue")} />
+                    <Legend color={colors.gain} label={t("myBusiness.tracker.profit")} />
+                    <Legend color={colors.loss} label={t("myBusiness.tracker.loss")} />
                   </View>
                 </Card>
 
                 <Card padding={0} style={{ paddingHorizontal: 16 }}>
                   <View style={{ paddingTop: 14, gap: 2 }}>
                     <Text variant="overline" color="textFaint">
-                      Latest quarter
+                      {t("myBusiness.tracker.latest")}
                     </Text>
                     <Text variant="h3">{quarterLabel(summary.latest)}</Text>
                   </View>
-                  <KeyValueRow label="Revenue" value={crore(summary.latest.revenue)} />
-                  <KeyValueRow label="Profit after tax" value={crore(summary.latest.pat)} valueColor={summary.latest.pat < 0 ? colors.loss : undefined} />
-                  <KeyValueRow label="Revenue vs previous quarter" value={pct(summary.revenueQoQ, { decimals: 1 })} valueColor={growthColor(summary.revenueQoQ)} />
-                  <KeyValueRow label="Revenue vs same quarter last year" value={pct(summary.revenueYoY, { decimals: 1 })} valueColor={growthColor(summary.revenueYoY)} />
-                  <KeyValueRow label="Profit vs same quarter last year" value={pct(summary.patYoY, { decimals: 1 })} valueColor={growthColor(summary.patYoY)} />
-                  <KeyValueRow label="PAT margin" value={pct(summary.patMarginPct, { sign: false, decimals: 1 })} />
-                  <KeyValueRow label="EBITDA margin" value={pct(summary.ebitdaMarginPct, { sign: false, decimals: 1 })} />
-                  <KeyValueRow label="Debt to equity" value={summary.debtToEquity === null ? "—" : `${summary.debtToEquity}x`} last />
+                  <KeyValueRow label={t("myBusiness.money.revenue")} value={crore(summary.latest.revenue)} />
+                  <KeyValueRow label={t("myBusiness.peers.pat")} value={crore(summary.latest.pat)} valueColor={summary.latest.pat < 0 ? colors.loss : undefined} />
+                  <KeyValueRow label={t("myBusiness.tracker.qoq")} value={pct(summary.revenueQoQ, { decimals: 1 })} valueColor={growthColor(summary.revenueQoQ)} />
+                  <KeyValueRow label={t("myBusiness.tracker.yoy")} value={pct(summary.revenueYoY, { decimals: 1 })} valueColor={growthColor(summary.revenueYoY)} />
+                  <KeyValueRow label={t("myBusiness.tracker.patYoy")} value={pct(summary.patYoY, { decimals: 1 })} valueColor={growthColor(summary.patYoY)} />
+                  <KeyValueRow label={t("myBusiness.peers.patMargin")} value={pct(summary.patMarginPct, { sign: false, decimals: 1 })} />
+                  <KeyValueRow label={t("myBusiness.peers.ebitdaMargin")} value={pct(summary.ebitdaMarginPct, { sign: false, decimals: 1 })} />
+                  <KeyValueRow label={t("myBusiness.tracker.debtEquity")} value={summary.debtToEquity === null ? "—" : `${summary.debtToEquity}x`} last />
                 </Card>
 
                 <Card variant={summary.trailing ? "primary" : "alt"} style={{ gap: 6 }}>
                   <Text variant="overline" color="textFaint">
-                    Last twelve months
+                    {t("myBusiness.tracker.ttm")}
                   </Text>
                   {summary.trailing ? (
                     <>
@@ -276,28 +288,30 @@ export default function TrackerScreen() {
                         {crore(summary.trailing.revenue)}
                       </Text>
                       <Text variant="bodySm" color="textMuted">
-                        Revenue over four quarters, with {crore(summary.trailing.pat)} profit after tax
-                        {summary.trailing.patMarginPct !== null ? ` (${pct(summary.trailing.patMarginPct, { sign: false, decimals: 1 })} margin)` : ""}.
-                        {summary.trailingRevenueGrowth !== null ? ` Revenue is ${pct(summary.trailingRevenueGrowth, { decimals: 1 })} against the twelve months before.` : ""}
+                        {t("myBusiness.tracker.ttmText", {
+                          pat: crore(summary.trailing.pat),
+                          margin: summary.trailing.patMarginPct !== null ? t("myBusiness.tracker.ttmMargin", { pct: pct(summary.trailing.patMarginPct, { sign: false, decimals: 1 }) }) : "",
+                        })}
+                        {summary.trailingRevenueGrowth !== null ? t("myBusiness.tracker.ttmGrowth", { pct: pct(summary.trailingRevenueGrowth, { decimals: 1 }) }) : ""}
                       </Text>
-                      <Button title="Check eligibility with these figures" icon="git-compare-outline" variant="dark" onPress={() => router.push("/business/eligibility")} style={{ marginTop: 6 }} />
+                      <Button title={t("myBusiness.tracker.checkEligibility")} icon="git-compare-outline" variant="dark" onPress={() => router.push("/business/eligibility")} style={{ marginTop: 6 }} />
                     </>
                   ) : (
                     <Text variant="bodySm" color="textMuted">
-                      Enter four quarters in a row to see your last twelve months of revenue and profit. You have {summary.streak} in a row so far.
+                      {t("myBusiness.tracker.fourInRow", { n: summary.streak })}
                     </Text>
                   )}
                 </Card>
 
                 {summary.missing.length ? (
                   <Card style={{ gap: 10 }}>
-                    <Text variant="title">Missing quarters</Text>
+                    <Text variant="title">{t("myBusiness.tracker.missing")}</Text>
                     <Text variant="bodySm" color="textMuted">
-                      Growth and twelve-month figures need every quarter in between.
+                      {t("myBusiness.tracker.missingNote")}
                     </Text>
                     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
                       {summary.missing.map((q) => (
-                        <PressableScale key={quarterLabel(q)} onPress={() => startNew(q)} accessibilityRole="button" accessibilityLabel={`Add ${quarterLabel(q)}`}>
+                        <PressableScale key={quarterLabel(q)} onPress={() => startNew(q)} accessibilityRole="button" accessibilityLabel={t("myBusiness.tracker.add", { quarter: quarterLabel(q) })}>
                           <Chip label={quarterLabel(q)} tone="warning" icon="add" variant="soft" />
                         </PressableScale>
                       ))}
@@ -308,18 +322,18 @@ export default function TrackerScreen() {
                 <Card padding={0}>
                   <View style={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 6 }}>
                     <Text variant="overline" color="textFaint">
-                      All quarters entered
+                      {t("myBusiness.tracker.all")}
                     </Text>
                   </View>
                   {[...entries].reverse().map((e, i, list) => (
                     <View key={quarterLabel(e)} style={[styles.row, i < list.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }]}>
-                      <PressableScale onPress={() => startNew(e)} accessibilityRole="button" accessibilityLabel={`Edit ${quarterLabel(e)}`} style={{ flex: 1 }} scaleTo={0.99}>
+                      <PressableScale onPress={() => startNew(e)} accessibilityRole="button" accessibilityLabel={t("myBusiness.tracker.edit", { quarter: quarterLabel(e) })} style={{ flex: 1 }} scaleTo={0.99}>
                         <Text variant="title">{quarterLabel(e)}</Text>
                         <Text variant="caption" color="textMuted" style={{ marginTop: 2 }}>
-                          Revenue {crore(e.revenue)} · PAT {crore(e.pat)}
+                          {t("myBusiness.tracker.row", { revenue: crore(e.revenue), pat: crore(e.pat) })}
                         </Text>
                       </PressableScale>
-                      <PressableScale onPress={() => onDelete(e)} accessibilityRole="button" accessibilityLabel={`Delete ${quarterLabel(e)}`} hitSlop={10}>
+                      <PressableScale onPress={() => onDelete(e)} accessibilityRole="button" accessibilityLabel={t("myBusiness.tracker.delete", { quarter: quarterLabel(e) })} hitSlop={10}>
                         <Ionicons name="trash-outline" size={18} color={colors.textFaint} />
                       </PressableScale>
                     </View>
@@ -329,9 +343,9 @@ export default function TrackerScreen() {
                 <LeadForm
                   source="business-hub"
                   tool="tracker"
-                  title="Want our team to read your numbers?"
-                  subtitle="Send a summary of your tracker to a Be IPO Ready advisor and get a view on where you stand for a listing."
-                  cta="Send my summary and book a call"
+                  title={t("myBusiness.tracker.leadTitle")}
+                  subtitle={t("myBusiness.tracker.leadSub")}
+                  cta={t("myBusiness.tracker.leadCta")}
                   message={trackerMessage(summary)}
                   payload={trackerPayload(entries, summary)}
                 />
@@ -341,7 +355,7 @@ export default function TrackerScreen() {
         )}
 
         <Text variant="caption" color="textFaint">
-          The tracker shows the figures you enter and simple calculations on them. It is not an audit, a valuation or a confirmation of eligibility. Your figures stay on your account and are sent to our team only if you book a call from this screen.
+          {t("myBusiness.tracker.foot")}
         </Text>
       </ScrollView>
     </Screen>

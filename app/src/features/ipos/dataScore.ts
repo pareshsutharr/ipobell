@@ -5,12 +5,15 @@
 // not predict listing gains, and it is never called anything but a "data score". A figure that is not
 // reported earns no points and is shown as "Not specified": nothing is estimated. Off unless the
 // `data_score` feature switch is on (held for legal review).
+import { enT } from "@/features/ipos/ask";
 import { analyseGrowth, fullYears } from "@/features/ipos/growth";
 import type { FinancialRow, Ipo } from "@/features/ipos/types";
+import type { Translate } from "@/lib/i18n";
+import { en } from "@/lib/i18n/en";
 
-export const DATA_SCORE_LABEL = "Data score";
-export const DATA_SCORE_NOTE =
-  "A data score is arithmetic on figures the company reported, using the fixed table shown here. It is not a rating, a recommendation or advice, and it says nothing about listing gains or future returns.";
+// The wording lives in lib/i18n/areas/ipoDetail.ts; these are the English forms.
+export const DATA_SCORE_LABEL: string = en["ipoDetail.score.title"];
+export const DATA_SCORE_NOTE: string = en["ipoDetail.score.note"];
 
 export type PartKey = "growth" | "margin" | "debt" | "valuation";
 
@@ -52,10 +55,10 @@ export function pointsFor(rule: PartRule, value: number | null): number | null {
 }
 
 /** The table for one part as a sentence: "30% or more = 25 · 20% or more = 20 · … · otherwise 0". */
-export function bandsText(rule: PartRule): string {
+export function bandsText(rule: PartRule, t: Translate = enT): string {
   const u = rule.unit === "%" ? "%" : "×";
-  const word = rule.direction === "atLeast" ? "or more" : "or less";
-  return [...rule.bands.map((b) => `${b.limit}${u} ${word} = ${b.points}`), "otherwise 0"].join(" · ");
+  const key = rule.direction === "atLeast" ? "ipoDetail.score.atLeast" : "ipoDetail.score.atMost";
+  return [...rule.bands.map((b) => t(key, { limit: `${b.limit}${u}`, points: b.points })), t("ipoDetail.score.otherwise")].join(" · ");
 }
 
 export interface ScoreInputs {
@@ -93,20 +96,20 @@ export interface DataScore {
 
 export const MIN_PARTS = 3;
 
-export function computeDataScore(inputs: ScoreInputs): DataScore {
+export function computeDataScore(inputs: ScoreInputs, t: Translate = enT): DataScore {
   const parts: ScorePart[] = SCORE_RULES.map((rule) => {
     const raw = inputs[rule.key];
     const value = raw === null || !Number.isFinite(raw) ? null : raw;
     return {
       key: rule.key,
-      title: rule.title,
-      figure: rule.figure,
+      title: t(`ipoDetail.score.${rule.key}.title`),
+      figure: t(`ipoDetail.score.${rule.key}.figure`),
       value,
-      valueText: value === null ? "Not specified" : rule.unit === "%" ? `${value}%` : `${value}×`,
+      valueText: value === null ? t("ipoDetail.score.notSpecified") : rule.unit === "%" ? `${value}%` : `${value}×`,
       points: pointsFor(rule, value),
       max: PART_MAX,
       source: value === null ? null : (inputs.sources[rule.key] ?? null),
-      bands: bandsText(rule),
+      bands: bandsText(rule, t),
     };
   });
   const have = parts.filter((p) => p.points !== null);
@@ -132,39 +135,39 @@ const r1 = (n: number) => Math.round(n * 10) / 10;
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
 /** The four figures for an IPO, from its financial statements first and its reported KPIs second. */
-export function scoreInputs(ipo: Pick<Ipo, "kpis">, rows: FinancialRow[] | undefined): ScoreInputs {
+export function scoreInputs(ipo: Pick<Ipo, "kpis">, rows: FinancialRow[] | undefined, t: Translate = enT): ScoreInputs {
   const sources: ScoreInputs["sources"] = {};
   const growthA = analyseGrowth(rows);
   const growth = growthA.revenue.value;
-  if (growth !== null) sources.growth = growthA.span ? `Revenue, ${growthA.span}` : "Reported revenue";
+  if (growth !== null) sources.growth = growthA.span ? t("ipoDetail.score.src.growth", { span: growthA.span }) : t("ipoDetail.score.src.growthPlain");
 
   const years = fullYears(rows);
   const latest = years[years.length - 1];
   let margin = latest?.margin ?? null;
-  if (margin !== null) sources.margin = `Financial statements, ${latest.period}`;
+  if (margin !== null) sources.margin = t("ipoDetail.score.src.marginStatements", { period: latest.period });
   else {
     margin = kpiNumber(ipo, "pat_margin");
-    if (margin !== null) sources.margin = "PAT margin as reported";
+    if (margin !== null) sources.margin = t("ipoDetail.score.src.marginKpi");
   }
 
   let debt = kpiNumber(ipo, "debt_equity");
-  if (debt !== null) sources.debt = "Debt/equity as reported";
+  if (debt !== null) sources.debt = t("ipoDetail.score.src.debtKpi");
   else {
     // the latest full year in the statements (rows arrive newest first)
     const row = [...(rows ?? [])].sort((a, b) => a.period_order - b.period_order).find((r) => latest && r.period.trim() === latest.period);
     if (row && row.total_borrowing !== null && row.net_worth !== null && row.net_worth > 0) {
       debt = r2(row.total_borrowing / row.net_worth);
-      sources.debt = `Borrowings ÷ net worth, ${latest.period}`;
+      sources.debt = t("ipoDetail.score.src.debtCalc", { period: latest.period });
     }
   }
 
   const valuation = kpiNumber(ipo, "pe");
-  if (valuation !== null) sources.valuation = "P/E as reported";
+  if (valuation !== null) sources.valuation = t("ipoDetail.score.src.pe");
 
   return { growth: growth === null ? null : r1(growth), margin: margin === null ? null : r1(margin), debt, valuation, sources };
 }
 
 /** "62 of 100" or, with one figure missing, "45 of 75". Never a letter, a star or a word like good or poor. */
-export function scoreText(s: DataScore): string {
-  return `${s.points} of ${s.max}`;
+export function scoreText(s: DataScore, t: Translate = enT): string {
+  return t("ipoDetail.score.of", { points: s.points, max: s.max });
 }

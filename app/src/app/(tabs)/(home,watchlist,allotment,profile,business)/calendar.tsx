@@ -8,14 +8,16 @@ import { RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View } fro
 import { EmptyState, ErrorState, PressableScale, Screen, Text } from "@/components/ui";
 import { todayIst } from "@/features/applications/family";
 import { useCalendarIpos } from "@/features/calendar/api";
-import { agenda, daySpoken, eventsByDate, friendlyDay, gridRange, kindInfo, monthTitle, monthWeeks, shiftMonth, WEEKDAYS, type CalendarEvent } from "@/features/calendar/calendar";
+import { agenda, daySpoken, eventsByDate, friendlyDay, gridRange, kindHint, kindInfo, monthTitle, monthWeeks, shiftMonth, WEEKDAYS, weekdayShort, type CalendarEvent } from "@/features/calendar/calendar";
 import { CompanyLogo } from "@/features/ipos/components/IpoBits";
 import { PageHeader } from "@/features/shell/components/PageHeader";
+import { useT } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
 export default function IpoCalendarScreen() {
   const { colors, spacing, mode } = useTheme();
   const { width } = useWindowDimensions();
+  const t = useT();
   const today = todayIst();
   const thisYear = Number(today.slice(0, 4));
   const thisMonth0 = Number(today.slice(5, 7)) - 1;
@@ -41,17 +43,17 @@ export default function IpoCalendarScreen() {
 
   return (
     <Screen>
-      <PageHeader title="IPO calendar" />
+      <PageHeader title={t("ipoList.cal.title")} />
       <ScrollView contentContainerStyle={styles.column} refreshControl={<RefreshControl refreshing={ipos.isRefetching} onRefresh={() => void ipos.refetch()} tintColor={colors.textMuted} />}>
         {/* Month and arrows */}
         <View style={[styles.monthBar, { paddingHorizontal: spacing.lg }]}>
-          <PressableScale onPress={() => go(-1)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Previous month" style={styles.arrow}>
+          <PressableScale onPress={() => go(-1)} hitSlop={10} accessibilityRole="button" accessibilityLabel={t("ipoList.cal.prevMonth")} style={styles.arrow}>
             <Ionicons name="chevron-back" size={22} color={colors.text} />
           </PressableScale>
           <Text variant="h2" accessibilityRole="header" style={{ flex: 1, textAlign: "center" }}>
-            {monthTitle(month.year, month.month0)}
+            {monthTitle(month.year, month.month0, t)}
           </Text>
-          <PressableScale onPress={() => go(1)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Next month" style={styles.arrow}>
+          <PressableScale onPress={() => go(1)} hitSlop={10} accessibilityRole="button" accessibilityLabel={t("ipoList.cal.nextMonth")} style={styles.arrow}>
             <Ionicons name="chevron-forward" size={22} color={colors.text} />
           </PressableScale>
         </View>
@@ -59,10 +61,10 @@ export default function IpoCalendarScreen() {
         {/* The month: a number per day, and one dot where something happens */}
         <View style={{ paddingHorizontal: spacing.lg, marginTop: spacing.sm, alignItems: "center" }}>
           <View style={styles.week}>
-            {WEEKDAYS.map((d) => (
+            {WEEKDAYS.map((d, i) => (
               <View key={d} style={{ width: cell, alignItems: "center", paddingBottom: 4 }}>
-                <Text variant="caption" color="textFaint">
-                  {d}
+                <Text variant="caption" color="textFaint" numberOfLines={1}>
+                  {weekdayShort(i, t)}
                 </Text>
               </View>
             ))}
@@ -81,7 +83,7 @@ export default function IpoCalendarScreen() {
                     disabled={!c.inMonth}
                     scaleTo={0.92}
                     accessibilityRole="button"
-                    accessibilityLabel={`${daySpoken(c.date, events)}${isToday ? ", today" : ""}`}
+                    accessibilityLabel={isToday ? t("ipoList.cal.spokenToday", { day: daySpoken(c.date, events, t) }) : daySpoken(c.date, events, t)}
                     accessibilityState={{ selected: isSelected }}
                     style={{ width: cell, height: 46, alignItems: "center", justifyContent: "center" }}
                   >
@@ -101,7 +103,7 @@ export default function IpoCalendarScreen() {
         {/* What happens when */}
         <View style={[styles.listHead, { paddingHorizontal: spacing.lg, marginTop: spacing.md }]}>
           <Text variant="h3" style={{ flex: 1 }}>
-            {selected ? friendlyDay(selected, today) : isThisMonth ? "Coming up" : "This month"}
+            {selected ? friendlyDay(selected, today, t) : isThisMonth ? t("ipoList.cal.comingUp") : t("ipoList.cal.thisMonth")}
           </Text>
           {selected || !isThisMonth ? (
             <PressableScale
@@ -111,10 +113,10 @@ export default function IpoCalendarScreen() {
               }}
               hitSlop={10}
               accessibilityRole="button"
-              accessibilityLabel="Show what is coming up"
+              accessibilityLabel={t("ipoList.cal.showComing")}
             >
               <Text variant="label" color="brand">
-                {isThisMonth ? "Show all" : "Back to today"}
+                {isThisMonth ? t("ipoList.cal.showAll") : t("ipoList.cal.backToToday")}
               </Text>
             </PressableScale>
           ) : null}
@@ -122,18 +124,18 @@ export default function IpoCalendarScreen() {
 
         {ipos.isLoading ? (
           <Text variant="bodySm" color="textMuted" style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.sm }}>
-            Loading dates…
+            {t("ipoList.cal.loading")}
           </Text>
         ) : ipos.isError ? (
           <ErrorState onRetry={() => void ipos.refetch()} />
         ) : listed.every((d) => d.events.length === 0) ? (
-          <EmptyState compact icon="calendar-outline" title={selected ? "Nothing on this day" : isThisMonth ? "Nothing more this month" : "Nothing this month"} message={selected ? "Tap a day with a dot to see what happens." : "New IPO dates appear here as soon as they are announced."} />
+          <EmptyState compact icon="calendar-outline" title={selected ? t("ipoList.cal.emptyDay") : isThisMonth ? t("ipoList.cal.emptyRest") : t("ipoList.cal.emptyMonth")} message={selected ? t("ipoList.cal.emptyDayMsg") : t("ipoList.cal.emptyMonthMsg")} />
         ) : (
           listed.map((d) => (
             <View key={d.date}>
               {selected ? null : (
                 <Text variant="overline" color={d.date === today ? "brand" : "textMuted"} style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: 4 }}>
-                  {friendlyDay(d.date, today)}
+                  {friendlyDay(d.date, today, t)}
                 </Text>
               )}
               {d.events.map((e) => (
@@ -144,7 +146,7 @@ export default function IpoCalendarScreen() {
         )}
 
         <Text variant="caption" color="textFaint" style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.xl, lineHeight: 17 }}>
-          Dates can change. Allotment and listing dates are tentative until confirmed.
+          {t("ipoList.cal.note")}
         </Text>
       </ScrollView>
     </Screen>
@@ -154,13 +156,14 @@ export default function IpoCalendarScreen() {
 /** One line: which IPO, and what happens to it. */
 function EventRow({ event, color }: { event: CalendarEvent; color: string }) {
   const { colors, spacing } = useTheme();
-  const info = kindInfo(event.kind);
+  const t = useT();
+  const hint = kindHint(event.kind, t);
   const name = event.ipo.display_name ?? event.ipo.name;
   return (
     <PressableScale
       onPress={() => router.push({ pathname: "/ipo/[slug]", params: { slug: event.ipo.slug } })}
       accessibilityRole="button"
-      accessibilityLabel={`${name}: ${info.hint}`}
+      accessibilityLabel={`${name}: ${hint}`}
       style={[styles.event, { paddingHorizontal: spacing.lg, borderBottomColor: colors.border }]}
     >
       <CompanyLogo uri={event.ipo.logo_url} name={event.ipo.name} size={40} />
@@ -171,7 +174,7 @@ function EventRow({ event, color }: { event: CalendarEvent; color: string }) {
         <View style={styles.what}>
           <View style={[styles.whatDot, { backgroundColor: color }]} />
           <Text variant="bodySm" color={color} numberOfLines={1} style={{ flexShrink: 1 }}>
-            {info.hint}
+            {hint}
           </Text>
         </View>
       </View>

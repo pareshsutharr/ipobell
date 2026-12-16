@@ -13,6 +13,7 @@ const mockRegister = jest.fn(async (_userId: string) => "token");
 const mockTrack = jest.fn();
 
 jest.mock("@/lib/supabase", () => ({ supabase: {} }));
+jest.mock("@react-native-async-storage/async-storage", () => ({ getItem: jest.fn(async () => null), setItem: jest.fn(async () => undefined) })); // the language store
 jest.mock("expo-router", () => ({ router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true } }));
 jest.mock("@expo/vector-icons", () => {
   const ReactLib = jest.requireActual<typeof import("react")>("react");
@@ -199,7 +200,7 @@ describe("in the News tab", () => {
   const read = (...p: string[]) => fs.readFileSync(path.join(__dirname, "..", ...p), "utf8");
   it("has a My news filter and a button to choose topics, on the tab only", () => {
     const view = read("features", "news", "NewsView.tsx");
-    expect(view).toContain('{asTab ? <FilterChip label="My news"');
+    expect(view).toContain('{asTab ? <FilterChip label={t("news.my.title")}');
     expect(view).toContain('router.push("/my-news")');
     expect(read("app", "(tabs)", "(news)", "_layout.tsx")).toContain('<Stack.Screen name="my-news" />');
   });

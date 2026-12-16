@@ -11,16 +11,17 @@ import { SectorBoard } from "@/features/ipos/components/SectorBoard";
 import { useSectorStats } from "@/features/ipos/hooks";
 import { HEAT_LEGEND, heatColor } from "@/features/ipos/sectorMap";
 import { sectorHitRate, sectorToParam, SMALL_SECTOR_SAMPLE, splitSectorStats, type SectorSort, type SectorStat } from "@/features/ipos/sectors";
-import { isNotSetUpError, NOT_SPECIFIED, statusBreakdown } from "@/features/ipos/states";
+import { isNotSetUpError, stateLabel, statusBreakdown } from "@/features/ipos/states";
 import type { Board } from "@/features/ipos/types";
 import { PageHeader } from "@/features/shell/components/PageHeader";
 import { pct, times } from "@/lib/format";
+import { useT, type TranslationKey } from "@/lib/i18n";
 import { useSignedColor, useTheme } from "@/lib/theme/ThemeProvider";
 
-const SORTS: { value: SectorSort; label: string }[] = [
-  { value: "count", label: "Most IPOs" },
-  { value: "gain", label: "Listing gain" },
-  { value: "subscription", label: "Subscription" },
+const SORTS: { value: SectorSort; label: TranslationKey }[] = [
+  { value: "count", label: "ipoList.sectors.sortCount" },
+  { value: "gain", label: "ipoList.sectors.sortGain" },
+  { value: "subscription", label: "ipoList.sectors.sortSub" },
 ];
 
 export default function SectorsScreen() {
@@ -28,6 +29,8 @@ export default function SectorsScreen() {
   const { width } = useWindowDimensions();
   const boardWidth = Math.min(width, 560) - spacing.lg * 2;
   const signed = useSignedColor();
+  const t = useT();
+  const notSpecifiedLabel = stateLabel(null, t);
   const [board, setBoard] = useState<Board | null>(null);
   const [sort, setSort] = useState<SectorSort>("count");
   const stats = useSectorStats(board);
@@ -39,20 +42,20 @@ export default function SectorsScreen() {
     const hit = sectorHitRate(item);
     const small = item.listedWithPrice > 0 && item.listedWithPrice < SMALL_SECTOR_SAMPLE;
     return (
-      <PressableScale onPress={() => open(item.sector)} accessibilityRole="button" accessibilityLabel={`${item.sector}, ${item.total} IPOs`} style={[styles.row, { paddingHorizontal: spacing.lg, borderBottomColor: colors.border }]}>
+      <PressableScale onPress={() => open(item.sector)} accessibilityRole="button" accessibilityLabel={t("ipoList.list.nameCount", { name: item.sector ?? notSpecifiedLabel, n: item.total })} style={[styles.row, { paddingHorizontal: spacing.lg, borderBottomColor: colors.border }]}>
         <View style={{ flex: 1, minWidth: 0 }}>
           <View style={styles.rowHead}>
             <Text variant="title" numberOfLines={1} style={{ flex: 1 }}>
               {item.sector}
             </Text>
             <Text variant="caption" color="textMuted" numeric>
-              {item.total} {item.total === 1 ? "IPO" : "IPOs"}
+              {t(item.total === 1 ? "ipoList.list.ipoOne" : "ipoList.list.ipoMany", { n: item.total })}
             </Text>
           </View>
           <View style={styles.metrics}>
             <View style={styles.metric}>
               <Text variant="caption" color="textFaint">
-                Avg listing gain
+                {t("ipoList.sectors.avgGain")}
               </Text>
               <Text variant="numSm" numeric color={item.avgListingGain === null ? colors.textFaint : signed(item.avgListingGain)}>
                 {pct(item.avgListingGain)}
@@ -60,7 +63,7 @@ export default function SectorsScreen() {
             </View>
             <View style={styles.metric}>
               <Text variant="caption" color="textFaint">
-                Listed above issue
+                {t("ipoList.sectors.aboveIssue")}
               </Text>
               <Text variant="numSm" numeric color={hit === null ? colors.textFaint : colors.text}>
                 {hit === null ? "—" : `${hit}%`}
@@ -68,7 +71,7 @@ export default function SectorsScreen() {
             </View>
             <View style={[styles.metric, { alignItems: "flex-end" }]}>
               <Text variant="caption" color="textFaint">
-                Avg subscription
+                {t("ipoList.sectors.avgSub")}
               </Text>
               <Text variant="numSm" numeric color={item.avgSubscription === null ? colors.textFaint : colors.text}>
                 {times(item.avgSubscription)}
@@ -76,8 +79,8 @@ export default function SectorsScreen() {
             </View>
           </View>
           <Text variant="caption" color="textMuted" style={{ marginTop: 6 }}>
-            {statusBreakdown(item)}
-            {small ? ` · only ${item.listedWithPrice} listed, read with care` : ""}
+            {statusBreakdown(item, t)}
+            {small ? ` · ${t("ipoList.sectors.small", { n: item.listedWithPrice })}` : ""}
           </Text>
         </View>
         <Ionicons name="chevron-forward" size={16} color={colors.textFaint} />
@@ -88,9 +91,9 @@ export default function SectorsScreen() {
   const Header = (
     <View style={{ paddingBottom: spacing.sm, gap: spacing.sm }}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: spacing.lg }}>
-        <FilterChip label="All" selected={board === null} onPress={() => setBoard(null)} />
-        <FilterChip label="SME" selected={board === "sme"} onPress={() => setBoard("sme")} />
-        <FilterChip label="Mainboard" selected={board === "mainboard"} onPress={() => setBoard("mainboard")} />
+        <FilterChip label={t("home.all")} selected={board === null} onPress={() => setBoard(null)} />
+        <FilterChip label={t("home.sme")} selected={board === "sme"} onPress={() => setBoard("sme")} />
+        <FilterChip label={t("home.mainboard")} selected={board === "mainboard"} onPress={() => setBoard("mainboard")} />
       </ScrollView>
       {/* The sector board: tap a block to open that sector */}
       {sectors.length > 0 ? (
@@ -101,24 +104,24 @@ export default function SectorsScreen() {
               <View key={l.level} style={styles.legendItem}>
                 <View style={[styles.swatch, { backgroundColor: heatColor(l.level, mode === "dark").fill }]} />
                 <Text variant="caption" color="textMuted" style={{ fontSize: 10.5 }}>
-                  {l.label}
+                  {l.level === -1 ? t("ipoList.sectors.below0") : l.label}
                 </Text>
               </View>
             ))}
           </View>
           <Text variant="caption" color="textMuted" style={{ width: boardWidth, lineHeight: 17 }}>
-            Bigger block = more IPOs. Greener = higher average gain on listing day. Tap a block to see its IPOs.
+            {t("ipoList.sectors.boardHelp")}
           </Text>
         </View>
       ) : null}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: spacing.lg }}>
         {SORTS.map((s) => (
-          <FilterChip key={s.value} label={s.label} icon={sort === s.value ? "swap-vertical-outline" : undefined} selected={sort === s.value} onPress={() => setSort(s.value)} />
+          <FilterChip key={s.value} label={t(s.label)} icon={sort === s.value ? "swap-vertical-outline" : undefined} selected={sort === s.value} onPress={() => setSort(s.value)} />
         ))}
       </ScrollView>
       {totalIpos > 0 ? (
         <Text variant="caption" color="textMuted" style={{ paddingHorizontal: spacing.lg }}>
-          {`${withSector} of ${totalIpos} IPOs have a sector. We group each company by its own description of its business; treat it as a guide. Averages cover only IPOs that have listed.`}
+          {t("ipoList.sectors.coverage", { n: withSector, total: totalIpos })}
         </Text>
       ) : null}
     </View>
@@ -127,25 +130,25 @@ export default function SectorsScreen() {
   const Footer = (
     <View style={{ paddingBottom: 32 }}>
       {notSpecified ? (
-        <PressableScale onPress={() => open(null)} accessibilityRole="button" accessibilityLabel={`${NOT_SPECIFIED}, ${notSpecified.total} IPOs`} style={[styles.row, { paddingHorizontal: spacing.lg, borderBottomColor: colors.border }]}>
+        <PressableScale onPress={() => open(null)} accessibilityRole="button" accessibilityLabel={t("ipoList.list.nameCount", { name: notSpecifiedLabel, n: notSpecified.total })} style={[styles.row, { paddingHorizontal: spacing.lg, borderBottomColor: colors.border }]}>
           <View style={{ flex: 1 }}>
             <View style={styles.rowHead}>
               <Text variant="title" color="textMuted" style={{ flex: 1 }}>
-                {NOT_SPECIFIED}
+                {notSpecifiedLabel}
               </Text>
               <Text variant="caption" color="textMuted" numeric>
-                {notSpecified.total} {notSpecified.total === 1 ? "IPO" : "IPOs"}
+                {t(notSpecified.total === 1 ? "ipoList.list.ipoOne" : "ipoList.list.ipoMany", { n: notSpecified.total })}
               </Text>
             </View>
             <Text variant="caption" color="textFaint" style={{ marginTop: 4 }}>
-              Sector not known yet
+              {t("ipoList.sectors.unknown")}
             </Text>
           </View>
           <Ionicons name="chevron-forward" size={16} color={colors.textFaint} />
         </PressableScale>
       ) : null}
       <Text variant="caption" color="textFaint" style={{ paddingHorizontal: spacing.lg, paddingTop: 14, lineHeight: 17 }}>
-        Past listings in a sector say nothing certain about the next one.
+        {t("ipoList.sectors.note")}
       </Text>
       <Disclaimer compact />
     </View>
@@ -155,7 +158,7 @@ export default function SectorsScreen() {
   if (stats.isLoading && !stats.data) body = <ListSkeleton count={5} />;
   else if (stats.isError && !stats.data) {
     body = isNotSetUpError(stats.error) ? (
-      <EmptyState icon="pie-chart-outline" title="Sector view is being set up" message="This view will appear once our servers are updated. Please check back soon." />
+      <EmptyState icon="pie-chart-outline" title={t("ipoList.sectors.setupTitle")} message={t("ipoList.list.setupMsg")} />
     ) : (
       <ErrorState message={stats.error instanceof Error ? stats.error.message : undefined} onRetry={() => stats.refetch()} />
     );
@@ -167,7 +170,7 @@ export default function SectorsScreen() {
         keyExtractor={(item) => item.sector ?? "none"}
         ListHeaderComponent={Header}
         ListFooterComponent={Footer}
-        ListEmptyComponent={<EmptyState icon="pie-chart-outline" title="No sectors yet" message={notSpecified ? `${notSpecified.total} IPOs do not have a sector yet.` : "No IPOs match this filter."} compact />}
+        ListEmptyComponent={<EmptyState icon="pie-chart-outline" title={t("ipoList.sectors.none")} message={notSpecified ? t("ipoList.sectors.noneMsg", { n: notSpecified.total }) : t("ipoList.list.noMatch")} compact />}
         refreshControl={<RefreshControl refreshing={stats.isRefetching} onRefresh={() => void stats.refetch()} tintColor={colors.primary} colors={[colors.primary]} />}
         showsVerticalScrollIndicator={false}
       />
@@ -176,7 +179,7 @@ export default function SectorsScreen() {
 
   return (
     <Screen>
-      <PageHeader title="IPOs by sector" subtitle="Counts and listing results, sector by sector" />
+      <PageHeader title={t("ipoList.sectors.title")} subtitle={t("ipoList.sectors.subtitle")} />
       <View style={{ flex: 1 }}>{body}</View>
     </Screen>
   );

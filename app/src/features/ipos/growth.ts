@@ -2,7 +2,9 @@
 // change and margin trend. Only full financial years are used; a part-year (six or nine months) would make
 // growth look like a collapse. Nothing is annualised or estimated: when a figure cannot be computed honestly
 // (a loss in the base year, fewer than two full years) the result says so instead of showing a number.
+import { english } from "@/features/ipos/countdownText";
 import type { FinancialRow } from "@/features/ipos/types";
+import type { Translate } from "@/lib/i18n";
 
 const FULL_YEAR = /(^|\D)31\s*(st)?\s*mar|mar(ch)?\.?\s*31/i;
 
@@ -112,30 +114,38 @@ export function yoy(prev: number | null, next: number | null): number | null {
 }
 
 /** What to show in place of a CAGR that could not be computed. */
-export function cagrNote(c: Cagr, what: "revenue" | "profit"): string | null {
+export function cagrNote(c: Cagr, what: "revenue" | "profit", t: Translate = english): string | null {
   switch (c.reason) {
     case "ok":
       return null;
     case "too_few_years":
-      return "Needs two full years";
+      return t("ipoList.growth.twoYears");
     case "missing":
-      return "Not reported";
+      return t("ipoList.growth.notReported");
     case "base_not_positive":
-      return what === "profit" ? "Loss in the first year" : "No revenue in the first year";
+      return what === "profit" ? t("ipoList.growth.lossFirst") : t("ipoList.growth.noRevFirst");
     case "turned_negative":
-      return what === "profit" ? "Loss in the latest year" : "No revenue in the latest year";
+      return what === "profit" ? t("ipoList.growth.lossLatest") : t("ipoList.growth.noRevLatest");
   }
 }
 
+/** "FY22 to FY25" in the person's language (the same as `span` in English), or null. */
+export function spanLabel(a: Pick<GrowthAnalysis, "points" | "span">, t: Translate = english): string | null {
+  if (!a.span) return null;
+  const from = fy(a.points[0]?.year ?? null);
+  const to = fy(a.points[a.points.length - 1]?.year ?? null);
+  return from && to ? t("ipoList.growth.span", { from, to }) : a.span;
+}
+
 /** One plain sentence about the trend, with no judgement about whether to invest. */
-export function growthSentence(a: GrowthAnalysis): string | null {
+export function growthSentence(a: GrowthAnalysis, t: Translate = english): string | null {
   if (a.points.length < 2 || !a.span) return null;
   const parts: string[] = [];
-  if (a.revenue.value !== null) parts.push(`revenue ${a.revenue.value >= 0 ? "grew" : "fell"} ${Math.abs(a.revenue.value)}% a year`);
-  if (a.profit.value !== null) parts.push(`profit ${a.profit.value >= 0 ? "grew" : "fell"} ${Math.abs(a.profit.value)}% a year`);
-  else if (a.profit.reason === "base_not_positive" && a.profit.to !== null && a.profit.to > 0) parts.push("the company moved from a loss to a profit");
-  else if (a.profit.reason === "turned_negative") parts.push("the company moved from a profit to a loss");
+  if (a.revenue.value !== null) parts.push(t(a.revenue.value >= 0 ? "ipoList.growth.revGrew" : "ipoList.growth.revFell", { n: Math.abs(a.revenue.value) }));
+  if (a.profit.value !== null) parts.push(t(a.profit.value >= 0 ? "ipoList.growth.profitGrew" : "ipoList.growth.profitFell", { n: Math.abs(a.profit.value) }));
+  else if (a.profit.reason === "base_not_positive" && a.profit.to !== null && a.profit.to > 0) parts.push(t("ipoList.growth.lossToProfit"));
+  else if (a.profit.reason === "turned_negative") parts.push(t("ipoList.growth.profitToLoss"));
   if (!parts.length) return null;
-  const margin = a.marginChange === null || a.marginChange === 0 ? "" : `, and the profit margin ${a.marginChange > 0 ? "widened" : "narrowed"} by ${Math.abs(a.marginChange)} points`;
-  return `From ${a.span}, ${parts.join(" and ")}${margin}.`;
+  const margin = a.marginChange === null || a.marginChange === 0 ? "" : `, ${t(a.marginChange > 0 ? "ipoList.growth.marginWider" : "ipoList.growth.marginNarrower", { n: Math.abs(a.marginChange) })}`;
+  return t("ipoList.growth.sentence", { span: spanLabel(a, t) ?? a.span, parts: parts.join(` ${t("ipoList.growth.and")} `), margin });
 }

@@ -6,15 +6,17 @@ import { Image, StyleSheet, View } from "react-native";
 import { PressableScale, Text } from "@/components/ui";
 import { IndustryLogo } from "@/features/business/components/IndustryLogo";
 import { greetingFor } from "@/features/business/greeting";
+import { useT } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
 export function DashboardHeader({ company, detail, industry, logo }: { company: string; detail: string; industry: string; logo: string | null }) {
   const { spacing } = useTheme();
+  const t = useT();
   return (
     <View style={[styles.header, { paddingHorizontal: spacing.lg }]} accessibilityRole="header">
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text variant="caption" color="textMuted">
-          {greetingFor(new Date().getHours())}
+          {greetingFor(new Date().getHours(), t)}
         </Text>
         <Text variant="h2" numberOfLines={1}>
           {company}
@@ -23,7 +25,7 @@ export function DashboardHeader({ company, detail, industry, logo }: { company: 
           {detail}
         </Text>
       </View>
-      {logo ? <Image source={{ uri: logo }} style={styles.logo} resizeMode="contain" accessibilityLabel="Company logo" /> : <IndustryLogo industry={industry} size={48} />}
+      {logo ? <Image source={{ uri: logo }} style={styles.logo} resizeMode="contain" accessibilityLabel={t("myBusiness.logo.company")} /> : <IndustryLogo industry={industry} size={48} />}
     </View>
   );
 }

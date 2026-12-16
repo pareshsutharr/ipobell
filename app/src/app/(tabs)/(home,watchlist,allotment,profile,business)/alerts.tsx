@@ -10,11 +10,13 @@ import { alertIcon, useAlerts, useMarkAlertsSeen, type AlertItem } from "@/featu
 import { PageHeader } from "@/features/shell/components/PageHeader";
 import { track } from "@/lib/analytics";
 import { timeAgo } from "@/lib/format";
+import { useT } from "@/lib/i18n";
 import { routeForNotificationData } from "@/lib/notifications/push";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
 export default function AlertsScreen() {
   const { colors, spacing } = useTheme();
+  const t = useT();
   const alerts = useAlerts();
   const markSeen = useMarkAlertsSeen();
 
@@ -54,26 +56,28 @@ export default function AlertsScreen() {
     [colors, spacing, open],
   );
 
-  const settings = <IconButton icon="settings-outline" accessibilityLabel="Choose your alerts" onPress={() => router.push("/notifications")} />;
+  const settings = <IconButton icon="settings-outline" accessibilityLabel={t("shell.alerts.choose")} onPress={() => router.push("/notifications")} />;
   const empty = (
     <EmptyState
       icon="notifications-outline"
-      title="No notifications yet"
-      message="Alerts for IPO dates, allotment, listing, Expected Premium and news from the last 30 days will show here."
-      actionLabel="Choose your alerts"
+      title={t("shell.alerts.emptyTitle")}
+      message={t("shell.alerts.emptyMessage")}
+      actionLabel={t("shell.alerts.choose")}
       onAction={() => router.push("/notifications")}
     />
   );
 
   return (
     <Screen>
-      <PageHeader title="Notifications" subtitle="Last 30 days" right={settings} />
+      <PageHeader title={t("shell.common.notifications")} subtitle={t("shell.alerts.last30")} right={settings} />
       {alerts.isLoading ? (
         <ListSkeleton count={5} />
       ) : (
         <FlatList
           data={alerts.data ?? []}
           renderItem={renderItem}
+          // redraw the time lines ("5 minutes ago") when the language changes
+          extraData={t}
           keyExtractor={(a) => a.id}
           // If the list cannot be loaded, the page still explains itself instead of showing an error.
           ListEmptyComponent={empty}

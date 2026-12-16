@@ -61,7 +61,11 @@ describe("the wording files", () => {
   });
 
   it("no phrase promises a result or tells anyone to buy", () => {
-    for (const table of [en, hi, gu, mr]) for (const text of Object.values(table)) expect(text).not.toMatch(/guarantee|sure shot|पक्का मुनाफ़ा|ખાતરી|हमी/i);
+    // "हमी" (guarantee) only as a whole word: "नेहमी" (always) contains it and is fine
+    const banned = /guarantee|sure shot|पक्का मुनाफ़ा|ખાતરી|(^|[^ऀ-ॿ])हमी/i;
+    expect("नेहमी").not.toMatch(banned);
+    expect("परताव्याची हमी").toMatch(banned);
+    for (const table of [en, hi, gu, mr]) for (const text of Object.values(table)) expect(text).not.toMatch(banned);
   });
 });
 

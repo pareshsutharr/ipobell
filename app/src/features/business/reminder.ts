@@ -2,6 +2,8 @@
 // Not available inside Expo Go.
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
+import { englishT } from "@/features/business/kpi";
+import type { Translate } from "@/lib/i18n";
 import { isExpoGo, Notifications } from "@/lib/notifications/native";
 
 export const REMINDER_ID = "kpi-monthly-reminder";
@@ -16,14 +18,15 @@ export async function reminderIsOn(): Promise<boolean> {
 }
 
 /** Returns false when the phone does not allow notifications. */
-export async function turnReminderOn(): Promise<boolean> {
+/** The reminder's words are fixed when it is scheduled, in the language chosen then. */
+export async function turnReminderOn(t: Translate = englishT): Promise<boolean> {
   let permission = await Notifications.getPermissionsAsync();
   if (!permission.granted) permission = await Notifications.requestPermissionsAsync();
   if (!permission.granted) return false;
   await Notifications.cancelScheduledNotificationAsync(REMINDER_ID).catch(() => undefined);
   await Notifications.scheduleNotificationAsync({
     identifier: REMINDER_ID,
-    content: { title: "Add last month's figures", body: "3 minutes to see how your business did.", data: { type: "kpi_reminder" } },
+    content: { title: t("myBusiness.reminder.pushTitle"), body: t("myBusiness.reminder.pushBody"), data: { type: "kpi_reminder" } },
     trigger: { type: "monthly" as import("expo-notifications").SchedulableTriggerInputTypes.MONTHLY, day: REMINDER_DAY, hour: REMINDER_HOUR, minute: 0, channelId: "default" },
   });
   await AsyncStorage.setItem(KEY, "on");

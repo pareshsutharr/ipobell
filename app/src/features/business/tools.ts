@@ -1,5 +1,27 @@
 // "Get Listed" tools — pure logic, mirrors the calculators on beipoready.com so results match the web.
 // Nothing here touches the network; screens render these and leads.ts sends results to the team.
+//
+// Wording: the data below stays in English because it is also what is sent to the advisory team and what the
+// website uses. Screens show it in the chosen language through the businessTools.* keys (see the helpers next).
+import type { TranslationKey, Translate, Vars } from "@/lib/i18n";
+import { businessToolsEn } from "@/lib/i18n/areas/businessTools";
+
+type ToolKey = keyof typeof businessToolsEn;
+
+const fillIn = (text: string, vars?: Vars) => (vars ? text.replace(/\{(\w+)\}/g, (whole: string, name: string) => (name in vars ? String(vars[name]) : whole)) : text);
+
+/** English wording for the businessTools keys: the default for pure functions, and what is sent to the team. */
+export const englishT: Translate = (key, vars) => fillIn((businessToolsEn as Record<string, string>)[key] ?? key, vars);
+
+/** True when `key` is one of the businessTools keys. */
+export function hasToolKey(key: string): key is ToolKey {
+  return Object.prototype.hasOwnProperty.call(businessToolsEn, key);
+}
+
+/** The text for a businessTools key, or `fallback` when there is none (for example a label edited on the server). */
+export function tx(t: Translate, key: string, fallback: string, vars?: Vars): string {
+  return hasToolKey(key) ? t(key as TranslationKey, vars) : fallback;
+}
 
 // ---------------------------------------------------------------------------
 // 1. IPO readiness assessment — 20 questions × 0–3 points, 5 sections.
@@ -164,6 +186,13 @@ export function readinessPayload(answers: ReadinessAnswers): Record<string, stri
   return out;
 }
 
+/** Readiness wording in the chosen language (the English above stays the source and the payload). */
+export const readinessSectionTitle = (t: Translate, s: { key: string; title: string }) => tx(t, `businessTools.rd.sec.${s.key}.title`, s.title);
+export const readinessSectionShort = (t: Translate, s: { key: string; short: string }) => tx(t, `businessTools.rd.sec.${s.key}.short`, s.short);
+export const readinessQuestionText = (t: Translate, q: ReadinessQuestion) => tx(t, `businessTools.rd.q.${q.id}`, q.text);
+export const readinessOptionLabel = (t: Translate, q: ReadinessQuestion, o: ReadinessOption) => tx(t, `businessTools.rd.q.${q.id}.o${o.score}`, o.label);
+export const readinessBandText = (t: Translate, b: ReadinessBand, field: "title" | "timeline" | "advice") => tx(t, `businessTools.rd.band.${b.key}.${field}`, b[field]);
+
 // ---------------------------------------------------------------------------
 // 2. Eligibility check — NSE Emerge / BSE SME / Mainboard, indicative only.
 //    Thresholds follow the criteria published on beipoready.com/get-listed and the SEBI ICDR
@@ -294,7 +323,7 @@ export function countAnswered(i: EligibilityInput): { answered: number; total: n
   return { answered: vals.filter((v) => v !== null).length, total: vals.length };
 }
 
-export function checkEligibility(i: EligibilityInput, L: EligibilityLimits = DEFAULT_ELIGIBILITY_LIMITS): EligibilityResult {
+export function checkEligibility(i: EligibilityInput, L: EligibilityLimits = DEFAULT_ELIGIBILITY_LIMITS, t: Translate = englishT): EligibilityResult {
   const nwL = num(i.netWorthLatest);
   const nwP = num(i.netWorthPrevious);
   const nta = num(i.netTangibleAssets);
@@ -308,51 +337,51 @@ export function checkEligibility(i: EligibilityInput, L: EligibilityLimits = DEF
 
   // Common compliance blockers (apply to every exchange).
   const compliance: Check[] = [
-    { label: "No listing application rejected in the last 6 months", ok: bool(i.rejectedLast6m, false), severity: "block", detail: "Exchanges impose a 6-month cooling period after a rejection." },
-    { label: "No BIFR / insolvency (IBC) proceedings", ok: bool(i.insolvency, false), severity: "block" },
-    { label: "No winding-up petition admitted", ok: bool(i.windingUp, false), severity: "block" },
-    { label: "No pending default on debentures, bonds or deposits", ok: bool(i.debentureDefault, false), severity: "block" },
-    { label: "No director charge-sheeted or under investigation for economic offences", ok: bool(i.directorChargesheet, false), severity: "block" },
-    { label: "No bank / FI defaults in the last 3 years", ok: bool(i.bankDefault3y, false), severity: "gap", detail: "Settled defaults must be disclosed; recent ones usually need a cure period." },
-    { label: "No material regulatory action against promoters or group companies in the last year", ok: bool(i.regulatoryAction, false), severity: "gap" },
-    { label: "Restated, consolidated audited financials for 3 years", ok: bool(i.auditedThreeYears, true), severity: "gap", detail: "Required for the DRHP; can be prepared during the pre-IPO phase." },
+    { label: t("businessTools.el.chk.rejected"), ok: bool(i.rejectedLast6m, false), severity: "block", detail: t("businessTools.el.chk.rejectedD") },
+    { label: t("businessTools.el.chk.insolvency"), ok: bool(i.insolvency, false), severity: "block" },
+    { label: t("businessTools.el.chk.windingUp"), ok: bool(i.windingUp, false), severity: "block" },
+    { label: t("businessTools.el.chk.debenture"), ok: bool(i.debentureDefault, false), severity: "block" },
+    { label: t("businessTools.el.chk.director"), ok: bool(i.directorChargesheet, false), severity: "block" },
+    { label: t("businessTools.el.chk.bank"), ok: bool(i.bankDefault3y, false), severity: "gap", detail: t("businessTools.el.chk.bankD") },
+    { label: t("businessTools.el.chk.regulatory"), ok: bool(i.regulatoryAction, false), severity: "gap" },
+    { label: t("businessTools.el.chk.audited"), ok: bool(i.auditedThreeYears, true), severity: "gap", detail: t("businessTools.el.chk.auditedD") },
   ];
 
   const track: Check = {
-    label: "3-year operating track record (predecessor entity counts)",
+    label: t("businessTools.el.chk.track"),
     ok: i.trackRecord === null ? null : i.trackRecord === "3plus",
     severity: "gap",
-    detail: i.converted ? "Conversion from a partnership / LLP keeps the predecessor's track record." : undefined,
+    detail: i.converted ? t("businessTools.el.chk.trackD") : undefined,
   };
 
   const opProfit2of3: Check = {
-    label: `Operating profit (EBITDA) ≥ ₹${L.opProfitMinCr} Cr in at least ${L.opProfitMinYears} of the last 3 years`,
+    label: t("businessTools.el.chk.opProfit", { cr: L.opProfitMinCr, years: L.opProfitMinYears }),
     ok: i.operatingProfitYears === null ? null : i.operatingProfitYears >= L.opProfitMinYears,
     severity: "gap",
-    detail: "SEBI ICDR requirement for SME issuers since 2025.",
+    detail: t("businessTools.el.chk.opProfitD"),
   };
 
   const smeCapital: Check = {
-    label: `Post-issue paid-up capital between ₹${L.smeCapitalMinCr} Cr and ₹${L.smeCapitalMaxCr} Cr`,
+    label: t("businessTools.el.chk.smeCapital", { min: L.smeCapitalMinCr, max: L.smeCapitalMaxCr }),
     ok: cap === null ? null : cap >= L.smeCapitalMinCr && cap <= L.smeCapitalMaxCr,
     severity: "gap",
-    detail: cap !== null && cap > L.smeCapitalMaxCr ? `Above ₹${L.smeCapitalMaxCr} Cr the company must list on the Main Board.` : undefined,
+    detail: cap !== null && cap > L.smeCapitalMaxCr ? t("businessTools.el.chk.smeCapitalD", { max: L.smeCapitalMaxCr }) : undefined,
   };
 
   const ofsCheck: Check = {
-    label: `Offer for sale ≤ ${L.ofsMaxPct}% of the total issue`,
+    label: t("businessTools.el.chk.ofs", { pct: L.ofsMaxPct }),
     ok: size === null || ofs === null ? null : size <= 0 || ofs <= (size * L.ofsMaxPct) / 100 + 1e-9,
     severity: "gap",
   };
 
   const gcpCheck: Check = {
-    label: `General corporate purposes ≤ ${L.gcpMaxPct}% of the issue or ₹${L.gcpMaxCr} Cr, whichever is lower`,
+    label: t("businessTools.el.chk.gcp", { pct: L.gcpMaxPct, cr: L.gcpMaxCr }),
     ok: size === null || gcp === null ? null : gcp <= Math.min((size * L.gcpMaxPct) / 100, L.gcpMaxCr) + 1e-9,
     severity: "gap",
   };
 
   const nw2y: Check = {
-    label: `Net worth ≥ ₹${L.netWorthMinCr} Cr in each of the last 2 financial years`,
+    label: t("businessTools.el.chk.nw2y", { cr: L.netWorthMinCr }),
     ok: nwL === null || nwP === null ? null : nwL >= L.netWorthMinCr && nwP >= L.netWorthMinCr,
     severity: "gap",
   };
@@ -362,7 +391,7 @@ export function checkEligibility(i: EligibilityInput, L: EligibilityLimits = DEF
     track,
     nw2y,
     opProfit2of3,
-    { label: "Positive free cash flow to equity in at least 2 of the last 3 years", ok: i.fcfePositiveYears === null ? null : i.fcfePositiveYears >= 2, severity: "gap" },
+    { label: t("businessTools.el.chk.fcfe"), ok: i.fcfePositiveYears === null ? null : i.fcfePositiveYears >= 2, severity: "gap" },
     smeCapital,
     ofsCheck,
     gcpCheck,
@@ -373,16 +402,16 @@ export function checkEligibility(i: EligibilityInput, L: EligibilityLimits = DEF
   const bse: Check[] = [
     track,
     nw2y,
-    { label: `Net tangible assets ≥ ₹${L.ntaMinCr} Cr (latest full FY)`, ok: nta === null ? null : nta >= L.ntaMinCr, severity: "gap" },
+    { label: t("businessTools.el.chk.nta", { cr: L.ntaMinCr }), ok: nta === null ? null : nta >= L.ntaMinCr, severity: "gap" },
     opProfit2of3,
-    { label: "Operating profit in the most recent full financial year", ok: bool(i.operatingProfitLatest, true), severity: "gap" },
+    { label: t("businessTools.el.chk.opLatest"), ok: bool(i.operatingProfitLatest, true), severity: "gap" },
     {
-      label: `Leverage (debt ÷ equity) ≤ ${L.leverageMax}:1`,
+      label: t("businessTools.el.chk.leverage", { max: L.leverageMax }),
       ok: lev === null ? null : lev <= L.leverageMax || i.financeCompany === true,
       severity: "gap",
-      detail: i.financeCompany ? "Finance companies may get a relaxation." : undefined,
+      detail: i.financeCompany ? t("businessTools.el.chk.leverageD") : undefined,
     },
-    { label: "Promoters unchanged for 1 year before the listing application", ok: bool(i.promoterChangedLastYear, false), severity: "gap" },
+    { label: t("businessTools.el.chk.promoters"), ok: bool(i.promoterChangedLastYear, false), severity: "gap" },
     smeCapital,
     ofsCheck,
     gcpCheck,
@@ -392,10 +421,10 @@ export function checkEligibility(i: EligibilityInput, L: EligibilityLimits = DEF
   // Main Board (indicative — SEBI ICDR Reg. 6(1) profitability route)
   const main: Check[] = [
     track,
-    { label: `Post-issue paid-up capital above ₹${L.smeCapitalMaxCr} Cr (SME platform limit)`, ok: cap === null ? null : cap > L.smeCapitalMaxCr, severity: "gap", detail: `Below ₹${L.smeCapitalMaxCr} Cr the SME platforms are the natural route.` },
-    { label: `Net tangible assets ≥ ₹${L.ntaMinCr} Cr in each of the last 3 years`, ok: nta === null ? null : nta >= L.ntaMinCr, severity: "gap", detail: "Checked on the latest year here; the DRHP must show all three." },
-    { label: `Net worth ≥ ₹${L.netWorthMinCr} Cr in each of the last 3 years`, ok: nwL === null || nwP === null ? null : nwL >= L.netWorthMinCr && nwP >= L.netWorthMinCr, severity: "gap" },
-    { label: "Average pre-tax operating profit ≥ ₹15 Cr in 3 of the last 5 years", ok: null, severity: "note", detail: "Not asked here — the Main Board profitability test needs five years of restated numbers. Our team checks this with you." },
+    { label: t("businessTools.el.chk.mainCapital", { max: L.smeCapitalMaxCr }), ok: cap === null ? null : cap > L.smeCapitalMaxCr, severity: "gap", detail: t("businessTools.el.chk.mainCapitalD", { max: L.smeCapitalMaxCr }) },
+    { label: t("businessTools.el.chk.mainNta", { cr: L.ntaMinCr }), ok: nta === null ? null : nta >= L.ntaMinCr, severity: "gap", detail: t("businessTools.el.chk.mainNtaD") },
+    { label: t("businessTools.el.chk.mainNw", { cr: L.netWorthMinCr }), ok: nwL === null || nwP === null ? null : nwL >= L.netWorthMinCr && nwP >= L.netWorthMinCr, severity: "gap" },
+    { label: t("businessTools.el.chk.mainProfit"), ok: null, severity: "note", detail: t("businessTools.el.chk.mainProfitD") },
     ...compliance,
   ];
 
@@ -422,6 +451,11 @@ export function checkEligibility(i: EligibilityInput, L: EligibilityLimits = DEF
 
   const { answered, total } = countAnswered(i);
   return { platforms, recommended, answered, total, blockers };
+}
+
+/** The platform's name in the chosen language (the result keeps the English name for the team). */
+export function platformName(t: Translate, p: { key: PlatformKey; name: string }): string {
+  return p.key === "mainboard" ? t("businessTools.el.platform.mainboard") : p.name;
 }
 
 export function eligibilityPayload(i: EligibilityInput, r: EligibilityResult): Record<string, string> {
@@ -510,9 +544,30 @@ export interface IssueSizeRules {
 export const DEFAULT_ISSUE_SIZE_RULES: IssueSizeRules = { sectorPe: SECTOR_PE, growthTiers: GROWTH_TIERS, dilutionLowPct: 20, dilutionHighPct: 30, bandPct: 10 };
 
 /** "Adds a growth premium: 10%+ → +5% · 20%+ → +15% · 30%+ → +25% on the multiple." */
-export function growthHint(tiers: GrowthTier[] = GROWTH_TIERS): string {
-  const parts = [...tiers].sort((x, y) => x.minCagrPct - y.minCagrPct).map((t) => `${t.minCagrPct}%+ → +${t.premiumPct}%`);
-  return `Adds a growth premium: ${parts.join(" · ")} on the multiple.`;
+export function growthHint(tiers: GrowthTier[] = GROWTH_TIERS, t: Translate = englishT): string {
+  const parts = [...tiers].sort((x, y) => x.minCagrPct - y.minCagrPct).map((g) => `${g.minCagrPct}%+ → +${g.premiumPct}%`);
+  return t("businessTools.size.growthHint", { parts: parts.join(" · ") });
+}
+
+const SECTOR_KEYS: Record<string, string> = {
+  "IT / Software Services": "it",
+  "FMCG / Consumer Goods": "fmcg",
+  "Pharma / Healthcare": "pharma",
+  "Manufacturing / Engineering": "manufacturing",
+  "Infrastructure / EPC": "infra",
+  "Textile / Apparel": "textile",
+  "Financial Services / NBFC": "finance",
+  "Retail / E-commerce": "retail",
+  "Agro / Food Processing": "agro",
+  "Renewable Energy": "renewable",
+  "Chemicals / Specialty": "chemicals",
+  Other: "other",
+};
+
+/** A sector's name to show. The English name stays the value that is stored, filtered on and sent. */
+export function sectorLabel(t: Translate, sector: string): string {
+  const k = SECTOR_KEYS[sector];
+  return k ? tx(t, `businessTools.sector.${k}`, sector) : sector;
 }
 
 export function growthPremium(cagrPct: number | null, tiers: GrowthTier[] = GROWTH_TIERS): number {
@@ -566,6 +621,31 @@ export const COST_STAGES: { label: string; lakhs: number }[] = [
   { label: "On IPO Opening", lakhs: 8 },
   { label: "On IPO Completion", lakhs: 319 },
 ];
+const COST_KEYS: Record<string, string> = {
+  "Selling, Marketing and Underwriting Fees": "selling",
+  "Brokerage, syndicate and underwriting commission": "sellingH",
+  "BRLM Fees": "brlm",
+  "Book running lead manager": "brlmH",
+  "Advertising & P.R. expenses": "ads",
+  "Registrars (Fees) + Postage and DP charges": "registrar",
+  "Stock Exchange Fee & Other Misc. Charges": "exchange",
+  "Market Making Fees": "mm",
+  "Mandatory for SME issues for 3 years post listing": "mmH",
+  "Legal Counsel": "legal",
+  "Printing (Forms, Prospectus, Banners, posters etc)": "printing",
+  "Signing of Mandate": "stage.mandate",
+  "Completion of DRHP & Filing": "stage.drhp",
+  "On NSE Approval": "stage.nse",
+  "On IPO Opening": "stage.opening",
+  "On IPO Completion": "stage.completion",
+};
+
+/** A cost line, hint or stage in the chosen language. Wording edited in the admin panel is shown as written. */
+export function costText(t: Translate, english: string): string {
+  const k = COST_KEYS[english];
+  return k ? tx(t, `businessTools.cost.item.${k}`, english) : english;
+}
+
 export interface IssueCostRules {
   /** The reference deal the line items are priced for, in ₹ lakh (3500 = ₹35 Cr). */
   referenceIssueLakhs: number;
@@ -679,6 +759,10 @@ export const CHECKLIST: ChecklistPhase[] = [
     items: ["Meet continuous disclosure obligations (SEBI LODR)", "Maintain the 3-year market making arrangement", "Run a structured investor relations programme", "Plan migration to the Main Board as the company grows"],
   },
 ];
+/** Checklist wording in the chosen language (ticks are saved by position, so the English list stays the source). */
+export const checklistPhaseTitle = (t: Translate, p: ChecklistPhase) => tx(t, `businessTools.cl.${p.key}.title`, p.title);
+export const checklistItemText = (t: Translate, p: ChecklistPhase, index: number) => tx(t, `businessTools.cl.${p.key}.${index}`, p.items[index]);
+
 export const CHECKLIST_TOTAL = CHECKLIST.reduce((n, p) => n + p.items.length, 0);
 
 export function checklistKey(phaseKey: string, index: number): string {

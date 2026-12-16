@@ -9,7 +9,9 @@ import { create } from "zustand";
 
 import { GoogleCancelledError, isNativeGoogleAvailable, nativeGoogleIdToken } from "@/lib/auth/googleNative";
 import { queryClient } from "@/lib/query";
+import type { Translate } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
+import { say } from "@/lib/wording";
 
 // beipoready://auth/callback in the phone app; https://app.beipoready.com/auth/callback on the web.
 export const AUTH_REDIRECT = Linking.createURL("auth/callback");
@@ -188,15 +190,22 @@ export const useAuth = create<AuthState>((set, get) => ({
   },
 }));
 
-/** Human-readable message for Supabase auth errors. */
-export function authErrorMessage(e: unknown): string {
+/** Human-readable message for Supabase auth errors, in the person's language. Errors stay English for reports. */
+export function authErrorMessage(e: unknown, t: Translate = say): string {
   const msg = e instanceof Error ? e.message : String(e);
-  if (/invalid login credentials/i.test(msg)) return "Wrong email or password.";
-  if (/email not confirmed/i.test(msg)) return "Please confirm your email first. Check your inbox for our link.";
-  if (/already registered|already been registered/i.test(msg)) return "An account with this email already exists. Sign in instead.";
-  if (/password should be at least/i.test(msg)) return "Password must be at least 8 characters.";
-  if (/rate limit|too many/i.test(msg)) return "Too many attempts. Please wait a minute and try again.";
-  if (/provider is not enabled|unsupported provider/i.test(msg)) return "Google sign-in is not enabled yet. Use email for now.";
-  if (/network request failed/i.test(msg)) return "No connection. Check your internet and try again.";
-  return msg || "Something went wrong";
+  if (/invalid login credentials/i.test(msg)) return t("shell.auth.wrongPassword");
+  if (/email not confirmed/i.test(msg)) return t("shell.auth.emailNotConfirmed");
+  if (/already registered|already been registered/i.test(msg)) return t("shell.auth.alreadyRegistered");
+  if (/password should be at least/i.test(msg)) return t("shell.auth.passwordShort");
+  if (/rate limit|too many/i.test(msg)) return t("shell.auth.tooMany");
+  if (/provider is not enabled|unsupported provider/i.test(msg)) return t("shell.auth.googleNotEnabled");
+  if (/network request failed/i.test(msg)) return t("shell.auth.offline");
+  // the app's own sign-in errors (lib/auth/store.ts and googleNative.ts)
+  if (/^Google sign-in is not configured yet\./.test(msg)) return t("shell.auth.googleNotConfigured");
+  if (/^Google did not return a session/.test(msg)) return t("shell.auth.googleNoSession");
+  if (/^Native Google Sign-In is not available/.test(msg)) return t("shell.auth.nativeUnavailable");
+  if (/^Google did not return an ID token/.test(msg)) return t("shell.auth.noIdToken");
+  if (/^Google Play services are not available/.test(msg)) return t("shell.auth.noPlayServices");
+  if (/^Google sign-in is not configured for this build/.test(msg)) return t("shell.auth.googleNotConfiguredBuild");
+  return msg || t("shell.auth.generic");
 }

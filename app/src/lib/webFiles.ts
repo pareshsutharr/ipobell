@@ -2,6 +2,8 @@
 // read a file the person chose, save a file to their downloads, and print a page (where "Save as PDF" lives).
 import { Platform } from "react-native";
 
+import { say } from "@/lib/wording";
+
 export const isWeb = Platform.OS === "web";
 
 /** Bytes of a file chosen with expo-document-picker or expo-image-picker in the browser. */
@@ -39,7 +41,7 @@ export function webPrintHtml(html: string): Promise<void> {
     const win = frame.contentWindow;
     if (!doc || !win) {
       frame.remove();
-      reject(new Error("The print window could not be opened."));
+      reject(new Error(say("shell.web.printFailed")));
       return;
     }
     doc.open();

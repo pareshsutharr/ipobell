@@ -1,18 +1,18 @@
 // POST /api/insights/generate { ipo_id } → an AI-written first draft of the business insight for that IPO.
 //
 // Any signed-in admin (editor or super admin) may call it: the RLS-scoped client only returns an
-// admin_users row to admins. Two Gemini calls: (1) research the company with Google Search grounding,
-// (2) turn the notes into the exact insight fields as JSON (grounding and JSON mode cannot share a request).
+// admin_users row to admins. Two Claude calls: (1) research the company with Claude's web search tool,
+// (2) turn the notes into the exact insight fields as JSON (structured outputs).
 // Nothing is written to the database; the editor decides what to keep and the admin still publishes by hand.
 import { NextResponse, type NextRequest } from "next/server";
 
 import { crore, dateRange } from "@/lib/format";
-import { gemini, GeminiNotConfiguredError, parseJsonObject } from "@/lib/gemini";
+import { claude, ClaudeNotConfiguredError, parseJsonObject } from "@/lib/claude";
 import { discoverMedia, isAggregator, type DiscoveredMedia } from "@/lib/media-discovery";
 import { supabaseServer } from "@/lib/supabase/server";
 import { IPO_LIST_COLUMNS, type Highlight, type IpoRow, type Verdict } from "@/lib/types";
 
-export const maxDuration = 120;
+export const maxDuration = 300;
 
 export interface GeneratedInsight {
   headline: string | null;
@@ -128,27 +128,25 @@ export async function POST(request: NextRequest) {
     const row = ipo as IpoRow;
     const known = facts(row);
 
-    // Step 1: research with Google Search. If grounding is unavailable for this key, fall back to the feed data alone.
+    // Step 1: research with web search. If it fails, fall back to the feed data alone.
     let notes = "";
     let sources: { title: string; url: string }[] = [];
     let grounded = false;
     let researchError: string | null = null;
-    // Free-tier search grounding occasionally returns a transient 429/empty answer: one retry after a short pause.
+    // A busy moment can fail one call: one retry after a short pause.
     const withRetry = async <T,>(fn: () => Promise<T>): Promise<T> => {
       try {
         return await fn();
       } catch (e) {
-        if (e instanceof GeminiNotConfiguredError) throw e;
+        if (e instanceof ClaudeNotConfiguredError) throw e;
         await new Promise((r) => setTimeout(r, 2500));
         return fn();
       }
     };
     try {
-      const research = await withRetry(() => gemini({
+      const research = await withRetry(() => claude({
         system: SYSTEM,
         search: true,
-        temperature: 0.2,
-        maxOutputTokens: 3000,
         prompt: `Research this Indian company and its IPO. Use the DRHP/RHP, exchange filings, the company website and
 reputable business press. Write detailed research notes (plain text, with the source next to each fact) covering:
 1. What the business does, products, customers, how it earns, key financials for the last 2-3 years (revenue, PAT, margins, debt).
@@ -167,18 +165,16 @@ ${known}`,
       sources = research.sources;
       grounded = true;
     } catch (e) {
-      if (e instanceof GeminiNotConfiguredError) throw e;
+      if (e instanceof ClaudeNotConfiguredError) throw e;
       researchError = e instanceof Error ? e.message : "unknown error";
       console.warn("[insights/generate] research step failed:", researchError);
       notes = `(Web research was unavailable: ${researchError}. Use only the feed data.)`;
     }
 
     // Step 2: structure into the insight fields.
-    const structured = await gemini({
+    const structured = await claude({
       system: SYSTEM,
       jsonSchema: SCHEMA,
-      temperature: 0.5,
-      maxOutputTokens: 6000,
       prompt: `Write the Business insight for ${row.display_name ?? row.name} as JSON matching the schema.
 Fill every text field with real content from the notes and feed data below. Leave location/founded_year/employees empty if unknown.
 Pick the verdict for a promoter audience: "positive" if the listing went well and the company looks well run, "cautious" if
@@ -217,7 +213,7 @@ ${notes}`,
         : [],
     };
 
-    // Step 3: real photos and videos from the company site, the press pages above, and anything Gemini quoted.
+    // Step 3: real photos and videos from the company site, the press pages above, and anything Claude quoted.
     let media: DiscoveredMedia = { images: [], videos: [] };
     try {
       media = await discoverMedia({ companyName: row.display_name ?? row.name, website: row.web_url, websiteHint: clean(raw.website), sourcePages: sources.map((s) => s.url), hintedImages: strings(raw.image_urls), hintedVideos: strings(raw.video_urls) });
@@ -229,7 +225,7 @@ ${notes}`,
     const response: GenerateResponse = { draft, sources, model: structured.model, grounded, research_error: researchError, media, website: feedSite ?? clean(raw.website) };
     return NextResponse.json(response);
   } catch (e) {
-    if (e instanceof GeminiNotConfiguredError) return NextResponse.json({ error: e.message }, { status: 503 });
+    if (e instanceof ClaudeNotConfiguredError) return NextResponse.json({ error: e.message }, { status: 503 });
     return NextResponse.json({ error: e instanceof Error ? e.message : "Unexpected error" }, { status: 500 });
   }
 }

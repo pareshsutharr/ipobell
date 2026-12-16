@@ -21,6 +21,7 @@ jest.mock("react-native-reanimated", () => {
   const Animated = { View: RN.View, Text: RN.Text, createAnimatedComponent: same };
   return { __esModule: true, default: Animated, ...Animated, useSharedValue: (v: unknown) => ({ value: v, get: () => v, set: () => undefined }), useAnimatedStyle: () => ({}), withTiming: same, withRepeat: same, Easing: { out: same, quad: 0, inOut: same, ease: 0 } };
 });
+jest.mock("@react-native-async-storage/async-storage", () => ({ getItem: jest.fn(async () => null), setItem: jest.fn(async () => undefined) }));
 jest.mock("@/lib/theme/ThemeProvider", () => {
   const tokens = jest.requireActual<typeof import("@/lib/theme/tokens")>("@/lib/theme/tokens");
   const theme = tokens.buildTheme("light");

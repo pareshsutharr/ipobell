@@ -5,9 +5,10 @@ import { Linking, Platform, ScrollView, StyleSheet, Switch, View } from "react-n
 
 import { Button, Card, Disclaimer, ErrorState, FilterChip, Screen, Section, Skeleton, Text } from "@/components/ui";
 import type { NotificationPreferences } from "@/features/ipos/types";
-import { BOARD_OPTIONS, FILTER_SECTORS, filterSummary, hasFilters, NO_FILTERS, presetOf, readFilters, SIZE_PRESETS, toggleSector, type NotificationFilters } from "@/features/notifications/filters";
+import { BOARD_OPTIONS, FILTER_SECTORS, filterSummary, hasFilters, NO_FILTERS, presetOf, readFilters, SIZE_PRESETS, sizeLabel, toggleSector, type NotificationFilters } from "@/features/notifications/filters";
 import { PageHeader } from "@/features/shell/components/PageHeader";
 import { track } from "@/lib/analytics";
+import { translator, useT, type TranslationKey } from "@/lib/i18n";
 import { useNotificationPreferences, useUpdateNotificationPreferences, useUserId } from "@/lib/auth/hooks";
 import { getPushPermissionStatus, registerDeviceForPush, requestPushPermission } from "@/lib/notifications/push";
 import { webPushProblem, type WebPushProblem } from "@/lib/notifications/webPush";
@@ -16,32 +17,17 @@ import { useTheme } from "@/lib/theme/ThemeProvider";
 
 type PrefKey = Exclude<keyof Omit<NotificationPreferences, "user_id">, keyof NotificationFilters>;
 
-const GROUPS: { title: string; items: { key: PrefKey; title: string; body: string }[] }[] = [
-  {
-    title: "Calendar",
-    items: [
-      { key: "new_ipo", title: "New IPO announced", body: "When a new Mainboard or SME issue is added." },
-      { key: "opens_today", title: "Opens today", body: "Morning reminder on the opening day with price band and lot size." },
-      { key: "closes_today", title: "Closes today", body: "Last-day reminder with subscription so far." },
-      { key: "closing_soon", title: "Closing in 2 hours", body: "Afternoon nudge before the 5 PM cut-off." },
-    ],
-  },
-  {
-    title: "After bidding",
-    items: [
-      { key: "allotment", title: "Allotment", body: "Evening-before and same-day reminders with the registrar link." },
-      { key: "refund_demat", title: "Refund & demat credit", body: "When refunds are processed and shares hit your demat." },
-      { key: "listing", title: "Listing", body: "Listing-day reminder and the listing result (price and gain)." },
-    ],
-  },
-  {
-    title: "Market signals",
-    items: [
-      { key: "subscription_milestone", title: "Subscription milestones", body: "Retail / NII / QIB crosses 1x, 2x, 5x, 10x…" },
-      { key: "gmp_change", title: "Expected Premium change", body: "Meaningful Expected Premium moves — always limited to your watchlist." },
-    ],
-  },
+// Each item's wording is shell.notif.pref.<key>.title / .body.
+const GROUPS: { title: TranslationKey; items: PrefKey[] }[] = [
+  { title: "shell.notif.group.calendar", items: ["new_ipo", "opens_today", "closes_today", "closing_soon"] },
+  { title: "shell.notif.group.afterBidding", items: ["allotment", "refund_demat", "listing"] },
+  { title: "shell.notif.group.signals", items: ["subscription_milestone", "gmp_change"] },
 ];
+
+const BOARD_LABEL: Record<string, TranslationKey> = { both: "shell.onb.choice.boards.both", sme: "home.sme", mainboard: "home.mainboard" };
+
+/** Analytics get the summary in English, whatever the screen shows. */
+const english = translator("en");
 
 function PrefRow({ title, body, value, onChange, last }: { title: string; body: string; value: boolean; onChange: (v: boolean) => void; last?: boolean }) {
   const { colors } = useTheme();
@@ -58,14 +44,15 @@ function PrefRow({ title, body, value, onChange, last }: { title: string; body: 
   );
 }
 
-const WEB_PROBLEM_TEXT: Record<WebPushProblem, string> = {
-  "ios-install": "On iPhone, alerts work in the installed app: tap Share, then “Add to Home Screen”, and open Be IPO Ready from there.",
-  unsupported: "This browser cannot show alerts. Use Chrome, Edge or Firefox, or the Android app.",
-  "not-configured": "Alerts in the browser are coming soon.",
+const WEB_PROBLEM_TEXT: Record<WebPushProblem, TranslationKey> = {
+  "ios-install": "shell.notif.web.iosInstall",
+  unsupported: "shell.notif.web.unsupported",
+  "not-configured": "shell.notif.web.notConfigured",
 };
 
 export default function NotificationsScreen() {
   const { colors, spacing } = useTheme();
+  const t = useT();
   const userId = useUserId();
   const { data: prefs, isLoading, isError, refetch } = useNotificationPreferences();
   const update = useUpdateNotificationPreferences();
@@ -82,16 +69,16 @@ export default function NotificationsScreen() {
       const { data, error } = await supabase.functions.invoke("test-push", { method: "POST" });
       if (error) throw error;
       const r = data as { ok: boolean; fcmConfigured?: boolean; devices?: number; reason?: string; success?: number; failure?: number; errors?: string[] };
-      if (r.ok) setTestResult({ ok: true, message: `Sent to ${r.success} device${r.success === 1 ? "" : "s"}. Check your notification shade.` });
-      else if (r.fcmConfigured === false) setTestResult({ ok: false, message: "Server is missing the Firebase service-account key (FCM_SERVICE_ACCOUNT_JSON)." });
-      else if (!r.devices) setTestResult({ ok: false, message: "This device isn't registered yet. Push tokens are only issued on real devices, not simulators." });
-      else setTestResult({ ok: false, message: r.errors?.[0] ?? r.reason ?? "Delivery failed." });
+      if (r.ok) setTestResult({ ok: true, message: r.success === 1 ? t("shell.notif.test.sentOne") : t("shell.notif.test.sent", { n: r.success ?? 0 }) });
+      else if (r.fcmConfigured === false) setTestResult({ ok: false, message: t("shell.notif.test.noFcm") });
+      else if (!r.devices) setTestResult({ ok: false, message: t("shell.notif.test.notRegistered") });
+      else setTestResult({ ok: false, message: r.errors?.[0] ?? r.reason ?? t("shell.notif.test.failed") });
     } catch (e) {
       setTestResult({ ok: false, message: e instanceof Error ? e.message : String(e) });
     } finally {
       setTesting(false);
     }
-  }, [userId]);
+  }, [userId, t]);
 
   const refreshPerm = useCallback(() => {
     getPushPermissionStatus().then(setPerm).catch(() => setPerm(null));
@@ -113,13 +100,13 @@ export default function NotificationsScreen() {
   const sizePreset = presetOf(filters);
   const setFilters = (patch: Partial<NotificationFilters>) => {
     const next = { ...filters, ...patch };
-    track("notification_pref", { key: "filters", value: filterSummary(next) });
+    track("notification_pref", { key: "filters", value: filterSummary(next, english) });
     update.mutate(patch);
   };
 
   return (
     <Screen>
-      <PageHeader title="Notifications" subtitle="Pick exactly what you want to hear about" />
+      <PageHeader title={t("shell.common.notifications")} subtitle={t("shell.notif.subtitle")} />
       <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
         <View style={{ paddingHorizontal: spacing.lg }}>
           {webProblem ? (
@@ -127,7 +114,7 @@ export default function NotificationsScreen() {
               <View style={styles.permRow}>
                 <Ionicons name={webProblem === "ios-install" ? "add-circle-outline" : "notifications-outline"} size={20} color={colors.textMuted} />
                 <Text variant="bodySm" color="textMuted" style={{ flex: 1 }}>
-                  {WEB_PROBLEM_TEXT[webProblem]} The choices below are saved to your account and also apply in the Android app.
+                  {t(WEB_PROBLEM_TEXT[webProblem])} {t("shell.notif.web.savedToAccount")}
                 </Text>
               </View>
             </Card>
@@ -136,9 +123,9 @@ export default function NotificationsScreen() {
               <View style={styles.permRow}>
                 <Ionicons name="checkmark-circle" size={20} color={colors.gain} />
                 <Text variant="bodySm" color="textMuted" style={{ flex: 1 }}>
-                  Push notifications are enabled on this device.
+                  {t("shell.notif.enabled")}
                 </Text>
-                <Button title={testing ? "Sending…" : "Send test"} size="sm" variant="secondary" icon="paper-plane-outline" loading={testing} onPress={sendTest} />
+                <Button title={testing ? t("shell.notif.sending") : t("shell.notif.sendTest")} size="sm" variant="secondary" icon="paper-plane-outline" loading={testing} onPress={sendTest} />
               </View>
               {testResult ? (
                 <Text variant="caption" color={testResult.ok ? "gain" : "warning"} style={{ marginTop: 8 }}>
@@ -151,28 +138,28 @@ export default function NotificationsScreen() {
               <View style={styles.permRow}>
                 <Ionicons name="notifications-off-outline" size={22} color={colors.primary} />
                 <View style={{ flex: 1 }}>
-                  <Text variant="title">Notifications are blocked</Text>
+                  <Text variant="title">{t("shell.notif.blocked")}</Text>
                   <Text variant="bodySm" color="textMuted">
                     {Platform.OS === "web"
-                      ? "Allow notifications for app.beipoready.com in your browser: tap the icon next to the address, then Notifications → Allow."
-                      : "Allow notifications for Be IPO Ready in system settings to receive alerts."}
+                      ? t("shell.notif.blockedWeb")
+                      : t("shell.notif.blockedApp")}
                   </Text>
                 </View>
               </View>
-              {Platform.OS === "web" ? null : <Button title="Open settings" size="sm" icon="settings-outline" style={{ marginTop: 12 }} onPress={() => Linking.openSettings().catch(() => undefined)} />}
+              {Platform.OS === "web" ? null : <Button title={t("shell.notif.openSettings")} size="sm" icon="settings-outline" style={{ marginTop: 12 }} onPress={() => Linking.openSettings().catch(() => undefined)} />}
             </Card>
           ) : perm === "undetermined" ? (
             <Card variant="primary">
               <View style={styles.permRow}>
                 <Ionicons name="notifications-outline" size={22} color={colors.primary} />
                 <View style={{ flex: 1 }}>
-                  <Text variant="title">Turn on alerts</Text>
+                  <Text variant="title">{t("shell.notif.turnOn")}</Text>
                   <Text variant="bodySm" color="textMuted">
-                    Get reminded on open, close, allotment and listing days.
+                    {t("shell.notif.turnOnBody")}
                   </Text>
                 </View>
               </View>
-              <Button title="Enable notifications" size="sm" icon="notifications" style={{ marginTop: 12 }} onPress={onRequest} />
+              <Button title={t("shell.notif.enable")} size="sm" icon="notifications" style={{ marginTop: 12 }} onPress={onRequest} />
             </Card>
           ) : null}
         </View>
@@ -187,38 +174,38 @@ export default function NotificationsScreen() {
           <ErrorState onRetry={refetch} />
         ) : (
           <>
-            <Section title="Scope">
+            <Section title={t("shell.notif.scope")}>
               <Card padding={0}>
                 <View style={{ paddingHorizontal: 14 }}>
-                  <PrefRow title="Only watchlist IPOs" body="When on, every alert below is sent only for IPOs you've starred. Expected Premium alerts are always watchlist-only." value={prefs.only_watchlist} onChange={(v) => set("only_watchlist", v)} last />
+                  <PrefRow title={t("shell.notif.pref.only_watchlist.title")} body={t("shell.notif.pref.only_watchlist.body")} value={prefs.only_watchlist} onChange={(v) => set("only_watchlist", v)} last />
                 </View>
               </Card>
             </Section>
-            <Section title="Which IPOs" subtitle={filterSummary(filters)}>
+            <Section title={t("shell.notif.whichIpos")} subtitle={filterSummary(filters, t)}>
               <Card style={{ gap: 14 }}>
                 <View style={{ gap: 8 }}>
                   <Text variant="label" color="textMuted">
-                    Board
+                    {t("shell.notif.board")}
                   </Text>
                   <View style={styles.chips}>
                     {BOARD_OPTIONS.map((o) => (
-                      <FilterChip key={o.label} label={o.label} selected={filters.filter_board === o.value} onPress={() => setFilters({ filter_board: o.value })} />
+                      <FilterChip key={o.label} label={t(BOARD_LABEL[o.value ?? "both"])} selected={filters.filter_board === o.value} onPress={() => setFilters({ filter_board: o.value })} />
                     ))}
                   </View>
                 </View>
                 <View style={{ gap: 8 }}>
                   <Text variant="label" color="textMuted">
-                    Issue size
+                    {t("shell.notif.issueSize")}
                   </Text>
                   <View style={styles.chips}>
                     {SIZE_PRESETS.map((p) => (
-                      <FilterChip key={p.key} label={p.label} selected={sizePreset?.key === p.key} onPress={() => setFilters({ filter_min_issue_cr: p.min, filter_max_issue_cr: p.max })} />
+                      <FilterChip key={p.key} label={sizeLabel(p, t)} selected={sizePreset?.key === p.key} onPress={() => setFilters({ filter_min_issue_cr: p.min, filter_max_issue_cr: p.max })} />
                     ))}
                   </View>
                 </View>
                 <View style={{ gap: 8 }}>
                   <Text variant="label" color="textMuted">
-                    Sector {filters.filter_sectors ? `(${filters.filter_sectors.length} chosen)` : "(all)"}
+                    {filters.filter_sectors ? t("shell.notif.sectorChosen", { n: filters.filter_sectors.length }) : t("shell.notif.sectorAll")}
                   </Text>
                   <View style={styles.chips}>
                     {FILTER_SECTORS.map((s) => (
@@ -227,17 +214,17 @@ export default function NotificationsScreen() {
                   </View>
                 </View>
                 <Text variant="caption" color="textFaint" style={{ lineHeight: 17 }}>
-                  IPOs on your watchlist always reach you. If we have not entered an IPO&apos;s sector yet, or its size is not announced, it is still sent so you do not miss it.
+                  {t("shell.notif.filtersNote")}
                 </Text>
-                {hasFilters(filters) ? <Button title="Clear filters" size="sm" variant="secondary" onPress={() => setFilters(NO_FILTERS)} /> : null}
+                {hasFilters(filters) ? <Button title={t("shell.notif.clearFilters")} size="sm" variant="secondary" onPress={() => setFilters(NO_FILTERS)} /> : null}
               </Card>
             </Section>
             {GROUPS.map((g) => (
-              <Section key={g.title} title={g.title}>
+              <Section key={g.title} title={t(g.title)}>
                 <Card padding={0}>
                   <View style={{ paddingHorizontal: 14 }}>
-                    {g.items.map((it, i) => (
-                      <PrefRow key={it.key} title={it.title} body={it.body} value={Boolean(prefs[it.key])} onChange={(v) => set(it.key, v)} last={i === g.items.length - 1} />
+                    {g.items.map((key, i) => (
+                      <PrefRow key={key} title={t(`shell.notif.pref.${key}.title`)} body={t(`shell.notif.pref.${key}.body`)} value={Boolean(prefs[key])} onChange={(v) => set(key, v)} last={i === g.items.length - 1} />
                     ))}
                   </View>
                 </Card>
@@ -245,7 +232,7 @@ export default function NotificationsScreen() {
             ))}
             {update.isError ? (
               <Text variant="caption" color="loss" align="center" style={{ marginTop: 12 }}>
-                Couldn&apos;t save — check your connection.
+                {t("shell.notif.saveFailed")}
               </Text>
             ) : null}
           </>

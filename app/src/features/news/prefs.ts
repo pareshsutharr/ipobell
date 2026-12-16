@@ -2,8 +2,9 @@
 // Saved to the account (public.news_preferences) so the server can send the alerts. Pure helpers and the hooks.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { NEWS_CHIPS } from "@/features/news/topics";
+import { englishT, NEWS_CHIPS, topicShort } from "@/features/news/topics";
 import { useUserId } from "@/lib/auth/hooks";
+import type { Translate } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
 
 export interface NewsPrefs {
@@ -36,18 +37,22 @@ export function toggleTopic(topics: string[], key: string): string[] {
 }
 
 /** "Pharma, IT and 2 more" for the line under the header. */
-export function followingText(topics: string[]): string {
-  const names = cleanTopics(topics).map((k) => NEWS_CHIPS.find((t) => t.key === k)?.short ?? k);
-  if (names.length === 0) return "Nothing chosen yet";
+export function followingText(topics: string[], t: Translate = englishT): string {
+  const names = cleanTopics(topics).map((k) => topicShort(k, t));
+  if (names.length === 0) return t("news.prefs.nothing");
   if (names.length <= 3) return names.join(", ");
-  return `${names.slice(0, 3).join(", ")} and ${names.length - 3} more`;
+  return t("news.prefs.andMore", { names: names.slice(0, 3).join(", "), n: names.length - 3 });
 }
 
 export type PrefsFailure = "not_set_up" | "offline" | "failed";
+/** Why the choice was not saved, in the person's language. */
+export function prefsFailureText(kind: PrefsFailure, t: Translate = englishT): string {
+  return t(`news.prefs.fail.${kind}`);
+}
 export const PREFS_FAILURE_TEXT: Record<PrefsFailure, string> = {
-  not_set_up: "My news is being set up on our side. Please try again later.",
-  offline: "No internet connection. Your choice was not saved.",
-  failed: "Could not save your choice. Please try again.",
+  not_set_up: prefsFailureText("not_set_up"),
+  offline: prefsFailureText("offline"),
+  failed: prefsFailureText("failed"),
 };
 
 export function classifyPrefsError(e: unknown): PrefsFailure {

@@ -1,6 +1,6 @@
 // Ask-the-DRHP: everything that decides what is asked of the model and what is shown to the user.
 // Pure functions (no Deno, no network), unit-tested with `node --test`. The Edge Function `ask-drhp` wires them
-// to the database and to Gemini.
+// to the database and to Claude.
 //
 // The rules the feature must keep, each enforced here and not left to the model alone:
 //   1. Answer only from pages of the uploaded offer document, and name the pages.

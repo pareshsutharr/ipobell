@@ -1,5 +1,6 @@
 import { classifyFamilyError, type FamilyCheck, type FamilyFailure, type FamilyResult, FAILURE_TEXT, isRelation, legacyAutomatic, legacyResult, allotmentStage, parseFamilyCheck, type Relation } from "@/features/applications/family";
 import type { Board, IpoStatus, Registrar } from "@/features/ipos/types";
+import type { Translate } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
 
 /** A saved family member. The PAN itself never comes back: only its last four characters. */
@@ -151,12 +152,12 @@ export async function confirmPanConsent(ids: string[]): Promise<void> {
  * Check allotment for several family members in one IPO. The server uses the saved PANs by their ids; a PAN is
  * never sent from the phone. Throws FamilyError; "consent" carries the members that still need confirming.
  */
-export async function checkFamily(ipoId: string, panIds: string[]): Promise<FamilyCheck> {
+export async function checkFamily(ipoId: string, panIds: string[], t?: Translate): Promise<FamilyCheck> {
   try {
-    return await checkFamilyOnServer(ipoId, panIds);
+    return await checkFamilyOnServer(ipoId, panIds, t);
   } catch (e) {
     // A server that does not have the family check yet: do the same thing with the older single checks.
-    if (e instanceof FamilyError && e.kind === "not_set_up") return await checkFamilyOneByOne(ipoId, panIds);
+    if (e instanceof FamilyError && e.kind === "not_set_up") return await checkFamilyOneByOne(ipoId, panIds, t);
     throw e;
   }
 }
@@ -167,7 +168,7 @@ export async function checkFamily(ipoId: string, panIds: string[]): Promise<Fami
  * holder's permission must be on record, a PAN never leaves the phone (only ids do), and a failed lookup is
  * never reported as "not allotted".
  */
-async function checkFamilyOneByOne(ipoId: string, panIds: string[]): Promise<FamilyCheck> {
+async function checkFamilyOneByOne(ipoId: string, panIds: string[], t?: Translate): Promise<FamilyCheck> {
   const ids = [...new Set(panIds)].slice(0, 10);
   const [pans, ipoRes] = await Promise.all([fetchPans(), supabase.from("ipos").select("id,name,status,allotment_date,registrar").eq("id", ipoId).maybeSingle()]);
   if (ipoRes.error) throw new FamilyError("offline");
@@ -189,18 +190,18 @@ async function checkFamilyOneByOne(ipoId: string, panIds: string[]): Promise<Fam
     } catch (e) {
       const kind = classifyFamilyError(e as { message?: string; code?: string });
       if (kind === "sign_in") throw new FamilyError("sign_in");
-      results.push(legacyResult({ pan, application: null, ipo, checked: null }));
+      results.push(legacyResult({ pan, application: null, ipo, checked: null, t }));
       continue;
     }
     const final = application.status === "allotted" || application.status === "partial" || application.status === "not_allotted";
     const ask = !final && legacyAutomatic(driver) && (stage === "out" || stage === "today");
     const checked = ask ? await checkNow(application.id) : null;
-    results.push(legacyResult({ pan, application, ipo, checked }));
+    results.push(legacyResult({ pan, application, ipo, checked, t }));
   }
   return { ipo: { id: row.id, name: row.name, registrar: ipo.registrarName, automatic: legacyAutomatic(driver), allotmentDate: row.allotment_date, manualUrl: ipo.manualUrl }, results };
 }
 
-async function checkFamilyOnServer(ipoId: string, panIds: string[]): Promise<FamilyCheck> {
+async function checkFamilyOnServer(ipoId: string, panIds: string[], t?: Translate): Promise<FamilyCheck> {
   let data: unknown;
   try {
     const res = await supabase.functions.invoke("check-allotments", { method: "POST", body: { ipo_id: ipoId, pan_ids: panIds } });
@@ -223,7 +224,7 @@ async function checkFamilyOnServer(ipoId: string, panIds: string[]): Promise<Fam
     if (e instanceof FamilyError) throw e;
     throw new FamilyError("offline");
   }
-  const parsed = parseFamilyCheck(data);
+  const parsed = parseFamilyCheck(data, t);
   if (!parsed) throw new FamilyError("failed");
   return parsed;
 }

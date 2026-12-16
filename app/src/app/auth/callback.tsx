@@ -6,10 +6,12 @@ import { ActivityIndicator, View } from "react-native";
 
 import { Button, Screen, Text } from "@/components/ui";
 import { authErrorMessage, useAuth } from "@/lib/auth/store";
+import { useT } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
 export default function AuthCallbackScreen() {
   const { colors, spacing } = useTheme();
+  const t = useT();
   const params = useLocalSearchParams<Record<string, string>>();
   const url = Linking.useLinkingURL();
   const handleAuthUrl = useAuth((s) => s.handleAuthUrl);
@@ -30,11 +32,11 @@ export default function AuthCallbackScreen() {
         const incoming = url && /auth\/callback/.test(url) ? url : Linking.createURL("auth/callback", { queryParams: params });
         const ok = await handleAuthUrl(incoming);
         if (ok || session) router.replace("/");
-        else setError("The link has expired or was already used.");
+        else setError(t("shell.callback.expired"));
       } catch (e) {
         // A second exchange of the same code (browser + deep link both fired) is harmless when we already have a session.
         if (session) router.replace("/");
-        else setError(authErrorMessage(e));
+        else setError(authErrorMessage(e, t));
       }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -46,18 +48,18 @@ export default function AuthCallbackScreen() {
         {error ? (
           <>
             <Text variant="h2" align="center">
-              Couldn&apos;t finish signing in
+              {t("shell.callback.failed")}
             </Text>
             <Text variant="body" color="textMuted" align="center">
               {error}
             </Text>
-            <Button title="Back to start" onPress={() => router.replace("/welcome")} />
+            <Button title={t("shell.callback.backToStart")} onPress={() => router.replace("/welcome")} />
           </>
         ) : (
           <>
             <ActivityIndicator color={colors.brand} />
             <Text variant="bodySm" color="textMuted">
-              Signing you in…
+              {t("shell.callback.signingIn")}
             </Text>
           </>
         )}

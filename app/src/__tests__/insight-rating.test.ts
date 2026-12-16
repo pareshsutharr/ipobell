@@ -67,7 +67,7 @@ describe("star rating", () => {
 
   it("the full box always carries the opinion disclaimer", () => {
     const box = read("app", "src", "features", "insights", "components", "RatingBox.tsx");
-    expect(box).toContain("{HOUSE_VIEW_DISCLAIMER}");
+    expect(box).toContain("{houseViewDisclaimer(t)}");
   });
 
   it("the admin panel uses the same labels and colours", () => {

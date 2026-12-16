@@ -7,6 +7,7 @@ import { isNotSetUp } from "@/features/news/api";
 import { dedupeNews, groupByDay, sanitizeNews, shortAgo, type NewsItem } from "@/features/news/news";
 import { DEFAULT_TOPIC, isTopic, NEWS_CHIPS, NEWS_TOPICS, topicForSector } from "@/features/news/topics";
 import { SECTOR_PE } from "@/features/business/tools";
+import { newsEn } from "@/lib/i18n/areas/news";
 
 jest.mock("@/lib/supabase", () => ({ supabase: {} }));
 jest.mock("@react-native-async-storage/async-storage", () => ({ getItem: jest.fn(), setItem: jest.fn() }));
@@ -153,13 +154,13 @@ describe("wiring and wording", () => {
 
   it("the watchlist opens from an icon at the top of the IPO list and has its own back button", () => {
     const home = read("app", "(tabs)", "(home)", "index.tsx");
-    expect(home).toContain('<IconButton icon="bookmark-outline" color={colors.headerText} accessibilityLabel="Open my watchlist" onPress={() => router.push("/watchlist")} />');
-    expect(home.indexOf('accessibilityLabel="Search IPOs"')).toBeLessThan(home.indexOf('accessibilityLabel="Open my watchlist"'));
-    expect(home.indexOf('accessibilityLabel="Open my watchlist"')).toBeLessThan(home.indexOf('icon="notifications-outline"'));
+    expect(home).toContain('<IconButton icon="bookmark-outline" color={colors.headerText} accessibilityLabel={t("ipoList.home.openWatchlist")} onPress={() => router.push("/watchlist")} />');
+    expect(home.indexOf('accessibilityLabel={t("ipoList.home.search")}')).toBeLessThan(home.indexOf('accessibilityLabel={t("ipoList.home.openWatchlist")}'));
+    expect(home.indexOf('accessibilityLabel={t("ipoList.home.openWatchlist")}')).toBeLessThan(home.indexOf('icon="notifications-outline"'));
     // a page in the shared screens, so it opens on top of the tab the person is in
     const list = read("app", "(tabs)", "(home,watchlist,allotment,profile,business)", "watchlist.tsx");
     expect(fs.existsSync(path.join(__dirname, "..", "app", "(tabs)", "(watchlist)"))).toBe(false);
-    expect(list).toContain('accessibilityLabel="Go back"');
+    expect(list).toContain('accessibilityLabel={t("shell.common.goBack")}');
     expect(read("app", "(tabs)", "_layout.tsx")).toContain('backBehavior="history"'); // back returns to where the person came from
     expect(read("app", "(tabs)", "(profile)", "profile.tsx")).toContain('router.navigate("/watchlist")');
   });
@@ -173,15 +174,20 @@ describe("wiring and wording", () => {
     expect(screen).not.toContain("openExternal");
     const story = read("features", "news", "NewsStory.tsx");
     expect(story).toContain('openInApp(item.url, video ? "news_video" : "news"');
-    expect(story).toContain("belongs to its publisher");
-    expect(story).toContain("nothing here is a recommendation to apply for or avoid any IPO");
+    expect(story).toContain('t("news.story.footerArticle")');
+    expect(story).toContain('t("news.story.footerVideo")');
+    for (const k of ["news.story.footerArticle", "news.story.footerVideo"] as const) {
+      expect(newsEn[k]).toContain("belongs to its publisher");
+      expect(newsEn[k]).toContain("nothing here is a recommendation to apply for or avoid any IPO");
+    }
     for (const f of [["app", "(tabs)", "(news)", "story.tsx"], ["app", "(tabs)", "(home,watchlist,allotment,profile,business)", "news-story.tsx"]]) expect(read(...f)).toContain("<NewsStory id=");
-    expect(screen).toContain("collected automatically from publishers’ feeds, Google News and YouTube");
-    expect(screen).toContain("does not write, check or endorse them");
+    expect(screen).toContain('t("news.view.footer")');
+    expect(newsEn["news.view.footer"]).toContain("collected automatically from publishers’ feeds, Google News and YouTube");
+    expect(newsEn["news.view.footer"]).toContain("does not write, check or endorse them");
     const browser = read("lib", "browser.ts");
     expect(browser).toContain("WebBrowser.openBrowserAsync(url");
     expect(browser).toContain('if (!/^https:\\/\\//i.test(url)) return;'); // only https pages are opened
-    expect(screen).toContain("nothing here is a recommendation to apply for or avoid any IPO");
+    expect(newsEn["news.view.footer"]).toContain("nothing here is a recommendation to apply for or avoid any IPO");
   });
 
   it("asks the server only for the columns it shows, never hidden rows by another route", () => {

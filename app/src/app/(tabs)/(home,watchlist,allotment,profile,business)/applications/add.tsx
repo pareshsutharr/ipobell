@@ -12,7 +12,7 @@ import { shouldCelebrate } from "@/features/applications/celebration";
 import { FamilyResultCard } from "@/features/applications/components/FamilyResultCard";
 import { MemberForm } from "@/features/applications/components/MemberForm";
 import { SignInRequired } from "@/features/applications/components/SignInRequired";
-import { allotmentStage, canAddMember, FAILURE_TEXT, isGuestUser, mayAutoCheck, memberCounter, relationLabel, splitByStage, summaryLine, type FamilyCheck } from "@/features/applications/family";
+import { allotmentStage, canAddMember, failureText, isGuestUser, mayAutoCheck, memberCounter, relationLabel, splitByStage, summaryLine, type FamilyCheck } from "@/features/applications/family";
 import { useAddApplication, useApplications, usePans } from "@/features/applications/hooks";
 import { maskPan } from "@/features/applications/pan";
 import { useCheckWithConsent } from "@/features/applications/useCheckWithConsent";
@@ -22,6 +22,7 @@ import type { IpoListItem } from "@/features/ipos/types";
 import { PageHeader } from "@/features/shell/components/PageHeader";
 import { useAuth } from "@/lib/auth/store";
 import { dateShort, daysUntil } from "@/lib/format";
+import { useT } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
 /** IPOs a user may want to check: everything open or closed, upcoming ones opening within a week, and IPOs listed in the last 30 days. */
@@ -37,6 +38,7 @@ async function fetchCandidates(): Promise<IpoListItem[]> {
 
 export default function AddApplicationScreen() {
   const { colors, spacing, radius, fonts } = useTheme();
+  const t = useT();
   const params = useLocalSearchParams<{ slug?: string }>();
   const guest = useAuth((s) => isGuestUser(s.user));
   const pans = usePans();
@@ -134,7 +136,7 @@ export default function AddApplicationScreen() {
   if (guest) {
     return (
       <Screen>
-        <PageHeader title="Check allotment" subtitle="For you and your family" />
+        <PageHeader title={t("card.checkAllotment")} subtitle={t("allotment.subtitle")} />
         <SignInRequired savedCount={pans.data?.length ?? 0} />
       </Screen>
     );
@@ -147,12 +149,12 @@ export default function AddApplicationScreen() {
     const before = stageNow === "later" || stageNow === "unknown";
     return (
       <Screen>
-        <PageHeader title="Allotment results" subtitle={ipo.display_name ?? ipo.name} onBack={() => setCheck(null)} />
+        <PageHeader title={t("allotment.add.resultsTitle")} subtitle={ipo.display_name ?? ipo.name} onBack={() => setCheck(null)} />
         <ScrollView contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: 32, gap: 12 }}>
           <Text variant="bodySm" color="textMuted" style={{ lineHeight: 20 }}>
             {before
-              ? `${ipo.allotment_date ? `Allotment is expected on ${dateShort(ipo.allotment_date)}.` : "The allotment date is not announced yet."} These members are now tracked: we check from allotment day and notify you.`
-              : summaryLine(check.results) || "No results."}
+              ? `${ipo.allotment_date ? t("allotment.add.expectedOnDot", { date: dateShort(ipo.allotment_date) }) : t("allotment.add.dateNotAnnounced")} ${t("allotment.add.nowTracked")}`
+              : summaryLine(check.results, t) || t("allotment.add.noResults")}
           </Text>
           {check.results.map((r) => (
             <FamilyResultCard
@@ -160,16 +162,17 @@ export default function AddApplicationScreen() {
               result={r}
               ipoName={ipo.display_name ?? ipo.name}
               registrarName={check.ipo.registrar ?? ipo.registrar?.name ?? null}
+              allotmentDate={check.ipo.allotmentDate ?? ipo.allotment_date ?? null}
               onRetry={() => void onRetry(r.panId)}
               retrying={retryingId === r.panId}
               onOpenRegistrar={r.applicationId && r.manualUrl ? () => router.push({ pathname: "/applications/check", params: { application_id: r.applicationId as string } }) : undefined}
             />
           ))}
-          {check.results.length === 0 ? <EmptyState icon="people-outline" title="Nothing to show" message="No family member was selected." compact /> : null}
+          {check.results.length === 0 ? <EmptyState icon="people-outline" title={t("allotment.add.nothingTitle")} message={t("allotment.add.nothingBody")} compact /> : null}
           <Text variant="caption" color="textFaint" style={{ lineHeight: 17 }}>
-            {"Results come from the registrar's own status service and may lag the official basis of allotment. A check that could not be completed is never shown as \"not allotted\"."}
+            {t("allotment.add.resultsNote")}
           </Text>
-          <Button title="Done" variant="dark" size="lg" fullWidth onPress={done} />
+          <Button title={t("allotment.done")} variant="dark" size="lg" fullWidth onPress={done} />
         </ScrollView>
       </Screen>
     );
@@ -179,32 +182,32 @@ export default function AddApplicationScreen() {
   if (!ipo) {
     return (
       <Screen>
-        <PageHeader title="Check allotment" subtitle="Which IPO did you apply for?" />
+        <PageHeader title={t("card.checkAllotment")} subtitle={t("allotment.add.whichIpo")} />
         <View style={[styles.searchWrap, { marginHorizontal: spacing.lg, borderColor: colors.borderStrong, borderRadius: radius.md }]}>
           <Ionicons name="search-outline" size={18} color={colors.textFaint} />
           <TextInput
             value={search}
             onChangeText={setSearch}
-            placeholder="Search IPOs"
+            placeholder={t("allotment.add.searchIpos")}
             placeholderTextColor={colors.textFaint}
             style={[styles.searchInput, { color: colors.text, fontFamily: fonts.regular }]}
             autoCorrect={false}
             returnKeyType="search"
           />
-          {search ? <IconButton icon="close-circle" size={18} color={colors.textFaint} accessibilityLabel="Clear" onPress={() => setSearch("")} /> : null}
+          {search ? <IconButton icon="close-circle" size={18} color={colors.textFaint} accessibilityLabel={t("allotment.add.clear")} onPress={() => setSearch("")} /> : null}
         </View>
         {candidates.isLoading ? (
           <ListSkeleton count={5} />
         ) : candidates.isError ? (
           <ErrorState onRetry={() => void candidates.refetch()} />
         ) : ready.length === 0 && later.length === 0 ? (
-          <EmptyState icon="search-outline" title="No matching IPO" message="IPOs that are open, closed, or listed in the last 30 days can be checked here." />
+          <EmptyState icon="search-outline" title={t("allotment.add.noMatchTitle")} message={t("allotment.add.noMatchBody")} />
         ) : (
           <ScrollView contentContainerStyle={{ paddingBottom: 32 }} keyboardShouldPersistTaps="handled">
             <View style={[styles.sectionHead, { paddingHorizontal: spacing.lg }]}>
               <View style={[styles.dot, { backgroundColor: colors.gain }]} />
               <Text variant="overline" color="textMuted" style={{ flex: 1 }}>
-                Allotment out · check now
+                {t("allotment.add.outCheckNow")}
               </Text>
               <Text variant="caption" color="textFaint" numeric>
                 {ready.length}
@@ -212,7 +215,7 @@ export default function AddApplicationScreen() {
             </View>
             {ready.length === 0 ? (
               <Text variant="bodySm" color="textMuted" style={{ paddingHorizontal: spacing.lg, paddingVertical: spacing.md, lineHeight: 20 }}>
-                {search.trim() ? "No IPO with results out matches your search." : "No allotment results are out right now. You can track an IPO below and we will check it on allotment day."}
+                {search.trim() ? t("allotment.add.noReadyMatch") : t("allotment.add.noneOut")}
               </Text>
             ) : (
               ready.map((i) => <IpoPickRow key={i.id} ipo={i} tracked={trackedByIpo.get(i.id) ?? 0} onPress={() => setIpo(i)} />)
@@ -223,7 +226,7 @@ export default function AddApplicationScreen() {
                 <PressableScale onPress={() => setShowLater((v) => !v)} style={[styles.sectionHead, { paddingHorizontal: spacing.lg, marginTop: spacing.lg }]} accessibilityRole="button" accessibilityState={{ expanded: showLater || ready.length === 0 }}>
                   <View style={[styles.dot, { backgroundColor: colors.textFaint }]} />
                   <Text variant="overline" color="textMuted" style={{ flex: 1 }}>
-                    Not out yet · track for later
+                    {t("allotment.add.notOutTrack")}
                   </Text>
                   <Text variant="caption" color="textFaint" numeric>
                     {later.length}
@@ -232,7 +235,7 @@ export default function AddApplicationScreen() {
                 </PressableScale>
                 {showLater || ready.length === 0 || search.trim() ? later.map((i) => <IpoPickRow key={i.id} ipo={i} tracked={trackedByIpo.get(i.id) ?? 0} onPress={() => setIpo(i)} />) : (
                   <Text variant="caption" color="textFaint" style={{ paddingHorizontal: spacing.lg, paddingTop: 6 }}>
-                    Results for these IPOs are not announced yet. Tap to see them and track your family for allotment day.
+                    {t("allotment.add.laterHint")}
                   </Text>
                 )}
               </>
@@ -250,7 +253,7 @@ export default function AddApplicationScreen() {
   const notOutYet = stage === "later" || stage === "unknown";
   return (
     <Screen>
-      <PageHeader title="Check allotment" subtitle={ipo.display_name ?? ipo.name} onBack={() => setIpo(null)} />
+      <PageHeader title={t("card.checkAllotment")} subtitle={ipo.display_name ?? ipo.name} onBack={() => setIpo(null)} />
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={{ paddingBottom: 120 }} keyboardShouldPersistTaps="handled">
           <View style={[styles.ipoRow, { paddingHorizontal: spacing.lg, borderBottomColor: colors.border }]}>
@@ -260,19 +263,21 @@ export default function AddApplicationScreen() {
                 {ipo.display_name ?? ipo.name}
               </Text>
               <Text variant="caption" color="textMuted" numberOfLines={1}>
-                Allotment {dateShort(ipo.allotment_date)} · {ipo.registrar?.name ?? "Registrar TBA"}
-                {notOutYet ? " · not out yet" : ""}
+                {t("allotment.add.allotmentOn", { date: dateShort(ipo.allotment_date) })} · {ipo.registrar?.name ?? t("allotment.add.registrarTba")}
+                {notOutYet ? ` · ${t("allotment.add.notOutYet")}` : ""}
               </Text>
             </View>
-            <Button title="Change" size="sm" variant="ghost" onPress={() => setIpo(null)} />
+            <Button title={t("allotment.add.change")} size="sm" variant="ghost" onPress={() => setIpo(null)} />
           </View>
 
           <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.xl }}>
-            <Text variant="h3">Family members</Text>
+            <Text variant="h3">{t("allotment.add.familyMembers")}</Text>
             <Text variant="caption" color="textMuted" style={{ marginTop: 2 }}>
               {mayAutoCheck(ipo.registrar?.driver)
-                ? "Select everyone who applied. Each person gets a separate result."
-                : `${ipo.registrar?.name ?? "This registrar"} is checked on its own page. Select everyone who applied and we will open it for each person.`}
+                ? t("allotment.add.selectEveryone")
+                : ipo.registrar?.name
+                  ? t("allotment.add.ownPageNamed", { registrar: ipo.registrar.name })
+                  : t("allotment.add.ownPageThis")}
             </Text>
           </View>
 
@@ -286,9 +291,9 @@ export default function AddApplicationScreen() {
                     <Text variant="body" numberOfLines={1}>
                       {p.label}
                     </Text>
-                    {relationLabel(p.relation) && relationLabel(p.relation) !== p.label ? (
+                    {relationLabel(p.relation, t) && relationLabel(p.relation, t) !== p.label ? (
                       <Text variant="caption" color="textFaint" numberOfLines={1}>
-                        {relationLabel(p.relation)}
+                        {relationLabel(p.relation, t)}
                       </Text>
                     ) : null}
                   </View>
@@ -314,7 +319,7 @@ export default function AddApplicationScreen() {
               <PressableScale onPress={() => setShowNewPan(true)} style={[styles.panRow, { paddingHorizontal: spacing.lg, borderBottomColor: colors.border }]} accessibilityRole="button">
                 <Ionicons name="add-circle-outline" size={22} color={colors.brand} />
                 <Text variant="body" color="brand" style={{ flex: 1 }}>
-                  Add family member
+                  {t("allotment.addMember")}
                 </Text>
                 <Text variant="caption" color="textFaint" numeric>
                   {memberCounter(panCount)}
@@ -324,18 +329,18 @@ export default function AddApplicationScreen() {
               <View style={[styles.panRow, { paddingHorizontal: spacing.lg, borderBottomColor: colors.border }]}>
                 <Ionicons name="information-circle-outline" size={20} color={colors.textFaint} />
                 <Text variant="caption" color="textMuted" style={{ flex: 1 }}>
-                  {FAILURE_TEXT.limit}
+                  {failureText("limit", t)}
                 </Text>
               </View>
             )}
           </View>
 
           <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.xl, gap: 10 }}>
-            <Text variant="h3">Optional</Text>
-            <TextInput value={appNo} onChangeText={setAppNo} placeholder="Application number" placeholderTextColor={colors.textFaint} style={inputStyle} autoCapitalize="characters" autoCorrect={false} />
-            <TextInput value={lots} onChangeText={(t) => setLots(t.replace(/[^0-9]/g, ""))} placeholder="Lots applied" placeholderTextColor={colors.textFaint} style={inputStyle} keyboardType="number-pad" />
+            <Text variant="h3">{t("allotment.add.optional")}</Text>
+            <TextInput value={appNo} onChangeText={setAppNo} placeholder={t("allotment.add.applicationNo")} placeholderTextColor={colors.textFaint} style={inputStyle} autoCapitalize="characters" autoCorrect={false} />
+            <TextInput value={lots} onChangeText={(t) => setLots(t.replace(/[^0-9]/g, ""))} placeholder={t("allotment.add.lotsApplied")} placeholderTextColor={colors.textFaint} style={inputStyle} keyboardType="number-pad" />
             <Text variant="caption" color="textFaint">
-              Not required for the check; shown on your tracker for reference.
+              {t("allotment.add.optionalHint")}
             </Text>
           </View>
         </ScrollView>
@@ -343,7 +348,7 @@ export default function AddApplicationScreen() {
       <View style={[styles.footer, { paddingHorizontal: spacing.lg, borderTopColor: colors.border, backgroundColor: colors.background }]}>
         <Divider />
         <Button
-          title={notOutYet ? (selected.size > 1 ? `Track ${selected.size} members` : "Track allotment") : selected.size > 1 ? `Check ${selected.size} members` : "Check allotment"}
+          title={notOutYet ? (selected.size > 1 ? t("allotment.add.trackN", { n: selected.size }) : t("allotment.add.trackAllotment")) : selected.size > 1 ? t("allotment.add.checkN", { n: selected.size }) : t("card.checkAllotment")}
           variant="dark"
           size="lg"
           fullWidth
@@ -360,9 +365,10 @@ export default function AddApplicationScreen() {
 /** One IPO in the picker: what it is, whether results are out, and how many family members are already tracked. */
 function IpoPickRow({ ipo, tracked, onPress }: { ipo: IpoListItem; tracked: number; onPress: () => void }) {
   const { colors, spacing } = useTheme();
+  const t = useT();
   const stage = allotmentStage(ipo);
   const out = stage === "out" || stage === "today";
-  const when = stage === "out" ? `Allotment out · ${dateShort(ipo.allotment_date)}` : stage === "today" ? "Allotment today" : stage === "later" ? `Allotment on ${dateShort(ipo.allotment_date)}` : "Allotment date not announced";
+  const when = stage === "out" ? t("allotment.add.outOn", { date: dateShort(ipo.allotment_date) }) : stage === "today" ? t("countdown.allotmentToday") : stage === "later" ? t("allotment.add.onDate", { date: dateShort(ipo.allotment_date) }) : t("allotment.add.dateNotAnnouncedShort");
   return (
     <PressableScale onPress={onPress} style={[styles.ipoRow, { paddingHorizontal: spacing.lg, borderBottomColor: colors.border }]} accessibilityRole="button" accessibilityLabel={`${ipo.display_name ?? ipo.name}. ${when}`}>
       <CompanyLogo uri={ipo.logo_url} name={ipo.name} size={40} />
@@ -374,13 +380,13 @@ function IpoPickRow({ ipo, tracked, onPress }: { ipo: IpoListItem; tracked: numb
           {when}
         </Text>
         <Text variant="caption" color="textFaint" numberOfLines={1}>
-          {boardLabel(ipo.board, ipo.sub_type)}
+          {boardLabel(ipo.board, ipo.sub_type, t)}
           {ipo.registrar?.name ? ` · ${ipo.registrar.name}` : ""}
-          {tracked > 0 ? ` · ${tracked} tracked` : ""}
+          {tracked > 0 ? ` · ${t("allotment.add.trackedN", { n: tracked })}` : ""}
         </Text>
       </View>
       <Text variant="label" color={out ? "brand" : "textFaint"}>
-        {out ? "Check" : "Track"}
+        {out ? t("allotment.add.check") : t("allotment.add.track")}
       </Text>
       <Ionicons name="chevron-forward" size={16} color={colors.textFaint} />
     </PressableScale>

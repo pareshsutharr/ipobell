@@ -8,14 +8,16 @@ import { isGuestUser } from "@/features/applications/family";
 import { Field, OptionList, TextField } from "@/features/business/components/Fields";
 import { cleanBody } from "@/features/comments/comments";
 import { ForumError, useAddTopic } from "@/features/forum/api";
-import { cleanTitle, FORUM_CATEGORIES, FORUM_FAILURE_TEXT, FORUM_NOTE, FORUM_POSTING_NOTE, isCategory, leftText, postProblem, SIGN_IN_TO_POST, TITLE_MAX, titleProblem, TOPIC_BODY_MAX, type ForumCategory } from "@/features/forum/forum";
+import { categoryHint, categoryLabel, cleanTitle, FORUM_CATEGORIES, forumFailureText, isCategory, isForumFailure, leftText, postProblem, TITLE_MAX, titleProblem, TOPIC_BODY_MAX, type ForumCategory } from "@/features/forum/forum";
 import { PageHeader } from "@/features/shell/components/PageHeader";
 import { track } from "@/lib/analytics";
 import { useAuth } from "@/lib/auth/store";
+import { useT } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
 export default function NewTopicScreen() {
   const { spacing } = useTheme();
+  const t = useT();
   const params = useLocalSearchParams<{ category?: string }>();
   const guest = isGuestUser(useAuth((s) => s.user));
   const add = useAddTopic();
@@ -25,39 +27,39 @@ export default function NewTopicScreen() {
   const [problem, setProblem] = useState<string | null>(null);
 
   const onPost = async () => {
-    const p = !category ? FORUM_FAILURE_TEXT.category : (titleProblem(title) ?? postProblem(body, TOPIC_BODY_MAX));
+    const p = !category ? forumFailureText("category", t) : (titleProblem(title, t) ?? postProblem(body, TOPIC_BODY_MAX, t));
     if (p || !category) return setProblem(p);
     try {
       const id = await add.mutateAsync({ category, title: cleanTitle(title), body: cleanBody(body) });
       track("forum_topic_post", { category });
       router.replace({ pathname: "/forum/[id]", params: { id } });
     } catch (e) {
-      setProblem(e instanceof ForumError ? e.message : FORUM_FAILURE_TEXT.failed);
+      setProblem(e instanceof ForumError ? (isForumFailure(e.kind) ? forumFailureText(e.kind, t) : e.message) : forumFailureText("failed", t));
     }
   };
 
   return (
     <Screen>
-      <PageHeader title="Start a topic" />
+      <PageHeader title={t("news.forum.start")} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <ScrollView contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: 48, gap: spacing.xl }} keyboardShouldPersistTaps="handled">
           {guest ? (
             <Card style={{ gap: 10 }}>
               <Text variant="bodySm" color="textMuted">
-                {SIGN_IN_TO_POST}
+                {t("news.forum.signIn")}
               </Text>
-              <Button title="Sign in" icon="log-in-outline" onPress={() => router.push("/sign-in")} />
+              <Button title={t("news.common.signIn")} icon="log-in-outline" onPress={() => router.push("/sign-in")} />
             </Card>
           ) : (
             <>
-              <Field label="Category" required>
-                <OptionList options={FORUM_CATEGORIES.map((c) => ({ value: c.key, label: c.label, caption: c.hint }))} value={category} onChange={(v) => { setProblem(null); setCategory(v); }} compact />
+              <Field label={t("news.forum.category")} required>
+                <OptionList options={FORUM_CATEGORIES.map((c) => ({ value: c.key, label: categoryLabel(c.key, t), caption: categoryHint(c.key, t) }))} value={category} onChange={(v) => { setProblem(null); setCategory(v); }} compact />
               </Field>
-              <Field label="Title" hint={leftText(title, TITLE_MAX) ?? "A short question or subject."} required>
-                <TextField value={title} onChangeText={(t) => { setProblem(null); setTitle(t); }} placeholder="e.g. How is the SME lot size decided?" maxLength={TITLE_MAX + 20} autoCapitalize="sentences" testID="forum-title" />
+              <Field label={t("news.forum.titleLabel")} hint={leftText(title, TITLE_MAX, t) ?? t("news.forum.titleHint")} required>
+                <TextField value={title} onChangeText={(v) => { setProblem(null); setTitle(v); }} placeholder={t("news.forum.titlePlaceholder")} maxLength={TITLE_MAX + 20} autoCapitalize="sentences" testID="forum-title" />
               </Field>
-              <Field label="Your post" hint={leftText(body, TOPIC_BODY_MAX) ?? FORUM_POSTING_NOTE} required>
-                <TextField value={body} onChangeText={(t) => { setProblem(null); setBody(t); }} placeholder="Explain your question or view." multiline maxLength={TOPIC_BODY_MAX + 50} autoCapitalize="sentences" testID="forum-body" />
+              <Field label={t("news.forum.yourPost")} hint={leftText(body, TOPIC_BODY_MAX, t) ?? t("news.forum.postingNote")} required>
+                <TextField value={body} onChangeText={(v) => { setProblem(null); setBody(v); }} placeholder={t("news.forum.bodyPlaceholder")} multiline maxLength={TOPIC_BODY_MAX + 50} autoCapitalize="sentences" testID="forum-body" />
               </Field>
               {problem ? (
                 <Text variant="bodySm" color="loss" accessibilityLiveRegion="polite">
@@ -65,13 +67,13 @@ export default function NewTopicScreen() {
                 </Text>
               ) : null}
               <View style={{ flexDirection: "row", gap: 10 }}>
-                <Button title="Post topic" icon="send-outline" loading={add.isPending} onPress={onPost} testID="forum-post" />
-                <Button title="Cancel" variant="secondary" onPress={() => router.back()} />
+                <Button title={t("news.forum.postTopic")} icon="send-outline" loading={add.isPending} onPress={onPost} testID="forum-post" />
+                <Button title={t("news.common.cancel")} variant="secondary" onPress={() => router.back()} />
               </View>
             </>
           )}
           <Text variant="caption" color="textFaint">
-            {FORUM_NOTE}
+            {t("news.forum.note")}
           </Text>
         </ScrollView>
       </KeyboardAvoidingView>

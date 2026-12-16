@@ -9,10 +9,12 @@ import { caseStudyMeta, caseStudyParagraphs, useCaseStudies } from "@/features/b
 import { LeadForm } from "@/features/business/components/LeadForm";
 import { PageHeader } from "@/features/shell/components/PageHeader";
 import { track } from "@/lib/analytics";
+import { useT } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
 export default function CaseStudyScreen() {
   const { spacing, colors } = useTheme();
+  const t = useT();
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const { cases, loading } = useCaseStudies();
   const c = cases.find((x) => x.slug === slug);
@@ -24,7 +26,7 @@ export default function CaseStudyScreen() {
   if (loading) {
     return (
       <Screen>
-        <PageHeader title="Case study" />
+        <PageHeader title={t("businessTools.cs.one")} />
         <ListSkeleton count={3} />
       </Screen>
     );
@@ -32,8 +34,8 @@ export default function CaseStudyScreen() {
   if (!c) {
     return (
       <Screen>
-        <PageHeader title="Case study" />
-        <EmptyState icon="book-outline" title="This case study is not available" message="It may have been taken down. See the others." actionLabel="All case studies" onAction={() => router.replace("/business/case-studies")} />
+        <PageHeader title={t("businessTools.cs.one")} />
+        <EmptyState icon="book-outline" title={t("businessTools.cs.missingTitle")} message={t("businessTools.cs.missingMessage")} actionLabel={t("businessTools.cs.all")} onAction={() => router.replace("/business/case-studies")} />
       </Screen>
     );
   }
@@ -72,19 +74,19 @@ export default function CaseStudyScreen() {
             </Text>
           ))}
 
-          <Button title="Check your own IPO readiness" icon="speedometer-outline" variant="dark" onPress={() => router.push("/business/readiness")} fullWidth />
+          <Button title={t("businessTools.cs.checkOwn")} icon="speedometer-outline" variant="dark" onPress={() => router.push("/business/readiness")} fullWidth />
 
           <LeadForm
             source="business-hub"
-            title="Could this be your company?"
-            subtitle="Tell us where the business is today and an advisor will walk you through what listing would take."
-            cta="Request a call"
+            title={t("businessTools.cs.lead.title")}
+            subtitle={t("businessTools.cs.lead.subtitle")}
+            cta={t("businessTools.common.requestCall")}
             message={`Read the case study: ${c.title}.`}
             payload={{ "Case study read": c.title }}
             showMessage
           />
           <Text variant="caption" color="textFaint" style={{ lineHeight: 17 }}>
-            A case study describes what happened to one company. It is not a forecast for any other company and not investment advice.
+            {t("businessTools.cs.disclaimer")}
           </Text>
         </View>
       </ScrollView>

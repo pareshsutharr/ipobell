@@ -7,6 +7,7 @@ import React, { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { PressableScale, Text } from "@/components/ui";
+import { useT } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 import { palette } from "@/lib/theme/tokens";
 
@@ -14,6 +15,7 @@ const KEY = "ipobell.business.promo.dismissed.v1";
 
 export function BusinessPromo() {
   const { colors, spacing, radius } = useTheme();
+  const t = useT();
   const [hidden, setHidden] = useState<boolean | null>(null);
   useEffect(() => {
     AsyncStorage.getItem(KEY)
@@ -29,10 +31,10 @@ export function BusinessPromo() {
         </View>
         <View style={{ flex: 1 }}>
           <Text variant="title" color={palette.white}>
-            Own a business? See if it&apos;s IPO-ready.
+            {t("businessTools.promo.title")}
           </Text>
           <Text variant="caption" color="rgba(255,255,255,0.7)" style={{ marginTop: 2 }}>
-            Free readiness score, eligibility check and issue size calculator from Be IPO Ready&apos;s SME IPO advisors.
+            {t("businessTools.promo.body")}
           </Text>
         </View>
         <PressableScale
@@ -41,7 +43,7 @@ export function BusinessPromo() {
             AsyncStorage.setItem(KEY, "1").catch(() => undefined);
           }}
           hitSlop={8}
-          accessibilityLabel="Dismiss"
+          accessibilityLabel={t("businessTools.promo.dismiss")}
           accessibilityRole="button"
           style={styles.close}
         >

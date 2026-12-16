@@ -4,12 +4,14 @@ import { useCallback } from "react";
 import { Alert } from "react-native";
 
 import { FamilyError } from "@/features/applications/api";
-import { FAILURE_TEXT, PAN_HOLDER_CONSENT_TEXT, type FamilyCheck } from "@/features/applications/family";
+import { failureText, type FamilyCheck } from "@/features/applications/family";
 import { useConfirmConsent, useFamilyCheck, usePans } from "@/features/applications/hooks";
 import { maskPan } from "@/features/applications/pan";
+import { useT } from "@/lib/i18n";
 
 /** Returns the results, or null when the check did not happen (the owner cancelled, or it failed and they were told). */
 export function useCheckWithConsent(): (ipoId: string, panIds: string[]) => Promise<FamilyCheck | null> {
+  const t = useT();
   const pans = usePans();
   const familyCheck = useFamilyCheck();
   const confirmConsent = useConfirmConsent();
@@ -28,16 +30,16 @@ export function useCheckWithConsent(): (ipoId: string, panIds: string[]) => Prom
             if (need.length) {
               const names = need.map((p) => `${p.label} (${maskPan(p.pan_last4)})`).join("\n");
               return await new Promise<FamilyCheck | null>((resolve) => {
-                Alert.alert("Confirm permission", `${names}\n\n${PAN_HOLDER_CONSENT_TEXT}`, [
-                  { text: "Cancel", style: "cancel", onPress: () => resolve(null) },
+                Alert.alert(t("allotment.consent.title"), `${names}\n\n${t("allotment.consent.holder")}`, [
+                  { text: t("allotment.cancel"), style: "cancel", onPress: () => resolve(null) },
                   {
-                    text: "I confirm",
+                    text: t("allotment.consent.iConfirm"),
                     onPress: () => {
                       confirm(need.map((p) => p.id))
                         .then(() => run(false))
                         .then(resolve)
                         .catch((err) => {
-                          Alert.alert("Couldn't save", err instanceof FamilyError ? err.message : FAILURE_TEXT.failed);
+                          Alert.alert(t("allotment.alert.couldNotSave"), failureText(err instanceof FamilyError ? err.kind : "failed", t));
                           resolve(null);
                         });
                     },
@@ -46,12 +48,12 @@ export function useCheckWithConsent(): (ipoId: string, panIds: string[]) => Prom
               });
             }
           }
-          Alert.alert("Couldn't check", e instanceof FamilyError ? e.message : FAILURE_TEXT.failed);
+          Alert.alert(t("allotment.alert.couldNotCheck"), failureText(e instanceof FamilyError ? e.kind : "failed", t));
           return null;
         }
       };
       return await run(true);
     },
-    [check, confirm, list],
+    [check, confirm, list, t],
   );
 }

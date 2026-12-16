@@ -8,44 +8,46 @@ import { LeadForm } from "@/features/business/components/LeadForm";
 import { PageHeader } from "@/features/shell/components/PageHeader";
 import { env } from "@/lib/env";
 import { openExternal, trackTool } from "@/lib/analytics";
+import { useT } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
-const AGENDA = ["Where your company stands on eligibility and readiness", "NSE Emerge vs BSE SME vs Main Board for your profile", "Indicative issue size, valuation range and cost", "A realistic month-by-month timeline to listing"];
+const AGENDA = ["businessTools.call.agenda.0", "businessTools.call.agenda.1", "businessTools.call.agenda.2", "businessTools.call.agenda.3"] as const;
 
 export default function BookCallScreen() {
   const { colors, spacing, radius } = useTheme();
+  const t = useT();
   const open = (url: string, label?: string) => openExternal(url, label);
   useEffect(() => {
     trackTool("book_call", "start");
   }, []);
   return (
     <Screen>
-      <PageHeader title="Book a readiness call" subtitle="30 minutes · free · no obligation" />
+      <PageHeader title={t("businessTools.call.title")} subtitle={t("businessTools.call.subtitle")} />
       <ScrollView contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: 48, gap: spacing.lg }} keyboardShouldPersistTaps="handled">
         <Card variant="alt" style={{ gap: 8 }}>
           <Text variant="overline" color="textFaint">
-            What we cover
+            {t("businessTools.call.cover")}
           </Text>
           {AGENDA.map((a) => (
             <View key={a} style={{ flexDirection: "row", gap: 10, alignItems: "flex-start" }}>
               <Ionicons name="checkmark-circle" size={16} color={colors.gain} style={{ marginTop: 2 }} />
               <Text variant="bodySm" style={{ flex: 1 }}>
-                {a}
+                {t(a)}
               </Text>
             </View>
           ))}
         </Card>
 
-        <LeadForm source="book-call" title="Request a call back" subtitle="Tell us a little about the company and we'll call at a time that suits you." cta="Request call back" showMessage />
+        <LeadForm source="book-call" title={t("businessTools.lead.cta")} subtitle={t("businessTools.call.lead.subtitle")} cta={t("businessTools.call.lead.cta")} showMessage />
 
         <Card padding={0}>
-          <Row icon="call-outline" title="Call us" subtitle={env.brand.phone} onPress={() => open(env.links.support)} />
-          <Row icon="logo-whatsapp" title="WhatsApp" subtitle="Chat with an advisor" onPress={() => open(env.links.whatsapp)} />
-          <Row icon="mail-outline" title="Contact page" subtitle="beipoready.com/contact-us" onPress={() => open(env.links.contact)} />
-          <Row icon="location-outline" title="Office" subtitle={`2001, 20th Floor, The Junomoneta Tower, Adajan, Surat 395009`} onPress={() => open("https://maps.google.com/?q=The+Junomoneta+Tower+Adajan+Surat")} last />
+          <Row icon="call-outline" title={t("businessTools.call.callUs")} subtitle={env.brand.phone} onPress={() => open(env.links.support)} />
+          <Row icon="logo-whatsapp" title="WhatsApp" subtitle={t("businessTools.call.chat")} onPress={() => open(env.links.whatsapp)} />
+          <Row icon="mail-outline" title={t("businessTools.call.contact")} subtitle="beipoready.com/contact-us" onPress={() => open(env.links.contact)} />
+          <Row icon="location-outline" title={t("businessTools.call.office")} subtitle={`2001, 20th Floor, The Junomoneta Tower, Adajan, Surat 395009`} onPress={() => open("https://maps.google.com/?q=The+Junomoneta+Tower+Adajan+Surat")} last />
         </Card>
         <Text variant="caption" color="textFaint" style={{ borderRadius: radius.sm }}>
-          Be IPO Ready advises companies on fundraising and listing. The IPO tracker in this app is information only and not investment advice.
+          {t("businessTools.call.disclaimer")}
         </Text>
       </ScrollView>
     </Screen>

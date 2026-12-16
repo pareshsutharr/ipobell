@@ -4,17 +4,19 @@ import React, { useState } from "react";
 import { Platform, ScrollView, StyleSheet, Switch, View } from "react-native";
 
 import { Button, Card, PressableScale, Screen, Text } from "@/components/ui";
-import { EMPTY_PREFS, PrefsError, PREFS_FAILURE_TEXT, toggleTopic, useNewsPrefs, useSaveNewsPrefs, type NewsPrefs } from "@/features/news/prefs";
-import { NEWS_CHIPS } from "@/features/news/topics";
+import { EMPTY_PREFS, PrefsError, prefsFailureText, toggleTopic, useNewsPrefs, useSaveNewsPrefs, type NewsPrefs } from "@/features/news/prefs";
+import { NEWS_CHIPS, topicLabel } from "@/features/news/topics";
 import { PageHeader } from "@/features/shell/components/PageHeader";
 import { track } from "@/lib/analytics";
 import { useUserId } from "@/lib/auth/hooks";
+import { useT } from "@/lib/i18n";
 import { registerDeviceForPush, requestPushPermission } from "@/lib/notifications/push";
 import { webPushProblem } from "@/lib/notifications/webPush";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
 export default function MyNewsScreen() {
   const { colors, spacing } = useTheme();
+  const t = useT();
   const userId = useUserId();
   const saved = useNewsPrefs();
   const save = useSaveNewsPrefs();
@@ -30,7 +32,7 @@ export default function MyNewsScreen() {
       await save.mutateAsync(next);
     } catch (e) {
       setPending(null); // show what is really saved
-      setNote({ text: e instanceof PrefsError ? e.message : PREFS_FAILURE_TEXT.failed, bad: true });
+      setNote({ text: prefsFailureText(e instanceof PrefsError ? e.kind : "failed", t), bad: true });
     }
   };
 
@@ -41,20 +43,20 @@ export default function MyNewsScreen() {
 
   const onNotify = async (on: boolean) => {
     if (!on) return void store({ ...draft, notify: false });
-    if (draft.topics.length === 0) return setNote({ text: "Choose at least one topic first.", bad: true });
+    if (draft.topics.length === 0) return setNote({ text: t("news.my.needTopic"), bad: true });
     const web = Platform.OS === "web";
     if (web && webPushProblem()) {
       // This browser cannot get alerts (iPhone outside the installed app, an old browser): keep the choice on the
       // account, where the Android app, and this browser once it can, use it.
       await store({ ...draft, notify: true });
-      return setNote({ text: webPushProblem() === "ios-install" ? "Saved. On iPhone, add the app to your Home Screen (Share → Add to Home Screen) to get these alerts." : "Saved. This browser cannot show alerts; the Android app sends them.", bad: false });
+      return setNote({ text: webPushProblem() === "ios-install" ? t("news.my.savedIos") : t("news.my.savedNoBrowser"), bad: false });
     }
     const allowed = await requestPushPermission();
     if (!allowed) {
       return setNote({
         text: web
-          ? "Notifications are blocked for this site. Tap the icon next to the address, allow Notifications, then try again."
-          : "Notifications are blocked for this app. Turn them on in your phone's settings, then try again.",
+          ? t("news.my.blockedWeb")
+          : t("news.my.blockedApp"),
         bad: true,
       });
     }
@@ -65,16 +67,16 @@ export default function MyNewsScreen() {
 
   return (
     <Screen>
-      <PageHeader title="My news" subtitle="Choose what you want to see" />
+      <PageHeader title={t("news.my.title")} subtitle={t("news.my.subtitle")} />
       <ScrollView contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: 48, gap: spacing.lg }}>
         <Card style={styles.switchRow}>
           <View style={{ flex: 1, gap: 2 }}>
-            <Text variant="title">Notify me about new stories</Text>
+            <Text variant="title">{t("news.my.notify")}</Text>
             <Text variant="caption" color="textMuted">
-              On the topics ticked below. At most one alert every 3 hours, and none between 10 pm and 8 am.
+              {t("news.my.notifyHint")}
             </Text>
           </View>
-          <Switch value={draft.notify} onValueChange={(v) => void onNotify(v)} accessibilityLabel="Notify me about new stories" testID="news-notify" />
+          <Switch value={draft.notify} onValueChange={(v) => void onNotify(v)} accessibilityLabel={t("news.my.notify")} testID="news-notify" />
         </Card>
 
         {note ? (
@@ -85,24 +87,25 @@ export default function MyNewsScreen() {
 
         <View style={{ gap: 8 }}>
           <Text variant="overline" color="textFaint">
-            Topics
+            {t("news.my.topics")}
           </Text>
           <Card padding={0}>
-            {NEWS_CHIPS.map((t, i) => {
-              const on = draft.topics.includes(t.key);
+            {NEWS_CHIPS.map((c, i) => {
+              const on = draft.topics.includes(c.key);
+              const name = topicLabel(c.key, t);
               return (
                 <PressableScale
-                  key={t.key}
-                  onPress={() => onTopic(t.key)}
+                  key={c.key}
+                  onPress={() => onTopic(c.key)}
                   accessibilityRole="checkbox"
                   accessibilityState={{ checked: on }}
-                  accessibilityLabel={t.label}
+                  accessibilityLabel={name}
                   scaleTo={0.99}
-                  testID={`news-topic-${t.key}`}
+                  testID={`news-topic-${c.key}`}
                   style={[styles.row, i < NEWS_CHIPS.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }]}
                 >
                   <Text variant={on ? "title" : "body"} style={{ flex: 1 }}>
-                    {t.label}
+                    {name}
                   </Text>
                   <Ionicons name={on ? "checkbox" : "square-outline"} size={22} color={on ? colors.gain : colors.textFaint} />
                 </PressableScale>
@@ -111,10 +114,10 @@ export default function MyNewsScreen() {
           </Card>
         </View>
 
-        {draft.topics.length ? <Button title="Clear all" variant="secondary" onPress={() => void store(EMPTY_PREFS)} testID="news-clear" /> : null}
+        {draft.topics.length ? <Button title={t("news.my.clearAll")} variant="secondary" onPress={() => void store(EMPTY_PREFS)} testID="news-clear" /> : null}
 
         <Text variant="caption" color="textFaint">
-          Your choice is saved on your account so that we can send you these alerts. The topics you tick appear first in the News tab, under “My news”. News alerts are about new stories only and are never a recommendation to apply for or avoid any IPO.
+          {t("news.my.footer")}
         </Text>
       </ScrollView>
     </Screen>

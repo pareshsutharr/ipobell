@@ -1,6 +1,8 @@
 // Discussion forum: what the server sends, what may be typed, and the wording of failures. Pure.
 // The rules are the same as for IPO comments and the server checks all of them again.
 import { classifyCommentError, cleanBody, type CommentFailure } from "@/features/comments/comments";
+import { englishT } from "@/features/news/topics";
+import type { Translate } from "@/lib/i18n";
 
 export const FORUM_CATEGORIES = [
   { key: "general", label: "General", hint: "Anything about IPOs" },
@@ -20,16 +22,22 @@ export const BODY_MIN = 2;
 export const TOPICS_PAGE = 20;
 export const REPLIES_PAGE = 50;
 
-export const FORUM_NOTE = "Posts are the personal views of app users, not advice from Be IPO Ready. Please be respectful. Links, phone numbers and paid tips are not allowed.";
-export const FORUM_POSTING_NOTE = "Your name and profile picture are shown with your post.";
-export const SIGN_IN_TO_POST = "Create an account or sign in to start a topic or reply. Everyone can read.";
+export const FORUM_NOTE = englishT("news.forum.note");
+export const FORUM_POSTING_NOTE = englishT("news.forum.postingNote");
+export const SIGN_IN_TO_POST = englishT("news.forum.signIn");
 
 export function isCategory(v: unknown): v is ForumCategory {
   return typeof v === "string" && FORUM_CATEGORIES.some((c) => c.key === v);
 }
 
-export function categoryLabel(key: string): string {
-  return FORUM_CATEGORIES.find((c) => c.key === key)?.label ?? "General";
+/** The category's name in the person's language. The key is what is stored. */
+export function categoryLabel(key: string, t: Translate = englishT): string {
+  return t(`news.forum.cat.${isCategory(key) ? key : "general"}`);
+}
+
+/** The one-line hint under a category when choosing it. */
+export function categoryHint(key: ForumCategory, t: Translate = englishT): string {
+  return t(`news.forum.catHint.${key}`);
 }
 
 export interface ForumTopic {
@@ -103,53 +111,49 @@ export const parseReplies = (raw: unknown) => parseList(raw, parseReply);
 
 const LINK = /(https?:\/\/|www\.|\bt\.me\/|\bwa\.me\/|\.(com|in|net|org|io|co)(\b|\/))/i;
 const PHONE = /(^|[^0-9])[6-9][0-9]{4}[ -]?[0-9]{5}([^0-9]|$)/;
-const NO_LINKS = "Links and phone numbers are not allowed.";
 
 export function cleanTitle(input: string): string {
   return (input ?? "").replace(/\s+/g, " ").trim();
 }
 
 /** Why this title cannot be posted, as a sentence; null if it can. */
-export function titleProblem(input: string): string | null {
-  const t = cleanTitle(input);
-  if (t.length < TITLE_MIN) return `Write a title of at least ${TITLE_MIN} characters.`;
-  if (t.length > TITLE_MAX) return `Keep the title within ${TITLE_MAX} characters.`;
-  if (LINK.test(t) || PHONE.test(t)) return NO_LINKS;
+export function titleProblem(input: string, t: Translate = englishT): string | null {
+  const title = cleanTitle(input);
+  if (title.length < TITLE_MIN) return t("news.forum.titleShort", { n: TITLE_MIN });
+  if (title.length > TITLE_MAX) return t("news.forum.titleLong", { n: TITLE_MAX });
+  if (LINK.test(title) || PHONE.test(title)) return t("news.forum.noLinks");
   return null;
 }
 
 /** Why this text cannot be posted, as a sentence; null if it can. `max` is 1500 for a topic and 800 for a reply. */
-export function postProblem(input: string, max: number): string | null {
+export function postProblem(input: string, max: number, t: Translate = englishT): string | null {
   const body = cleanBody(input);
-  if (body.length < BODY_MIN) return "Write something first.";
-  if (body.length > max) return `Keep it within ${max} characters.`;
-  if (LINK.test(body) || PHONE.test(body)) return NO_LINKS;
+  if (body.length < BODY_MIN) return t("news.common.writeSomething");
+  if (body.length > max) return t("news.common.keepWithin", { n: max });
+  if (LINK.test(body) || PHONE.test(body)) return t("news.forum.noLinks");
   return null;
 }
 
 /** "40 left", shown only when the limit is near. */
-export function leftText(input: string, max: number): string | null {
+export function leftText(input: string, max: number, t: Translate = englishT): string | null {
   const left = max - cleanBody(input).length;
-  return left <= 60 ? (left >= 0 ? `${left} left` : `${-left} too many`) : null;
+  return left <= 60 ? (left >= 0 ? t("news.common.left", { n: left }) : t("news.common.tooMany", { n: -left })) : null;
 }
 
 export type ForumFailure = CommentFailure | "title" | "category";
 
-export const FORUM_FAILURE_TEXT: Record<ForumFailure, string> = {
-  sign_in: SIGN_IN_TO_POST,
-  empty: "Write something first.",
-  too_long: "That is too long. Please shorten it.",
-  has_link: NO_LINKS,
-  rate: "You are posting quickly. Please wait a few minutes and try again.",
-  duplicate: "You already posted this.",
-  own: "This is your own post. You can delete it instead.",
-  not_found: "That post is no longer there.",
-  not_set_up: "The forum is being set up. Please try again shortly.",
-  offline: "Couldn't reach the server. Check your connection and try again.",
-  failed: "Something went wrong. Please try again.",
-  title: `The title must be ${TITLE_MIN} to ${TITLE_MAX} characters.`,
-  category: "Choose a category for your topic.",
-};
+const FORUM_FAILURES: ForumFailure[] = ["sign_in", "empty", "too_long", "has_link", "rate", "duplicate", "own", "not_found", "not_set_up", "offline", "failed", "title", "category"];
+
+/** The sentence for a failure, in the person's language. */
+export function forumFailureText(kind: ForumFailure, t: Translate = englishT): string {
+  return t(`news.forum.fail.${kind}`, { min: TITLE_MIN, max: TITLE_MAX });
+}
+
+export function isForumFailure(v: unknown): v is ForumFailure {
+  return typeof v === "string" && (FORUM_FAILURES as string[]).includes(v);
+}
+
+export const FORUM_FAILURE_TEXT = Object.fromEntries(FORUM_FAILURES.map((k) => [k, forumFailureText(k)])) as Record<ForumFailure, string>;
 
 export function classifyForumError(e: { message?: string | null; code?: string | null } | null | undefined): ForumFailure {
   const text = `${e?.code ?? ""} ${e?.message ?? ""}`;
@@ -160,6 +164,6 @@ export function classifyForumError(e: { message?: string | null; code?: string |
 }
 
 /** "No replies", "1 reply", "12 replies" */
-export function repliesText(n: number): string {
-  return n <= 0 ? "No replies yet" : n === 1 ? "1 reply" : `${n} replies`;
+export function repliesText(n: number, t: Translate = englishT): string {
+  return n <= 0 ? t("news.forum.replies0") : n === 1 ? t("news.forum.replies1") : t("news.forum.repliesN", { n });
 }

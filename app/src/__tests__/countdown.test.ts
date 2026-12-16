@@ -92,7 +92,7 @@ describe("on the row", () => {
   it("the strip is the first thing in the row, across its full width, and the small status line does not repeat it", () => {
     expect(card.indexOf("<CountdownStrip countdown={countdown} />")).toBeGreaterThan(0);
     expect(card.indexOf("<CountdownStrip")).toBeLessThan(card.indexOf("<CompanyLogo"));
-    expect(card).toContain("{countdown ? t(`status.${ipo.status}`) : statusLabel(ipo)}");
+    expect(card).toContain("{countdown ? t(`status.${ipo.status}`) : statusLabel(ipo, t)}");
   });
 
   it("an IPO with a countdown is a white card with a thin grey outline and a pale strip on top", () => {

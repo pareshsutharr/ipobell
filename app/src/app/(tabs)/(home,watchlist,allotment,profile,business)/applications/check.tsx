@@ -10,6 +10,7 @@ import { type AssistedMessage, buildInjectedScript } from "@/features/applicatio
 import { copyToClipboard } from "@/features/applications/clipboard";
 import { useRecordManualResult } from "@/features/applications/hooks";
 import { PageHeader } from "@/features/shell/components/PageHeader";
+import { useT } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
 type WebViewModule = typeof import("react-native-webview");
@@ -24,14 +25,21 @@ try {
 
 type Outcome = "allotted" | "partial" | "not_allotted";
 type Detected = { status: Outcome | "not_found"; shares: number | null; applied: number | null };
+/** What the page script managed to fill in, worded on screen in the reader's language. */
+type Prefill = { ipo: string; panFilled: boolean; captcha: boolean; autoSubmitted: boolean };
+
+class ApplicationNotFound extends Error {}
+const NOT_FOUND = "application-not-found";
 
 export default function AssistedCheckScreen() {
   const { application_id: applicationId } = useLocalSearchParams<{ application_id: string }>();
   const { colors } = useTheme();
+  const t = useT();
   const record = useRecordManualResult();
   const [app, setApp] = useState<IpoApplication | null>(null);
   const [pan, setPan] = useState<string | null>(null);
-  const [hint, setHint] = useState("Loading the registrar page…");
+  const [prefill, setPrefill] = useState<Prefill | null>(null);
+  const [oldHint, setOldHint] = useState<string | null>(null);
   const [detected, setDetected] = useState<Detected | null>(null);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -43,13 +51,13 @@ export default function AssistedCheckScreen() {
       try {
         const apps = await fetchApplications();
         const found = apps.find((a) => a.id === applicationId) ?? null;
-        if (!found) throw new Error("Application not found");
+        if (!found) throw new ApplicationNotFound("Application not found");
         const p = await revealPan(found.pan_id);
         if (!alive) return;
         setApp(found);
         setPan(p);
       } catch (e) {
-        if (alive) setError(e instanceof Error ? e.message : String(e));
+        if (alive) setError(e instanceof ApplicationNotFound ? NOT_FOUND : e instanceof Error ? e.message : String(e));
       }
     })();
     return () => {
@@ -59,7 +67,7 @@ export default function AssistedCheckScreen() {
 
   const url = app?.ipo?.registrar?.status_page || app?.ipo?.registrar?.website || null;
   const ipoName = app?.ipo?.display_name ?? app?.ipo?.name ?? "";
-  const registrarName = app?.ipo?.registrar?.name ?? "Registrar";
+  const registrarName = app?.ipo?.registrar?.name ?? t("allotment.registrar");
   const injected = useMemo(() => (pan ? buildInjectedScript({ pan, ipoName }) : ""), [pan, ipoName]);
 
   const onMessage = useCallback((raw: string) => {
@@ -69,7 +77,10 @@ export default function AssistedCheckScreen() {
     } catch {
       return;
     }
-    if (msg.kind === "prefilled" && msg.note) setHint(msg.note);
+    if (msg.kind === "prefilled") {
+      if (typeof msg.panFilled === "boolean") setPrefill({ ipo: msg.ipo ?? "", panFilled: msg.panFilled, captcha: Boolean(msg.captcha), autoSubmitted: Boolean(msg.autoSubmitted) });
+      else if (msg.note) setOldHint(msg.note);
+    }
     if (msg.kind === "result" && msg.status) {
       const shares = msg.shares ?? null;
       const applied = msg.applied ?? null;
@@ -87,52 +98,54 @@ export default function AssistedCheckScreen() {
         { applicationId: app.id, status, shares, note: detected ? `page: ${detected.status} ${detected.shares ?? ""}/${detected.applied ?? ""}` : "user marked" },
         {
           onSuccess: () => router.back(),
-          onError: (e) => Alert.alert("Couldn't save", e instanceof Error ? e.message : String(e)),
+          onError: (e) => Alert.alert(t("allotment.alert.couldNotSave"), e instanceof Error ? e.message : String(e)),
         },
       );
     },
-    [app, detected, record],
+    [app, detected, record, t],
   );
-
-  const onDone = useCallback(() => {
-    const suggestion =
-      detected?.status === "allotted"
-        ? `Page shows: Allotted${detected.shares ? ` · ${detected.shares} shares` : ""}`
-        : detected?.status === "partial"
-          ? `Page shows: Partially allotted · ${detected.shares} of ${detected.applied}`
-          : detected?.status === "not_allotted"
-            ? "Page shows: Not allotted"
-            : detected?.status === "not_found"
-              ? "Page shows: no record yet"
-              : "What did the registrar page show?";
-    Alert.alert("Mark this application", suggestion, [
-      { text: "Allotted", onPress: () => save("allotted") },
-      { text: "Partially allotted", onPress: () => save("partial") },
-      { text: "Not allotted", style: "destructive", onPress: () => save("not_allotted") },
-    ], { cancelable: true });
-  }, [detected, save]);
 
   const detectedText =
     detected?.status === "allotted"
-      ? `Allotted${detected.shares ? ` · ${detected.shares} shares` : ""}`
+      ? detected.shares
+        ? t("allotment.check.allottedShares", { n: detected.shares })
+        : t("allotment.status.allotted")
       : detected?.status === "partial"
-        ? `Partially allotted · ${detected.shares} of ${detected.applied}`
+        ? t("allotment.check.partialOf", { shares: String(detected.shares), applied: String(detected.applied) })
         : detected?.status === "not_allotted"
-          ? "Not allotted"
+          ? t("allotment.status.notAllotted")
           : detected?.status === "not_found"
-            ? "No record yet"
+            ? t("allotment.check.noRecordYet")
             : null;
+
+  const onDone = useCallback(() => {
+    const suggestion =
+      detected?.status === "not_found" ? t("allotment.check.pageShowsNoRecord") : detectedText ? t("allotment.check.pageShows", { result: detectedText }) : t("allotment.check.whatDidItShow");
+    Alert.alert(t("allotment.check.markTitle"), suggestion, [
+      { text: t("allotment.status.allotted"), onPress: () => save("allotted") },
+      { text: t("allotment.check.partiallyAllotted"), onPress: () => save("partial") },
+      { text: t("allotment.status.notAllotted"), style: "destructive", onPress: () => save("not_allotted") },
+    ], { cancelable: true });
+  }, [detected, detectedText, save, t]);
+
+  const hint = prefill
+    ? [
+        prefill.ipo ? t("allotment.check.ipoPicked", { ipo: prefill.ipo }) : t("allotment.check.pickIpo"),
+        prefill.panFilled ? t("allotment.check.panFilled") : t("allotment.check.typePan"),
+        prefill.autoSubmitted ? t("allotment.checking") : prefill.captcha ? t("allotment.check.enterCaptcha") : t("allotment.check.tapSubmit"),
+      ].join(" ")
+    : (oldHint ?? t("allotment.check.loading"));
   const detectedColor = detected?.status === "allotted" ? colors.gain : detected?.status === "partial" ? colors.warning : detected?.status === "not_allotted" ? colors.loss : colors.text;
 
   return (
     <Screen>
-      <PageHeader title={registrarName} subtitle={ipoName || "Allotment status"} />
+      <PageHeader title={registrarName} subtitle={ipoName || t("allotment.check.subtitle")} />
       {error ? (
         <View style={styles.center}>
           <Text variant="title" align="center">
-            {error}
+            {error === NOT_FOUND ? t("allotment.check.notFound") : error}
           </Text>
-          <Button title="Go back" variant="secondary" style={{ marginTop: 16 }} onPress={() => router.back()} />
+          <Button title={t("allotment.check.goBack")} variant="secondary" style={{ marginTop: 16 }} onPress={() => router.back()} />
         </View>
       ) : !app || !pan ? (
         <View style={styles.center}>
@@ -141,13 +154,13 @@ export default function AssistedCheckScreen() {
       ) : !url ? (
         <View style={styles.center}>
           <Text variant="title" align="center">
-            {registrarName} has not published a status page for this IPO yet.
+            {t("allotment.check.noStatusPage", { registrar: registrarName })}
           </Text>
         </View>
       ) : !WebViewMod ? (
         <View style={styles.center}>
           <Text variant="body" color="textMuted" align="center">
-            The in-app checker needs the full app build.
+            {t("allotment.check.needsFullApp")}
           </Text>
         </View>
       ) : (
@@ -158,11 +171,11 @@ export default function AssistedCheckScreen() {
             </Text>
             {detectedText ? (
               <Text variant="label" color={detectedColor}>
-                {detectedText} — tap Done to save
+                {t("allotment.check.tapDoneToSave", { result: detectedText })}
               </Text>
             ) : (
               <Text variant="caption" color="textMuted">
-                {hint} When you can see the result, tap Done.
+                {hint} {t("allotment.check.whenYouSee")}
               </Text>
             )}
           </View>
@@ -188,7 +201,7 @@ export default function AssistedCheckScreen() {
           />
           <View style={[styles.footer, { borderTopColor: colors.border, backgroundColor: colors.background }]}>
             <Button
-              title={copied ? "PAN copied" : "Copy PAN"}
+              title={copied ? t("allotment.check.panCopied") : t("allotment.check.copyPan")}
               variant="secondary"
               size="sm"
               icon={copied ? "checkmark" : "copy-outline"}
@@ -197,7 +210,7 @@ export default function AssistedCheckScreen() {
                 setTimeout(() => setCopied(false), 2000);
               }}
             />
-            <Button title={record.isPending ? "Saving…" : "Done"} variant="dark" size="sm" style={{ flex: 1 }} loading={record.isPending} onPress={onDone} />
+            <Button title={record.isPending ? t("allotment.saving") : t("allotment.done")} variant="dark" size="sm" style={{ flex: 1 }} loading={record.isPending} onPress={onDone} />
           </View>
         </>
       )}

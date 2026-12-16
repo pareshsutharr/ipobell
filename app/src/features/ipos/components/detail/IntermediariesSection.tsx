@@ -7,6 +7,7 @@ import { PressableScale, Section, Text } from "@/components/ui";
 import { openUrl } from "@/features/ipos/components/detail/helpers";
 import type { Ipo, LeadManager } from "@/features/ipos/types";
 import { initials } from "@/lib/format";
+import { useT } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
 function Logo({ uri, name }: { uri: string | null | undefined; name: string }) {
@@ -46,6 +47,7 @@ function contactLinks(c: { phone?: string | null; email?: string | null; website
 
 export function IntermediariesSection({ ipo }: { ipo: Ipo }) {
   const { colors } = useTheme();
+  const t = useT();
   const reg = ipo.registrar;
   const lms = (ipo.lead_managers ?? []).filter((l): l is LeadManager => Boolean(l && l.name));
   const cc = ipo.company_contact ?? {};
@@ -56,18 +58,18 @@ export function IntermediariesSection({ ipo }: { ipo: Ipo }) {
   return (
     <View>
       {hasReg && reg ? (
-        <Section title="Registrar">
+        <Section title={t("ipoDetail.registrar")}>
           <View style={styles.row}>
             <Logo uri={reg.logo} name={reg.name ?? "R"} />
             <View style={{ flex: 1 }}>
               <Text variant="title">{reg.name}</Text>
               <Text variant="caption" color="textMuted">
-                Handles allotment & refunds
+                {t("ipoDetail.inter.handles")}
               </Text>
             </View>
           </View>
           <View style={styles.links}>
-            {reg.status_page ? <ContactLink icon="search-outline" label="Allotment status page" onPress={() => openUrl(reg.status_page)} /> : null}
+            {reg.status_page ? <ContactLink icon="search-outline" label={t("ipoDetail.inter.statusPage")} onPress={() => openUrl(reg.status_page)} /> : null}
             {contactLinks(reg).map((l) => (
               <ContactLink key={l.label} {...l} />
             ))}
@@ -76,7 +78,7 @@ export function IntermediariesSection({ ipo }: { ipo: Ipo }) {
       ) : null}
 
       {lms.length ? (
-        <Section title="Lead managers" subtitle={`${lms.length} book running lead manager${lms.length > 1 ? "s" : ""}`}>
+        <Section title={t("ipoDetail.inter.leads")} subtitle={t(lms.length > 1 ? "ipoDetail.inter.leadCountMany" : "ipoDetail.inter.leadCount", { n: lms.length })}>
           {lms.map((l, i) => (
             <View key={(l.slug ?? l.name ?? "") + i} style={[styles.row, styles.lm, i < lms.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }]}>
               <Logo uri={l.logo} name={l.name ?? "LM"} />
@@ -98,7 +100,7 @@ export function IntermediariesSection({ ipo }: { ipo: Ipo }) {
       ) : null}
 
       {hasContact ? (
-        <Section title="Company contact">
+        <Section title={t("ipoDetail.inter.contact")}>
           {cc.address ? (
             <Text variant="bodySm" color="textMuted" style={{ marginBottom: 8 }}>
               {cc.address}

@@ -7,6 +7,7 @@ import { useSavedBroker } from "@/features/ipos/brokerChoice";
 import { launchBroker } from "@/features/ipos/brokerOpen";
 import { investLabel, type Broker } from "@/features/ipos/brokers";
 import { track } from "@/lib/analytics";
+import { useT } from "@/lib/i18n";
 
 interface Target {
   slug: string;
@@ -26,6 +27,7 @@ export async function openAndTrack(broker: Broker, slug: string | undefined): Pr
 
 export function useInvestNow(ipo: Target): { label: string; saved: Broker | null; invest: () => void; chooseBroker: () => void } {
   const saved = useSavedBroker();
+  const t = useT();
   const { slug, name } = ipo;
   const chooseBroker = useCallback(() => openBrokerList({ slug, name }), [slug, name]);
   const invest = useCallback(() => {
@@ -33,5 +35,5 @@ export function useInvestNow(ipo: Target): { label: string; saved: Broker | null
     // if the saved broker cannot be opened, show the list instead of doing nothing
     openAndTrack(saved, slug).then((how) => (how === "failed" ? chooseBroker() : undefined), chooseBroker);
   }, [saved, slug, chooseBroker]);
-  return { label: investLabel(saved), saved, invest, chooseBroker };
+  return { label: investLabel(saved, t), saved, invest, chooseBroker };
 }

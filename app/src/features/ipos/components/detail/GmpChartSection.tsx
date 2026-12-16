@@ -7,6 +7,7 @@ import { EmptyState, Section, Skeleton, Stat, Text } from "@/components/ui";
 import { useGmpHistory } from "@/features/ipos/hooks";
 import type { GmpPoint, Ipo } from "@/features/ipos/types";
 import { dateShort, inr, pct } from "@/lib/format";
+import { useT } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
 const H = 150;
@@ -14,6 +15,7 @@ const PAD = { top: 16, bottom: 18, left: 4, right: 4 };
 
 export function GmpChartSection({ ipo }: { ipo: Ipo }) {
   const { colors } = useTheme();
+  const t = useT();
   const { data, isLoading } = useGmpHistory(ipo.id);
   const [width, setWidth] = useState(0);
 
@@ -52,22 +54,22 @@ export function GmpChartSection({ ipo }: { ipo: Ipo }) {
   const lastColor = last === null ? colors.text : last > 0 ? colors.gain : last < 0 ? colors.loss : colors.text;
 
   return (
-    <Section title="Expected Premium trend" subtitle="One reading per day">
+    <Section title={t("ipoDetail.gmp.title")} subtitle={t("ipoDetail.gmp.sub")}>
       {isLoading && points.length === 0 ? (
         <Skeleton height={H} radius={8} />
       ) : points.length < 2 ? (
-        <EmptyState compact icon="analytics-outline" title="No Expected Premium history yet" message="Expected Premium history will appear as readings come in." />
+        <EmptyState compact icon="analytics-outline" title={t("ipoDetail.gmp.emptyTitle")} message={t("ipoDetail.gmp.emptyBody")} />
       ) : (
         <View>
           <View style={styles.stats}>
             <View style={{ flex: 1 }}>
-              <Stat label="Now" value={`${inr(last)}${ipo.gmp_percent !== null ? ` (${pct(ipo.gmp_percent, { sign: false, decimals: 1 })})` : ""}`} valueColor={lastColor} />
+              <Stat label={t("ipoDetail.gmp.now")} value={`${inr(last)}${ipo.gmp_percent !== null ? ` (${pct(ipo.gmp_percent, { sign: false, decimals: 1 })})` : ""}`} valueColor={lastColor} />
             </View>
             <View style={{ flex: 1 }}>
-              <Stat label="High" value={high ? inr(high.gmp) : "—"} sub={high ? dateShort(high.recorded_on) : undefined} />
+              <Stat label={t("ipoDetail.gmp.high")} value={high ? inr(high.gmp) : "—"} sub={high ? dateShort(high.recorded_on) : undefined} />
             </View>
             <View style={{ flex: 1 }}>
-              <Stat label="Low" value={low ? inr(low.gmp) : "—"} sub={low ? dateShort(low.recorded_on) : undefined} align="right" />
+              <Stat label={t("ipoDetail.gmp.low")} value={low ? inr(low.gmp) : "—"} sub={low ? dateShort(low.recorded_on) : undefined} align="right" />
             </View>
           </View>
           <View onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)} style={{ height: H, marginTop: 16 }}>

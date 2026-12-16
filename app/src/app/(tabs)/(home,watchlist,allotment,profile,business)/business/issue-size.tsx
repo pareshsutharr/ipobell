@@ -8,15 +8,17 @@ import Animated, { FadeInDown } from "react-native-reanimated";
 import { Button, Card, KeyValueRow, Screen, Text } from "@/components/ui";
 import { Field, NumberField, OptionList } from "@/features/business/components/Fields";
 import { LeadForm } from "@/features/business/components/LeadForm";
-import { calcIssueSize, growthHint } from "@/features/business/tools";
+import { calcIssueSize, growthHint, sectorLabel } from "@/features/business/tools";
 import { useBusinessRules } from "@/features/business/useBusinessRules";
 import { PageHeader } from "@/features/shell/components/PageHeader";
 import { crore } from "@/lib/format";
 import { trackTool } from "@/lib/analytics";
+import { useT } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
 export default function IssueSizeScreen() {
   const { colors, spacing } = useTheme();
+  const t = useT();
   const [patText, setPatText] = useState("");
   const [pat, setPat] = useState<number | null>(null);
   const [sector, setSector] = useState<string | null>(null);
@@ -42,53 +44,53 @@ export default function IssueSizeScreen() {
 
   return (
     <Screen>
-      <PageHeader title="Issue size calculator" subtitle="How much could you raise?" />
+      <PageHeader title={t("businessTools.size.title")} subtitle={t("businessTools.size.subtitle")} />
       <ScrollView contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: 48, gap: spacing.xl }} keyboardShouldPersistTaps="handled">
-        <Field label="Latest annual profit after tax (PAT)" hint="For the most recently completed financial year." required>
-          <NumberField value={patText} onChange={(t, n) => { setPatText(t); setPat(n); }} placeholder="e.g. 4.5" />
+        <Field label={t("businessTools.common.pat")} hint={t("businessTools.common.patHint")} required>
+          <NumberField value={patText} onChange={(t, n) => { setPatText(t); setPat(n); }} placeholder={t("businessTools.common.eg", { n: "4.5" })} />
         </Field>
 
-        <Field label="Industry sector" hint={basePe ? `Base sector P/E: ${basePe}×` : "Sets the starting valuation multiple."} required>
+        <Field label={t("businessTools.common.sector")} hint={basePe ? t("businessTools.size.basePe", { pe: basePe }) : t("businessTools.size.sectorHint")} required>
           {showSectors || !sector ? (
-            <OptionList options={SECTOR_PE.map((s) => ({ value: s.sector, label: s.sector, caption: `${s.pe}× P/E` }))} value={sector} onChange={(v) => { setSector(v); setShowSectors(false); }} compact />
+            <OptionList options={SECTOR_PE.map((s) => ({ value: s.sector, label: sectorLabel(t, s.sector), caption: `${s.pe}× P/E` }))} value={sector} onChange={(v) => { setSector(v); setShowSectors(false); }} compact />
           ) : (
-            <Button title={sector} iconRight="chevron-down" variant="secondary" onPress={() => setShowSectors(true)} />
+            <Button title={sectorLabel(t, sector)} iconRight="chevron-down" variant="secondary" onPress={() => setShowSectors(true)} />
           )}
         </Field>
 
-        <Field label="3-year revenue CAGR (optional)" hint={growthHint(rules.issueSize.growthTiers)}>
-          <NumberField value={cagrText} onChange={(t, n) => { setCagrText(t); setCagr(n); }} placeholder="e.g. 22" prefix="" suffix="%" allowNegative />
+        <Field label={t("businessTools.size.cagr")} hint={growthHint(rules.issueSize.growthTiers, t)}>
+          <NumberField value={cagrText} onChange={(t, n) => { setCagrText(t); setCagr(n); }} placeholder={t("businessTools.common.eg", { n: "22" })} prefix="" suffix="%" allowNegative />
         </Field>
 
         {result ? (
           <Animated.View entering={FadeInDown.springify().damping(16)} style={{ gap: spacing.lg }}>
             <Card variant="primary" style={{ gap: 6 }}>
               <Text variant="overline" color="textFaint">
-                Indicative issue size
+                {t("businessTools.size.indicative")}
               </Text>
               <Text variant="display" numeric>
                 {crore(result.issueLow)} – {crore(result.issueHigh)}
               </Text>
               <Text variant="bodySm" color="textMuted">
-                At {result.dilutionLow}–{result.dilutionHigh}% dilution of an estimated {crore(result.marketCapLow)} – {crore(result.marketCapHigh)} market capitalisation.
+                {t("businessTools.size.atDilution", { low: result.dilutionLow, high: result.dilutionHigh, capLow: crore(result.marketCapLow), capHigh: crore(result.marketCapHigh) })}
               </Text>
             </Card>
             <Card padding={0} style={{ paddingHorizontal: 16 }}>
-              <KeyValueRow label="Sector P/E" value={`${result.basePe}×`} />
-              <KeyValueRow label="Growth premium" value={result.premiumPct ? `+${result.premiumPct}%` : "none"} valueColor={result.premiumPct ? colors.gain : undefined} />
-              <KeyValueRow label="Adjusted P/E" value={`${result.pe}×`} />
-              <KeyValueRow label="PAT × P/E (market cap)" value={crore(result.marketCap)} />
-              <KeyValueRow label="Valuation band" value={band} />
-              <KeyValueRow label="Public float assumed" value={float} last />
+              <KeyValueRow label={t("businessTools.size.sectorPe")} value={`${result.basePe}×`} />
+              <KeyValueRow label={t("businessTools.size.premium")} value={result.premiumPct ? `+${result.premiumPct}%` : t("businessTools.size.none")} valueColor={result.premiumPct ? colors.gain : undefined} />
+              <KeyValueRow label={t("businessTools.size.adjustedPe")} value={`${result.pe}×`} />
+              <KeyValueRow label={t("businessTools.size.marketCap")} value={crore(result.marketCap)} />
+              <KeyValueRow label={t("businessTools.size.band")} value={band} />
+              <KeyValueRow label={t("businessTools.size.float")} value={float} last />
             </Card>
             <View style={{ flexDirection: "row", gap: 10 }}>
-              <Button title="Estimate the cost of this issue" icon="receipt-outline" variant="dark" onPress={() => router.push({ pathname: "/business/issue-cost", params: { size: String(Math.round(((result.issueLow + result.issueHigh) / 2) * 10) / 10) } })} />
+              <Button title={t("businessTools.size.estimateCost")} icon="receipt-outline" variant="dark" onPress={() => router.push({ pathname: "/business/issue-cost", params: { size: String(Math.round(((result.issueLow + result.issueHigh) / 2) * 10) / 10) } })} />
             </View>
             <LeadForm
               source="issue-size-calculator"
-              title="Want a real valuation?"
-              subtitle="Sector multiples are a starting point. Our valuation team benchmarks against recent SME listings in your sector and models the offer structure."
-              cta="Discuss my valuation"
+              title={t("businessTools.common.realValuation")}
+              subtitle={t("businessTools.size.lead.subtitle")}
+              cta={t("businessTools.common.discussValuation")}
               message={`Issue Size Est: ₹${result.issueLow}–₹${result.issueHigh} Cr | Market Cap Est: ₹${result.marketCapLow}–₹${result.marketCapHigh} Cr | P/E ${result.pe}x | ${sector} | PAT ₹${pat} Cr | CAGR ${cagr ?? "n/a"}%`}
               payload={{ Industry: sector, "Latest PAT (₹ Cr)": pat, "Revenue CAGR (%)": cagr ?? "not given", "Sector P/E used": `${result.pe}x`, "Market cap estimate (₹ Cr)": `${result.marketCapLow}–${result.marketCapHigh}`, "Issue size estimate (₹ Cr)": `${result.issueLow}–${result.issueHigh}` }}
             />
@@ -97,14 +99,14 @@ export default function IssueSizeScreen() {
           <Card variant="alt" style={styles.empty}>
             <Ionicons name="calculator-outline" size={28} color={colors.textFaint} />
             <Text variant="bodySm" color="textMuted" align="center">
-              Enter PAT and pick a sector to see an indicative market cap and issue size.
+              {t("businessTools.size.empty")}
             </Text>
           </Card>
         )}
 
         <Card variant="plain" padding={0} style={{ gap: 6 }}>
           <Text variant="caption" color="textFaint">
-            How it works: market cap ≈ PAT × sector P/E, lifted by a growth premium. Issue size assumes promoters dilute {float}, with a {band} band on valuation. Actual pricing depends on three-year profit consistency, earnings quality, listed-peer valuations, market sentiment and anchor demand. Directional estimate only, not a valuation.
+            {t("businessTools.size.how", { float, band })}
           </Text>
         </Card>
       </ScrollView>

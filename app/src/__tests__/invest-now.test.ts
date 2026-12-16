@@ -18,6 +18,8 @@ jest.mock("@react-native-async-storage/async-storage", () => ({
 import { useBrokerChoice } from "@/features/ipos/brokerChoice";
 // eslint-disable-next-line import/first
 import { BROKERS, BROKERS_NOTE, canInvestNow, findBroker, investLabel, orderBrokers } from "@/features/ipos/brokers";
+// eslint-disable-next-line import/first
+import { en } from "@/lib/i18n/en";
 
 const at = (ist: string) => Date.parse(`${ist}:00+05:30`);
 const SRC = join(__dirname, "..");
@@ -111,7 +113,7 @@ describe("on the screens", () => {
     const bar = read("features/ipos/components/detail/ActionBar.tsx");
     expect(bar).toContain("const canApply = canInvestNow(ipo, useNowMinute());");
     expect(bar).toContain('<Button title={label} icon="flash" variant="dark" onPress={invest} style={{ flex: 1, backgroundColor: INVEST_GREEN.to }}');
-    expect(bar).toContain('accessibilityLabel="Change broker" onPress={chooseBroker}');
+    expect(bar).toContain('accessibilityLabel={t("ipoDetail.bar.changeBroker")} onPress={chooseBroker}');
   });
   it("with a saved broker the tap opens it directly, and falls back to the list if it cannot be opened", () => {
     const hook = read("features/ipos/useInvestNow.ts");
@@ -122,8 +124,10 @@ describe("on the screens", () => {
     const page = read("app/(tabs)/(home,watchlist,allotment,profile,business)/brokers.tsx");
     expect(page).toContain("save(b.id);");
     expect(page).toContain("orderBrokers(saved?.id).map");
-    expect(page).toContain("title={`Continue with ${saved.name}`}");
-    expect(page).toContain("Forget my broker");
+    expect(page).toContain('title={t("shell.brokers.continueWith", { name: saved.name })}');
+    expect(page).toContain('t("shell.brokers.forget")');
+    expect(en["shell.brokers.continueWith"]).toBe("Continue with {name}");
+    expect(en["shell.brokers.forget"]).toBe("Forget my broker");
     expect(read("app/(tabs)/(home,watchlist,allotment,profile,business)/legal/privacy.tsx")).toContain("The broker you pick is remembered on your phone only");
   });
 });

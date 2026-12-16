@@ -5,6 +5,7 @@ import { join } from "path";
 
 import { addSlug, buildComparison, canCompare, columnWidth, compareButtonLabel, latestFullYear, MAX_COMPARE, parseSlugs, removeSlug, slotHint, unitOf, type CompareItem } from "@/features/ipos/compare";
 import type { FinancialRow, Ipo } from "@/features/ipos/types";
+import { en } from "@/lib/i18n/en";
 
 const fin = (period: string, order: number, over: Partial<FinancialRow> = {}): FinancialRow => ({ id: `${period}-${order}`, ipo_id: "x", period, period_order: order, revenue: null, total_income: null, profit: null, net_worth: null, total_assets: null, total_borrowing: null, reserves: null, ebitda: null, raw: {}, ...over });
 
@@ -127,7 +128,7 @@ describe("choosing and the result screen", () => {
   });
 
   it("three places: two needed, one optional", () => {
-    expect([0, 1, 2].map(slotHint)).toEqual(["IPO 1", "IPO 2", "IPO 3 (optional)"]);
+    expect([0, 1, 2].map((i) => slotHint(i))).toEqual(["IPO 1", "IPO 2", "IPO 3 (optional)"]);
   });
 
   it("two or three columns always fit the screen, with no sideways scrolling", () => {
@@ -154,11 +155,13 @@ describe("choosing and the result screen", () => {
 
   it("the screen has a Compare button, keeps the IPO names in view, and does not scroll sideways", () => {
     const screen = readFileSync(join(__dirname, "..", "app", "(tabs)", "(home,watchlist,allotment,profile,business)", "compare.tsx"), "utf8");
-    expect(screen).toContain("title={compareButtonLabel(slugs.length)}");
+    expect(screen).toContain("title={compareButtonLabel(slugs.length, t)}");
     expect(screen).toContain("disabled={!canCompare(slugs)}");
     expect(screen).toContain("stickyHeaderIndices={[0]}");
     expect(screen).not.toMatch(/<ScrollView\s+horizontal/);
-    expect(screen).toContain('title="Change IPOs"');
-    expect(screen).toContain("it does not say which IPO to choose");
+    expect(screen).toContain('title={t("ipoList.compare.change")}');
+    expect(en["ipoList.compare.change"]).toBe("Change IPOs");
+    expect(screen).toContain('t("ipoList.compare.footnote")');
+    expect(en["ipoList.compare.footnote"]).toContain("it does not say which IPO to choose");
   });
 });

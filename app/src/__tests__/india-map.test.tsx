@@ -15,6 +15,9 @@ jest.mock("@/lib/theme/ThemeProvider", () => {
   return { useTheme: () => theme };
 });
 
+// the component reads the chosen language (lib/i18n), which keeps it on the phone
+jest.mock("@react-native-async-storage/async-storage", () => ({ getItem: jest.fn(async () => null), setItem: jest.fn(async () => undefined) }));
+
 // eslint-disable-next-line import/first
 import { IndiaMap } from "@/features/ipos/components/IndiaMap";
 
@@ -221,8 +224,8 @@ describe("the screens", () => {
     const page = readFileSync(join(dir, "[state].tsx"), "utf8");
     expect(page).toContain("const [recent, setRecent] = useState(true);");
     expect(page).toContain("oneYearBefore(todayIst())");
-    expect(page).toContain('label="Last 12 months"');
-    expect(page).toContain('label="All time"');
+    expect(page).toContain('label={t("ipoList.states.last12")}');
+    expect(page).toContain('label={t("ipoList.states.allTime")}');
     const api = readFileSync(join(ROOT, "app", "src", "features", "ipos", "api.ts"), "utf8");
     expect(api).toContain("if (since) q = q.or(`open_date.gte.${since},open_date.is.null`);");
   });

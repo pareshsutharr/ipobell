@@ -9,11 +9,12 @@ import { isGuestUser } from "@/features/applications/family";
 import { AvatarError, pickAndUploadPhoto, useSetAvatar } from "@/features/profile/api";
 import { Avatar } from "@/features/profile/Avatar";
 import { AvatarArt } from "@/features/profile/AvatarArt";
-import { AVATAR_FAILURE_TEXT, CATEGORY_LABEL, parseAvatar, presetsIn, presetValue, type AvatarCategory } from "@/features/profile/avatars";
+import { parseAvatar, presetsIn, presetValue, type AvatarCategory, type AvatarPreset } from "@/features/profile/avatars";
 import { PageHeader } from "@/features/shell/components/PageHeader";
 import { track } from "@/lib/analytics";
 import { useProfile, useUserId } from "@/lib/auth/hooks";
 import { useAuth } from "@/lib/auth/store";
+import { useT, type TranslationKey } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
 const CATEGORIES: AvatarCategory[] = ["funny", "money", "crazy"];
@@ -21,6 +22,8 @@ const PER_ROW = 4;
 
 export default function AvatarScreen() {
   const { colors, spacing, radius } = useTheme();
+  const t = useT();
+  const presetName = (p: AvatarPreset) => t(`shell.avatar.preset.${p.key}` as TranslationKey);
   const { width } = useWindowDimensions();
   const userId = useUserId();
   const user = useAuth((s) => s.user);
@@ -43,20 +46,20 @@ export default function AvatarScreen() {
       await setAvatar.mutateAsync(value);
       track("avatar_change", { kind });
     } catch (e) {
-      setError(e instanceof AvatarError ? e.message : AVATAR_FAILURE_TEXT.failed);
+      setError(t(`shell.avatar.fail.${e instanceof AvatarError ? e.kind : "failed"}`));
     }
   };
 
   const upload = async () => {
     if (busy) return;
-    if (guest || !userId) return setError(AVATAR_FAILURE_TEXT.sign_in);
+    if (guest || !userId) return setError(t("shell.avatar.fail.sign_in"));
     setError(null);
     setUploading(true);
     try {
       const url = await pickAndUploadPhoto(userId);
       if (url) await save(url, "photo");
     } catch (e) {
-      setError(e instanceof AvatarError ? e.message : AVATAR_FAILURE_TEXT.failed);
+      setError(t(`shell.avatar.fail.${e instanceof AvatarError ? e.kind : "failed"}`));
     } finally {
       setUploading(false);
     }
@@ -64,20 +67,20 @@ export default function AvatarScreen() {
 
   return (
     <Screen>
-      <PageHeader title="Profile picture" subtitle="Pick an avatar or use your own photo" />
+      <PageHeader title={t("shell.avatar.title")} subtitle={t("shell.avatar.subtitle")} />
       <ScrollView contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
         <View style={styles.preview}>
           <View style={[styles.ring, { borderColor: colors.border }]}>
             <Avatar value={current} name={name} size={112} guest={guest && choice.kind === "none"} />
           </View>
           <Text variant="caption" color="textMuted" style={{ marginTop: 10 }}>
-            {choice.kind === "preset" ? choice.preset.name : choice.kind === "photo" ? "Your photo" : "No picture yet"}
+            {choice.kind === "preset" ? presetName(choice.preset) : choice.kind === "photo" ? t("shell.avatar.yourPhoto") : t("shell.avatar.noPicture")}
           </Text>
         </View>
 
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, justifyContent: "center" }}>
-          <Button title={choice.kind === "photo" ? "Change photo" : "Upload from phone"} icon="image-outline" variant="dark" loading={uploading} disabled={busy} onPress={() => void upload()} />
-          {choice.kind !== "none" ? <Button title="Remove" icon="close-circle-outline" variant="secondary" disabled={busy} onPress={() => void save(null, "none")} /> : null}
+          <Button title={choice.kind === "photo" ? t("shell.avatar.changePhoto") : t("shell.avatar.upload")} icon="image-outline" variant="dark" loading={uploading} disabled={busy} onPress={() => void upload()} />
+          {choice.kind !== "none" ? <Button title={t("shell.avatar.remove")} icon="close-circle-outline" variant="secondary" disabled={busy} onPress={() => void save(null, "none")} /> : null}
         </View>
         {error ? (
           <Text variant="bodySm" color="loss" align="center" style={{ marginTop: 12 }} accessibilityRole="alert">
@@ -86,13 +89,13 @@ export default function AvatarScreen() {
         ) : null}
         {guest && !error ? (
           <Text variant="caption" color="textFaint" align="center" style={{ marginTop: 10 }}>
-            {AVATAR_FAILURE_TEXT.sign_in}
+            {t("shell.avatar.fail.sign_in")}
           </Text>
         ) : null}
 
         {CATEGORIES.map((category) => (
           <View key={category} style={{ marginTop: spacing.xl }}>
-            <Text variant="h3">{CATEGORY_LABEL[category]}</Text>
+            <Text variant="h3">{t(`shell.avatar.category.${category}`)}</Text>
             <View style={[styles.grid, { gap, marginTop: 12 }]}>
               {presetsIn(category).map((p) => {
                 const selected = choice.kind === "preset" && choice.preset.key === p.key;
@@ -102,7 +105,7 @@ export default function AvatarScreen() {
                     onPress={() => void save(presetValue(p.key), "preset")}
                     disabled={busy}
                     accessibilityRole="button"
-                    accessibilityLabel={`${p.name} avatar`}
+                    accessibilityLabel={t("shell.avatar.presetA11y", { name: presetName(p) })}
                     accessibilityState={{ selected }}
                     style={{ width: cell, alignItems: "center", gap: 6 }}
                   >
@@ -115,7 +118,7 @@ export default function AvatarScreen() {
                       ) : null}
                     </View>
                     <Text variant="caption" color={selected ? "text" : "textMuted"} numberOfLines={1} style={{ maxWidth: cell }}>
-                      {p.name}
+                      {presetName(p)}
                     </Text>
                   </PressableScale>
                 );
@@ -125,9 +128,9 @@ export default function AvatarScreen() {
         ))}
 
         <Text variant="caption" color="textFaint" style={{ marginTop: spacing.xl, lineHeight: 17 }}>
-          Your picture is shown on your profile in this app. An uploaded photo is cut to a small square before it is stored; remove it any time and the file is deleted.
+          {t("shell.avatar.note")}
         </Text>
-        <Button title="Done" variant="secondary" fullWidth onPress={() => (router.canGoBack() ? router.back() : router.replace("/profile"))} style={{ marginTop: spacing.lg, borderRadius: radius.md }} />
+        <Button title={t("shell.common.done")} variant="secondary" fullWidth onPress={() => (router.canGoBack() ? router.back() : router.replace("/profile"))} style={{ marginTop: spacing.lg, borderRadius: radius.md }} />
       </ScrollView>
     </Screen>
   );

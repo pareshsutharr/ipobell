@@ -8,10 +8,8 @@ export const IPO_DISCLAIMER = "Answers are made by AI from the IPO data shown in
 /** Prices, dates and subscription change during an issue, so saved answers are not reused for long. */
 export const IPO_CACHE_HOURS = 3;
 
-/** Tried in order until one answers. Light models first: they are quick and less often overloaded. */
-export const CHAT_MODELS = ["gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-3.1-flash-lite", "gemini-3-flash-preview"];
-/** Wait per model before moving to the next, so a slow one does not use up the whole request. */
-export const CHAT_TIMEOUT_MS = 12_000;
+/** How long a question waits for the model before the app shows "busy, try again". */
+export const CHAT_TIMEOUT_MS = 25_000;
 
 export const GREETING_ANSWER = "Hello! Ask me about this IPO, for example how the money will be used, the main risks, the price band or the important dates.";
 export function isGreeting(q: string): boolean {

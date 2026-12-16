@@ -5,39 +5,42 @@ import React from "react";
 import { StyleSheet, View } from "react-native";
 
 import { Section, Stat, Text } from "@/components/ui";
-import { analyseGrowth, cagrNote, growthSentence, yoy, type Cagr } from "@/features/ipos/growth";
+import { analyseGrowth, cagrNote, growthSentence, spanLabel, yoy, type Cagr } from "@/features/ipos/growth";
 import { useFinancials } from "@/features/ipos/hooks";
 import type { Ipo } from "@/features/ipos/types";
 import { pct } from "@/lib/format";
+import { useT } from "@/lib/i18n";
 import { useSignedColor, useTheme } from "@/lib/theme/ThemeProvider";
 
 const amount = (n: number | null) => (n === null ? "—" : n.toLocaleString("en-IN", { maximumFractionDigits: 2 }));
 
 function CagrStat({ label, c, what }: { label: string; c: Cagr; what: "revenue" | "profit" }) {
   const signed = useSignedColor();
-  const note = cagrNote(c, what);
+  const t = useT();
+  const note = cagrNote(c, what, t);
   return (
     <View style={{ flex: 1 }}>
-      <Stat label={label} value={c.value === null ? "—" : `${pct(c.value, { sign: true, decimals: 1 })} a year`} valueColor={c.value === null ? undefined : signed(c.value)} sub={note ?? `Over ${c.years} ${c.years === 1 ? "year" : "years"}`} />
+      <Stat label={label} value={c.value === null ? "—" : t("ipoDetail.growth.perYear", { pct: pct(c.value, { sign: true, decimals: 1 }) })} valueColor={c.value === null ? undefined : signed(c.value)} sub={note ?? t(c.years === 1 ? "ipoDetail.growth.overYear" : "ipoDetail.growth.overYears", { n: c.years })} />
     </View>
   );
 }
 
 export function GrowthSection({ ipo }: { ipo: Ipo }) {
   const { colors } = useTheme();
+  const t = useT();
   const signed = useSignedColor();
   const { data: rows } = useFinancials(ipo.id);
   const a = analyseGrowth(rows);
   // One full year or none: there is no growth to describe, and the financials table below already shows the figures.
   if (a.points.length < 2) return null;
-  const sentence = growthSentence(a);
-  const unit = (ipo.financials?.unit ?? "₹ crore").replace(/^Rs\.?\s*/i, "₹ ");
+  const sentence = growthSentence(a, t);
+  const unit = (ipo.financials?.unit ?? t("ipoDetail.fin.crore")).replace(/^Rs\.?\s*/i, "₹ ");
 
   return (
-    <Section title="Growth analysis" subtitle={a.span ? `Full financial years, ${a.span}` : "Full financial years"}>
+    <Section title={t("ipoDetail.growth.title")} subtitle={a.span ? t("ipoDetail.growth.span", { span: spanLabel(a, t) ?? a.span }) : t("ipoDetail.growth.full")}>
       <View style={styles.stats}>
-        <CagrStat label="Revenue growth" c={a.revenue} what="revenue" />
-        <CagrStat label="Profit growth" c={a.profit} what="profit" />
+        <CagrStat label={t("ipoDetail.growth.revenue")} c={a.revenue} what="revenue" />
+        <CagrStat label={t("ipoDetail.growth.profit")} c={a.profit} what="profit" />
       </View>
       {sentence ? (
         <Text variant="bodySm" style={{ marginTop: 14, lineHeight: 20 }}>
@@ -48,16 +51,16 @@ export function GrowthSection({ ipo }: { ipo: Ipo }) {
       <View style={[styles.table, { borderTopColor: colors.border }]}>
         <View style={styles.tr}>
           <Text variant="caption" color="textFaint" style={styles.yearCol}>
-            Year
+            {t("ipoDetail.growth.year")}
           </Text>
           <Text variant="caption" color="textFaint" style={styles.numCol}>
-            Revenue
+            {t("ipoDetail.fin.revenue")}
           </Text>
           <Text variant="caption" color="textFaint" style={styles.numCol}>
-            Profit
+            {t("ipoDetail.growth.colProfit")}
           </Text>
           <Text variant="caption" color="textFaint" style={styles.numCol}>
-            Margin
+            {t("ipoDetail.growth.colMargin")}
           </Text>
         </View>
         {a.points.map((p, i) => {
@@ -97,7 +100,7 @@ export function GrowthSection({ ipo }: { ipo: Ipo }) {
         })}
       </View>
       <Text variant="caption" color="textFaint" style={{ marginTop: 10, lineHeight: 17 }}>
-        {`Figures in ${unit}, as reported in the offer document. Growth is the compound yearly rate between the first and last full year; part-year results are left out. Past growth says nothing certain about the future.`}
+        {t("ipoDetail.growth.note", { unit })}
       </Text>
     </Section>
   );

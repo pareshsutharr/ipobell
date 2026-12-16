@@ -10,8 +10,7 @@ Insight** for any IPO, triage **leads** from the app's tools, and (super admin) 
 | `NEXT_PUBLIC_SUPABASE_URL` | browser + server | `https://ehpjxstddpkxijfjelax.supabase.co` |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | browser + server | the publishable/anon key (same as the app's `EXPO_PUBLIC_SUPABASE_ANON_KEY`) |
 | `SUPABASE_SERVICE_ROLE_KEY` | **server only** | needed only by `POST/DELETE /api/admins` (create/remove admins). Everything else works without it. |
-| `GEMINI_API_KEY` | **server only** | enables **Draft with AI** in the insight editor (`POST /api/insights/generate`: text via Gemini with Google Search grounding, then real photos/YouTube links found on the company site and press pages, each verified; `POST /api/insights/import-image` copies a chosen photo into the `insights` bucket). Get a key at https://aistudio.google.com/apikey. Without it the button shows a "not set up" message. |
-| `GEMINI_MODEL` | server only, optional | override the model (default tries `gemini-2.5-flash`, then `gemini-flash-latest`, then `gemini-3.8-flash`; 2.5 Flash is the only one the free tier allows Google Search grounding on, and it is 10x faster). |
+| `ANTHROPIC_API_KEY` | **server only** | enables **Draft with AI** in the insight editor and the DRHP summaries (`POST /api/insights/generate`: text via Claude with its web search tool, then real photos/YouTube links found on the company site and press pages, each verified; `POST /api/insights/import-image` copies a chosen photo into the `insights` bucket). Get a key at https://platform.claude.com/settings/keys. Without it the button shows a "not set up" message. |
 
 Locally: copy the two public values into `admin/.env.local` (git-ignored). Never put the service-role key in
 anything prefixed `NEXT_PUBLIC_`.
@@ -32,7 +31,7 @@ vercel --cwd admin            # first time: link to a new project, framework aut
 vercel env add NEXT_PUBLIC_SUPABASE_URL production
 vercel env add NEXT_PUBLIC_SUPABASE_ANON_KEY production
 vercel env add SUPABASE_SERVICE_ROLE_KEY production
-vercel env add GEMINI_API_KEY production
+vercel env add ANTHROPIC_API_KEY production
 vercel --cwd admin --prod
 ```
 

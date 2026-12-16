@@ -12,10 +12,11 @@ import type { IpoInsight } from "@/features/insights/types";
 import { imageUri } from "@/features/insights/hooks";
 import { RatingBox } from "@/features/insights/components/RatingBox";
 import { parseRating } from "@/features/insights/rating";
-import { HOUSE_VIEW_DISCLAIMER, insightVitals, paragraphs, verdictMeta } from "@/features/insights/verdict";
+import { houseViewDisclaimer, insightVitals, paragraphs, verdictMeta } from "@/features/insights/verdict";
 import type { Ipo } from "@/features/ipos/types";
 import { openExternal, track } from "@/lib/analytics";
 import { dateLong } from "@/lib/format";
+import { useT } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 import { palette } from "@/lib/theme/tokens";
 
@@ -41,6 +42,7 @@ function YouTubeThumb({ id, width, height, radius }: { id: string; width: number
 
 function Chapter({ title, kicker, text, open: initiallyOpen }: { title: string; kicker: string; text: string | null; open?: boolean }) {
   const { colors } = useTheme();
+  const t = useT();
   const [open, setOpen] = useState(Boolean(initiallyOpen));
   const paras = paragraphs(text);
   if (!paras.length) return null;
@@ -64,7 +66,7 @@ function Chapter({ title, kicker, text, open: initiallyOpen }: { title: string; 
       {truncated || open ? (
         <Pressable onPress={() => setOpen((v) => !v)} style={{ alignSelf: "flex-start", marginTop: 8 }} accessibilityRole="button">
           <Text variant="label" color="brand">
-            {open ? "Show less" : "Keep reading"}
+            {open ? t("ipoList.insights.showLess") : t("ipoList.insights.keepReading")}
           </Text>
         </Pressable>
       ) : null}
@@ -75,9 +77,10 @@ function Chapter({ title, kicker, text, open: initiallyOpen }: { title: string; 
 export function InsightSection({ insight, ipo }: { insight: IpoInsight; ipo: Ipo }) {
   const { colors, spacing, radius } = useTheme();
   const { width } = useWindowDimensions();
-  const verdict = verdictMeta(insight.verdict);
+  const t = useT();
+  const verdict = verdictMeta(insight.verdict, t);
   const verdictColors = useToneColors(verdict.tone);
-  const vitals = insightVitals(insight);
+  const vitals = insightVitals(insight, t);
   const rating = parseRating(insight.rating);
   const heroW = width - spacing.lg * 2;
   useEffect(() => {
@@ -92,15 +95,15 @@ export function InsightSection({ insight, ipo }: { insight: IpoInsight; ipo: Ipo
             <Text style={{ fontSize: 11, color: palette.gold }}>B</Text>
           </View>
           <Text variant="overline" color="brand">
-            Business insight
+            {t("ipoList.insights.title")}
           </Text>
           <Text variant="caption" color="textFaint">
-            · by the Be IPO Ready team
+            · {t("ipoList.insights.byTeam")}
           </Text>
         </View>
 
         {insight.hero_image_url ? (
-          <Image source={{ uri: imageUri(insight.hero_image_url, insight.updated_at) }} style={{ width: heroW, height: Math.round(heroW * 0.56), borderRadius: radius.lg, marginTop: 14 }} contentFit="cover" transition={200} cachePolicy="memory-disk" accessibilityLabel={`${ipo.name} — insight image`} />
+          <Image source={{ uri: imageUri(insight.hero_image_url, insight.updated_at) }} style={{ width: heroW, height: Math.round(heroW * 0.56), borderRadius: radius.lg, marginTop: 14 }} contentFit="cover" transition={200} cachePolicy="memory-disk" accessibilityLabel={t("ipoList.insights.heroImage", { name: ipo.name })} />
         ) : null}
 
         {insight.headline ? (
@@ -134,7 +137,7 @@ export function InsightSection({ insight, ipo }: { insight: IpoInsight; ipo: Ipo
             <View style={styles.verdictHead}>
               <Ionicons name={verdict.icon} size={18} color={verdictColors.fg} />
               <Text variant="overline" color={verdictColors.fg}>
-                Our view · {verdict.label}
+                {t("ipoList.insights.ourView")} · {verdict.label}
               </Text>
             </View>
             {insight.verdict_note ? (
@@ -143,23 +146,23 @@ export function InsightSection({ insight, ipo }: { insight: IpoInsight; ipo: Ipo
               </Text>
             ) : null}
             <Text variant="caption" color="textFaint" style={{ marginTop: 8 }}>
-              {HOUSE_VIEW_DISCLAIMER}
+              {houseViewDisclaimer(t)}
             </Text>
           </View>
         ) : null}
       </View>
 
       <View style={{ paddingHorizontal: spacing.lg }}>
-        <Chapter kicker="The company" title={`What ${ipo.display_name ?? ipo.name} does`} text={insight.company_story} open />
-        <Chapter kicker="The founders" title="The journey behind the business" text={insight.founder_story} />
-        <Chapter kicker="The road to listing" title="From private company to the exchange" text={insight.listing_journey} />
-        <Chapter kicker="Lessons" title="What this IPO teaches" text={insight.lessons} />
+        <Chapter kicker={t("ipoList.insights.ch.company")} title={t("ipoList.insights.ch.companyTitle", { name: ipo.display_name ?? ipo.name })} text={insight.company_story} open />
+        <Chapter kicker={t("ipoList.insights.ch.founders")} title={t("ipoList.insights.ch.foundersTitle")} text={insight.founder_story} />
+        <Chapter kicker={t("ipoList.insights.ch.road")} title={t("ipoList.insights.ch.roadTitle")} text={insight.listing_journey} />
+        <Chapter kicker={t("ipoList.insights.ch.lessons")} title={t("ipoList.insights.ch.lessonsTitle")} text={insight.lessons} />
       </View>
 
       {insight.highlights.length ? (
         <View style={[styles.block, { paddingHorizontal: spacing.lg, borderTopColor: colors.border }]}>
           <Text variant="overline" color="primary">
-            At a glance
+            {t("ipoList.insights.atGlance")}
           </Text>
           <View style={{ marginTop: 6 }}>
             {insight.highlights.map((h, i) => (
@@ -172,12 +175,12 @@ export function InsightSection({ insight, ipo }: { insight: IpoInsight; ipo: Ipo
       {insight.gallery.length ? (
         <View style={[styles.block, { borderTopColor: colors.border }]}>
           <Text variant="overline" color="primary" style={{ paddingHorizontal: spacing.lg }}>
-            Inside the business
+            {t("ipoList.insights.inside")}
           </Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: spacing.lg, gap: 10, paddingTop: 10 }}>
             {insight.gallery.map((g, i) => (
               <View key={`${g.url}-${i}`} style={{ width: 240 }}>
-                <Image source={{ uri: imageUri(g.url, insight.updated_at) }} style={{ width: 240, height: 160, borderRadius: radius.md }} contentFit="cover" transition={200} cachePolicy="memory-disk" accessibilityLabel={g.caption ?? `${ipo.name} photo ${i + 1}`} />
+                <Image source={{ uri: imageUri(g.url, insight.updated_at) }} style={{ width: 240, height: 160, borderRadius: radius.md }} contentFit="cover" transition={200} cachePolicy="memory-disk" accessibilityLabel={g.caption ?? t("ipoList.insights.photo", { name: ipo.name, n: i + 1 })} />
                 {g.caption ? (
                   <Text variant="caption" color="textMuted" style={{ marginTop: 6 }} numberOfLines={2}>
                     {g.caption}
@@ -192,9 +195,9 @@ export function InsightSection({ insight, ipo }: { insight: IpoInsight; ipo: Ipo
       {insight.video_url ? (
         <View style={[styles.block, { paddingHorizontal: spacing.lg, borderTopColor: colors.border }]}>
           <Text variant="overline" color="primary">
-            Watch
+            {t("ipoList.insights.watch")}
           </Text>
-          <PressableScale onPress={() => openExternal(insight.video_url!, "insight_video")} accessibilityRole="link" accessibilityLabel="Watch the video on YouTube" style={[styles.video, { borderRadius: radius.md, backgroundColor: colors.hero }]}>
+          <PressableScale onPress={() => openExternal(insight.video_url!, "insight_video")} accessibilityRole="link" accessibilityLabel={t("ipoList.insights.watchYoutube")} style={[styles.video, { borderRadius: radius.md, backgroundColor: colors.hero }]}>
             {youtubeId(insight.video_url) ? (
               <YouTubeThumb id={youtubeId(insight.video_url)!} width={heroW} height={Math.round(heroW * 0.5625)} radius={radius.md} />
             ) : (
@@ -208,7 +211,7 @@ export function InsightSection({ insight, ipo }: { insight: IpoInsight; ipo: Ipo
             <View style={styles.videoCaption}>
               <Ionicons name="logo-youtube" size={15} color={palette.white} />
               <Text variant="caption" color={palette.white}>
-                {youtubeId(insight.video_url) ? "Opens in YouTube" : "Watch the video"}
+                {youtubeId(insight.video_url) ? t("ipoList.insights.opensYoutube") : t("ipoList.insights.watchVideo")}
               </Text>
             </View>
           </PressableScale>
@@ -217,11 +220,11 @@ export function InsightSection({ insight, ipo }: { insight: IpoInsight; ipo: Ipo
 
       <View style={[styles.takeaways, { marginHorizontal: spacing.lg, borderRadius: radius.lg, backgroundColor: colors.hero }]}>
         <Text variant="overline" color={palette.gold}>
-          What this means for your company
+          {t("ipoList.insights.forYou")}
         </Text>
         {insight.takeaways.length ? (
           <View style={{ gap: 10, marginTop: 12 }}>
-            {insight.takeaways.map((t, i) => (
+            {insight.takeaways.map((takeaway, i) => (
               <View key={i} style={styles.takeaway}>
                 <View style={[styles.num, { borderColor: "rgba(255,255,255,0.25)" }]}>
                   <Text variant="caption" color={palette.gold} numeric>
@@ -229,26 +232,26 @@ export function InsightSection({ insight, ipo }: { insight: IpoInsight; ipo: Ipo
                   </Text>
                 </View>
                 <Text variant="bodySm" color="rgba(255,255,255,0.9)" style={{ flex: 1, lineHeight: 20 }}>
-                  {t}
+                  {takeaway}
                 </Text>
               </View>
             ))}
           </View>
         ) : (
           <Text variant="bodySm" color="rgba(255,255,255,0.85)" style={{ marginTop: 10 }}>
-            Every listed SME started where you are. Find out how far your company is from the bell.
+            {t("ipoList.insights.noTakeaways")}
           </Text>
         )}
         <View style={{ flexDirection: "row", gap: 10, marginTop: 16, flexWrap: "wrap" }}>
-          <Button title="Check my readiness" icon="speedometer-outline" variant="gold" textColor={palette.white} onPress={() => router.push("/business/readiness")} />
-          <Button title="Talk to an advisor" variant="secondary" textColor={palette.white} style={{ borderColor: "rgba(255,255,255,0.55)" }} onPress={() => router.push("/business/book-call")} />
+          <Button title={t("ipoList.insights.checkReadiness")} icon="speedometer-outline" variant="gold" textColor={palette.white} onPress={() => router.push("/business/readiness")} />
+          <Button title={t("ipoList.insights.talkAdvisor")} variant="secondary" textColor={palette.white} style={{ borderColor: "rgba(255,255,255,0.55)" }} onPress={() => router.push("/business/book-call")} />
         </View>
       </View>
 
       <View style={[styles.footer, { paddingHorizontal: spacing.lg }]}>
-        <Chip label={ipo.board === "sme" ? "SME IPO" : "Mainboard IPO"} tone={ipo.board === "sme" ? "sme" : "mainboard"} size="sm" variant="soft" />
+        <Chip label={ipo.board === "sme" ? t("ipoList.insights.smeIpo") : t("ipoList.insights.mainboardIpo")} tone={ipo.board === "sme" ? "sme" : "mainboard"} size="sm" variant="soft" />
         <Text variant="caption" color="textFaint">
-          {insight.published_at ? `Published ${dateLong(insight.published_at.slice(0, 10))}` : ""}
+          {insight.published_at ? t("ipoList.insights.published", { date: dateLong(insight.published_at.slice(0, 10)) }) : ""}
         </Text>
       </View>
     </View>
@@ -258,6 +261,7 @@ export function InsightSection({ insight, ipo }: { insight: IpoInsight; ipo: Ipo
 /** Business view, but no insight written yet: keep the promoter angle alive without pretending. */
 export function InsightEmpty({ ipo }: { ipo: Ipo }) {
   const { colors, spacing, radius } = useTheme();
+  const t = useT();
   return (
     <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.lg, paddingBottom: spacing.lg, borderBottomWidth: 6, borderBottomColor: colors.surfaceAlt }}>
       <PressableScale onPress={() => router.navigate("/business")} accessibilityRole="button" style={[styles.empty, { borderRadius: radius.md, borderColor: colors.border, backgroundColor: colors.surface }]}>
@@ -265,9 +269,9 @@ export function InsightEmpty({ ipo }: { ipo: Ipo }) {
           <Ionicons name="business-outline" size={17} color={colors.brand} />
         </View>
         <View style={{ flex: 1 }}>
-          <Text variant="title">Insight for {ipo.display_name ?? ipo.name} is being written</Text>
+          <Text variant="title">{t("ipoList.insights.beingWritten", { name: ipo.display_name ?? ipo.name })}</Text>
           <Text variant="caption" color="textMuted" style={{ marginTop: 3 }}>
-            Our team adds founder stories and listing journeys as issues come up. Meanwhile, see how your own company measures up.
+            {t("ipoList.insights.beingWrittenMsg")}
           </Text>
         </View>
         <Ionicons name="chevron-forward" size={18} color={colors.textFaint} />

@@ -216,8 +216,8 @@ describe("the screens", () => {
 
   it("Profile calls it Family Members and keeps both rows", () => {
     const profile = read(APP, "app", "(tabs)", "(profile)", "profile.tsx");
-    expect(profile).toContain('title="Family Members"');
-    expect(profile).toContain('title="Check my IPO allotment"');
+    expect(profile).toContain('title={t("shell.profile.family")}');
+    expect(profile).toContain('title={t("shell.profile.checkAllotment")}');
     expect(profile).not.toContain('title="Saved PANs"');
   });
 
@@ -242,7 +242,7 @@ describe("the screens", () => {
   });
 
   it("removing a member asks first", () => {
-    expect(pans).toMatch(/Alert\.alert\("Remove family member\?"/);
+    expect(pans).toMatch(/Alert\.alert\(t\("allotment\.pans\.removeTitle"\)/);
     expect(pans).toMatch(/style: "destructive"/);
   });
 

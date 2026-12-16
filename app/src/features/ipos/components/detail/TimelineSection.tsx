@@ -3,7 +3,8 @@ import { StyleSheet, View } from "react-native";
 
 import { EmptyState, Section, Text } from "@/components/ui";
 import type { Ipo } from "@/features/ipos/types";
-import { dateLong, daysUntil, relativeDay } from "@/lib/format";
+import { dateLong, daysUntil } from "@/lib/format";
+import { useT, type Translate } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme/ThemeProvider";
 
 interface Step {
@@ -13,21 +14,33 @@ interface Step {
   hint?: string;
 }
 
+/** "Today", "In 3 days", "2 days ago" (same rules as relativeDay in lib/format), in the person's language. */
+function relativeDayLabel(d: string | null, t: Translate): string {
+  const n = daysUntil(d);
+  if (n === null) return t("ipoDetail.tba");
+  if (n === 0) return t("ipoDetail.day.today");
+  if (n === 1) return t("ipoDetail.day.tomorrow");
+  if (n === -1) return t("ipoDetail.day.yesterday");
+  if (n > 1) return t("ipoDetail.day.in", { n });
+  return t("ipoDetail.day.ago", { n: -n });
+}
+
 export function TimelineSection({ ipo }: { ipo: Ipo }) {
   const { colors } = useTheme();
+  const t = useT();
   const steps: Step[] = [
-    { key: "open", label: "Bidding opens", date: ipo.open_date, hint: "10:00 AM IST" },
-    { key: "close", label: "Bidding closes", date: ipo.close_date, hint: "5:00 PM IST" },
-    { key: "allotment", label: "Basis of allotment", date: ipo.allotment_date },
-    { key: "refund", label: "Refund initiation", date: ipo.refund_date },
-    { key: "demat", label: "Credit to demat", date: ipo.credit_to_demat_date },
-    { key: "listing", label: "Listing day", date: ipo.listing_date, hint: ipo.listing_on ? `on ${ipo.listing_on}` : undefined },
+    { key: "open", label: t("ipoDetail.tl.open"), date: ipo.open_date, hint: t("ipoDetail.tl.openTime") },
+    { key: "close", label: t("ipoDetail.tl.close"), date: ipo.close_date, hint: t("ipoDetail.tl.closeTime") },
+    { key: "allotment", label: t("ipoDetail.tl.allotment"), date: ipo.allotment_date },
+    { key: "refund", label: t("ipoDetail.tl.refund"), date: ipo.refund_date },
+    { key: "demat", label: t("ipoDetail.tl.demat"), date: ipo.credit_to_demat_date },
+    { key: "listing", label: t("ipoDetail.tl.listing"), date: ipo.listing_date, hint: ipo.listing_on ? t("ipoDetail.tl.on", { ex: ipo.listing_on }) : undefined },
   ].filter((s) => s.date);
 
   return (
-    <Section title="Timeline" subtitle={ipo.dates_tba ? "Dates to be announced" : undefined}>
+    <Section title={t("ipoDetail.tl.title")} subtitle={ipo.dates_tba ? t("ipoDetail.tl.tba") : undefined}>
       {steps.length === 0 ? (
-        <EmptyState compact icon="calendar-outline" title="Dates not announced" message="We'll alert you when the IPO dates are out." />
+        <EmptyState compact icon="calendar-outline" title={t("ipoDetail.tl.emptyTitle")} message={t("ipoDetail.tl.emptyBody")} />
       ) : (
         steps.map((s, i) => {
           const d = daysUntil(s.date);
@@ -45,7 +58,7 @@ export function TimelineSection({ ipo }: { ipo: Ipo }) {
                     {s.label}
                   </Text>
                   <Text variant="caption" color={state === "today" ? colors.text : colors.textFaint} weight={state === "today" ? "semibold" : undefined}>
-                    {relativeDay(s.date)}
+                    {relativeDayLabel(s.date, t)}
                   </Text>
                 </View>
                 <Text variant="caption" color="textMuted" style={{ marginTop: 2 }}>

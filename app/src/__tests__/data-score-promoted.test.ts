@@ -136,11 +136,12 @@ describe("data score formula", () => {
     expect(DATA_SCORE_LABEL).toBe("Data score");
     expect(DATA_SCORE_NOTE).toMatch(/not a rating, a recommendation or advice/);
     const s = computeDataScore(inputs({ growth: 24.5, margin: 14.4, debt: 2.91, valuation: 13.03 }));
-    const text = JSON.stringify([s, SCORE_RULES.map(bandsText), scoreText(s)]).toLowerCase();
+    const text = JSON.stringify([s, SCORE_RULES.map((r) => bandsText(r)), scoreText(s)]).toLowerCase();
     for (const word of ["good", "bad", "strong", "weak", "poor", "excellent", "buy", "sell", "subscribe", "avoid", "apply", "grade", "star", "rating", "recommend", "should", "attractive", "cheap", "expensive", "risky", "safe"]) expect(text).not.toMatch(new RegExp(`\\b${word}`));
     const screen = fs.readFileSync(path.join(__dirname, "../features/ipos/components/detail/DataScoreSection.tsx"), "utf8");
-    expect(screen).toContain("DATA_SCORE_LABEL");
-    expect(screen).toContain("DATA_SCORE_NOTE");
+    // the screen shows DATA_SCORE_LABEL and DATA_SCORE_NOTE in the person's language
+    expect(screen).toContain('t("ipoDetail.score.title")');
+    expect(screen).toContain('t("ipoDetail.score.note")');
     expect(screen).toContain("p.bands"); // the formula is on the screen, not behind a tap
     expect(screen).toContain("switches.dataScore");
   });

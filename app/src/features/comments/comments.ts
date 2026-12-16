@@ -1,12 +1,15 @@
 // Comments on an IPO: what the server sends, what may be typed, and the wording of failures. Pure.
+// Wording comes from the news area of the translation tables; helpers take `t` and give English without it.
+import { englishT } from "@/features/news/topics";
+import type { Translate } from "@/lib/i18n";
 
 export const MAX_COMMENT_LENGTH = 500;
 export const MIN_COMMENT_LENGTH = 2;
 export const PAGE_SIZE = 30;
 
-export const COMMENTS_NOTE = "Comments are the personal views of app users, not advice from Be IPO Ready. Please be respectful. Links, phone numbers and paid tips are not allowed.";
-export const POSTING_NOTE = "Your name and profile picture are shown with your comment.";
-export const SIGN_IN_TO_COMMENT = "Create an account or sign in to write a comment. Everyone can read.";
+export const COMMENTS_NOTE = englishT("news.comments.note");
+export const POSTING_NOTE = englishT("news.comments.postingNote");
+export const SIGN_IN_TO_COMMENT = englishT("news.comments.signIn");
 
 export interface Comment {
   id: string;
@@ -59,18 +62,18 @@ const LINK = /(https?:\/\/|www\.|\bt\.me\/|\bwa\.me\/|\.(com|in|net|org|io|co)(\
 const PHONE = /(^|[^0-9])[6-9][0-9]{4}[ -]?[0-9]{5}([^0-9]|$)/;
 
 /** Why this text cannot be posted, as a sentence; null if it can. The server checks the same things again. */
-export function bodyProblem(input: string): string | null {
+export function bodyProblem(input: string, t: Translate = englishT): string | null {
   const body = cleanBody(input);
-  if (body.length < MIN_COMMENT_LENGTH) return "Write something first.";
-  if (body.length > MAX_COMMENT_LENGTH) return `Keep it within ${MAX_COMMENT_LENGTH} characters.`;
-  if (LINK.test(body) || PHONE.test(body)) return "Links and phone numbers are not allowed in comments.";
+  if (body.length < MIN_COMMENT_LENGTH) return t("news.common.writeSomething");
+  if (body.length > MAX_COMMENT_LENGTH) return t("news.common.keepWithin", { n: MAX_COMMENT_LENGTH });
+  if (LINK.test(body) || PHONE.test(body)) return t("news.comments.noLinks");
   return null;
 }
 
 /** "480 left", shown only when the limit is near. */
-export function remainingText(input: string): string | null {
+export function remainingText(input: string, t: Translate = englishT): string | null {
   const left = MAX_COMMENT_LENGTH - cleanBody(input).length;
-  return left <= 60 ? (left >= 0 ? `${left} left` : `${-left} too many`) : null;
+  return left <= 60 ? (left >= 0 ? t("news.common.left", { n: left }) : t("news.common.tooMany", { n: -left })) : null;
 }
 
 export const REPORT_REASONS = [
@@ -82,21 +85,25 @@ export const REPORT_REASONS = [
 ] as const;
 export type ReportReason = (typeof REPORT_REASONS)[number]["value"];
 
+/** The reason's label in the person's language. */
+export function reportReasonLabel(value: ReportReason, t: Translate = englishT): string {
+  return t(`news.report.${value}`);
+}
+
 export type CommentFailure = "sign_in" | "empty" | "too_long" | "has_link" | "rate" | "duplicate" | "own" | "not_found" | "not_set_up" | "offline" | "failed";
 
-export const COMMENT_FAILURE_TEXT: Record<CommentFailure, string> = {
-  sign_in: SIGN_IN_TO_COMMENT,
-  empty: "Write something first.",
-  too_long: `Keep it within ${MAX_COMMENT_LENGTH} characters.`,
-  has_link: "Links and phone numbers are not allowed in comments.",
-  rate: "You are posting quickly. Please wait a few minutes and try again.",
-  duplicate: "You already posted this.",
-  own: "This is your own comment. You can delete it instead.",
-  not_found: "That comment is no longer there.",
-  not_set_up: "Comments are being set up. Please try again shortly.",
-  offline: "Couldn't reach the server. Check your connection and try again.",
-  failed: "Something went wrong. Please try again.",
-};
+const COMMENT_FAILURES: CommentFailure[] = ["sign_in", "empty", "too_long", "has_link", "rate", "duplicate", "own", "not_found", "not_set_up", "offline", "failed"];
+
+/** The sentence for a failure, in the person's language. */
+export function commentFailureText(kind: CommentFailure, t: Translate = englishT): string {
+  return t(`news.comments.fail.${kind}`, { n: MAX_COMMENT_LENGTH });
+}
+
+export function isCommentFailure(v: unknown): v is CommentFailure {
+  return typeof v === "string" && (COMMENT_FAILURES as string[]).includes(v);
+}
+
+export const COMMENT_FAILURE_TEXT = Object.fromEntries(COMMENT_FAILURES.map((k) => [k, commentFailureText(k)])) as Record<CommentFailure, string>;
 
 export function classifyCommentError(e: { message?: string | null; code?: string | null } | null | undefined): CommentFailure {
   const text = `${e?.code ?? ""} ${e?.message ?? ""}`;
