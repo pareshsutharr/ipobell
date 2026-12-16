@@ -175,7 +175,7 @@ export function buildPrompt(company: string, docLabel: string, pages: RetrievedP
   return `Company: ${company}\nDocument: ${docLabel}\n\n${body}\n\n=== END OF PAGES ===\n\nQuestion from the user (answer it only from the pages above): """${question.replace(/"""/g, '"').slice(0, MAX_QUESTION_CHARS)}"""`;
 }
 
-const ADVICE_IN_ANSWER = /\b(you should|we recommend|i recommend|i suggest|i would|it is advisable|must (apply|subscribe|invest)|should (apply|subscribe|invest|avoid|buy)|good investment|worth (applying|subscribing|investing)|(apply|subscribe) for (this|the) (ipo|issue)|listing gains? (is|are|will|may|could) (likely|expected))\b/i;
+export const ADVICE_IN_ANSWER = /\b(you should|we recommend|i recommend|i suggest|i would|it is advisable|must (apply|subscribe|invest)|should (apply|subscribe|invest|avoid|buy)|good investment|worth (applying|subscribing|investing)|(apply|subscribe) for (this|the) (ipo|issue)|listing gains? (is|are|will|may|could) (likely|expected))\b/i;
 
 export interface ChatAnswer {
   outcome: "answered" | "not_found" | "refused";

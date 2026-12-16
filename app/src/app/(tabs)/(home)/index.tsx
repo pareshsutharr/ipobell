@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Disclaimer, EmptyState, ErrorState, FilterChip, GradientFill, IconButton, ListSkeleton, PressableScale, SegmentedControl, Text } from "@/components/ui";
 import { useUnreadAlerts } from "@/features/alerts/hooks";
+import { AssistantCard } from "@/features/assistant/AssistantCard";
 import { BusinessPromo } from "@/features/business/components/BusinessPromo";
 import { BusinessBanner } from "@/features/business/components/BusinessBanner";
 import { LatestInsights } from "@/features/insights/components/LatestInsights";
@@ -180,6 +181,7 @@ export default function HomeScreen() {
     <View style={{ paddingBottom: spacing.xs, gap: spacing.md }} onLayout={(e) => swipe.note({ headerHeight: e.nativeEvent.layout.height })}>
       <InstallAppCard />
       {business ? <BusinessBanner /> : <InvestorBanner />}
+      <AssistantCard />
       {business ? <LatestInsights /> : null}
       <PromotedBlock lists={[open.data, upcoming.data]} onWatchlistLimit={onWatchlistLimit} />
       <SegmentedControl

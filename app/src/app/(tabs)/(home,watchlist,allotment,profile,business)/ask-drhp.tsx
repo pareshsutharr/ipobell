@@ -8,7 +8,7 @@ import * as Clipboard from "expo-clipboard";
 import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { Platform, ScrollView, StyleSheet, TextInput, View } from "react-native";
 
 import { Button, PressableScale, Screen, Text } from "@/components/ui";
 import { AskError, askDrhp } from "@/features/ipos/api";
@@ -479,6 +479,7 @@ const styles = StyleSheet.create({
   tool: { flexDirection: "row", alignItems: "center", gap: 4, paddingVertical: 2 },
   tray: { borderRadius: 32, padding: 6 },
   inputRow: { flexDirection: "row", alignItems: "flex-end", gap: 8, borderRadius: 28, borderWidth: StyleSheet.hairlineWidth, paddingLeft: 18, paddingRight: 5, paddingVertical: 5 },
-  input: { flex: 1, minHeight: 44, maxHeight: 120, paddingVertical: 11, fontSize: 16 },
+  // no focus box around the field on the web (the tray already shows where to type)
+  input: { flex: 1, minHeight: 44, maxHeight: 120, paddingVertical: 11, fontSize: 16, ...(Platform.OS === "web" ? ({ outlineWidth: 0 } as object) : {}) },
   send: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
 });

@@ -8,6 +8,7 @@ import { allotmentGu } from "./areas/allotment";
 import { newsGu } from "./areas/news";
 import { businessToolsGu } from "./areas/businessTools";
 import { myBusinessGu } from "./areas/myBusiness";
+import { assistantGu } from "./areas/assistant";
 
 
 export const gu: Partial<Record<TranslationKey, string>> = {
@@ -18,6 +19,7 @@ export const gu: Partial<Record<TranslationKey, string>> = {
   ...newsGu,
   ...businessToolsGu,
   ...myBusinessGu,
+  ...assistantGu,
 
   "tabs.ipos": "આઈપીઓ",
   "tabs.news": "સમાચાર",
