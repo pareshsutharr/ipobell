@@ -92,7 +92,8 @@ export default function SetupScreen() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
       track("setup_done", { role });
       await delay(1300);
-      router.replace(role === "business" ? "/my-business" : "/");
+      // straight to the home page; the "from" mark stops the owner start screen from moving them to My Business
+      router.replace({ pathname: "/", params: { from: "setup" } });
       // asked once the app is open, so a slow or ignored prompt never holds the person here
       if (plan.alertsOn) setTimeout(() => void requestPushPermission().catch(() => false), 900);
     })();
